@@ -1,0 +1,10 @@
+# Dependencias y entorno local
+node_modules/
+.env
+*.log
+
+# Temporales del sistema y bloqueos de Office
+.DS_Store
+Thumbs.db
+~$*.docx
+~$*.xlsx

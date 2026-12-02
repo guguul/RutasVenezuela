@@ -1,0 +1,3281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RutasVenezuela — Sistema de Mockups Integrado (Módulos A, B, C y D)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  
+  <script>
+    // DEFINE handleImgError ANTES DE CUALQUIER ELEMENTO <img> EN EL DOM
+    window.handleImgError = function(img, type) {
+      if (!img || img.dataset.hasFailed) return;
+      img.dataset.hasFailed = "true";
+      
+      const svgMap = {
+        panteon: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><defs><linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1E293B"/><stop offset="100%" stop-color="#0F172A"/></linearGradient></defs><rect width="600" height="400" fill="url(#g1)"/><path d="M150 180 L300 110 L450 180 Z" fill="#334155" stroke="#94A3B8" stroke-width="3"/><rect x="180" y="180" width="30" height="130" fill="#475569"/><rect x="240" y="180" width="30" height="130" fill="#475569"/><rect x="330" y="180" width="30" height="130" fill="#475569"/><rect x="390" y="180" width="30" height="130" fill="#475569"/><rect x="140" y="310" width="320" height="20" fill="#334155"/><circle cx="300" cy="155" r="14" fill="#F59E0B"/><text x="300" y="355" fill="#FFFFFF" font-family="system-ui, sans-serif" font-weight="800" font-size="17" text-anchor="middle">PANTEÓN NACIONAL Y MAUSOLEO</text><text x="300" y="378" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="12" text-anchor="middle">Distrito Capital • Patrimonio Histórico (HTO-CCS-001)</text></svg>',
+        coro: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><defs><linearGradient id="g2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#78350F"/><stop offset="100%" stop-color="#451A03"/></linearGradient></defs><rect width="600" height="400" fill="url(#g2)"/><rect x="180" y="140" width="100" height="170" fill="#92400E"/><polygon points="180,140 230,80 280,140" fill="#B45309"/><rect x="280" y="180" width="140" height="130" fill="#78350F"/><path d="M215 170 Q230 150 245 170 Z" fill="#FDE68A"/><circle cx="230" cy="180" r="8" fill="#F59E0B"/><text x="300" y="355" fill="#FFFFFF" font-family="system-ui, sans-serif" font-weight="800" font-size="17" text-anchor="middle">CATEDRAL BASÍLICA DE CORO</text><text x="300" y="378" fill="#FDE68A" font-family="system-ui, sans-serif" font-size="12" text-anchor="middle">Falcón • UNESCO World Heritage</text></svg>',
+        mukumbari: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><defs><linearGradient id="g3" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#064E3B"/><stop offset="100%" stop-color="#0F172A"/></linearGradient></defs><rect width="600" height="400" fill="url(#g3)"/><polygon points="80,310 240,110 400,310" fill="#047857"/><polygon points="260,310 420,130 580,310" fill="#065F46"/><line x1="100" y1="120" x2="500" y2="240" stroke="#E2E8F0" stroke-width="3"/><rect x="270" y="165" width="55" height="40" rx="6" fill="#F59E0B"/><text x="300" y="355" fill="#FFFFFF" font-family="system-ui, sans-serif" font-weight="800" font-size="17" text-anchor="middle">TELEFÉRICO MUKUMBARÍ MÉRIDA</text><text x="300" y="378" fill="#A7F3D0" font-family="system-ui, sans-serif" font-size="12" text-anchor="middle">Estación Barinitas • 1.577 m.s.n.m.</text></svg>',
+        paz: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><defs><linearGradient id="g4" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#0F172A"/></linearGradient></defs><rect width="600" height="400" fill="url(#g4)"/><polygon points="120,310 300,160 480,310" fill="#1E40AF"/><path d="M280 200 Q300 130 320 200 Z" fill="#FFFFFF"/><circle cx="300" cy="120" r="14" fill="#FFFFFF"/><text x="300" y="355" fill="#FFFFFF" font-family="system-ui, sans-serif" font-weight="800" font-size="17" text-anchor="middle">MONUMENTO VIRGEN DE LA PAZ</text><text x="300" y="378" fill="#BFDBFE" font-family="system-ui, sans-serif" font-size="12" text-anchor="middle">Trujillo • Mirador Escultórico 1.600 m.s.n.m.</text></svg>',
+        detalle: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="#334155"/><rect x="150" y="80" width="300" height="240" fill="#475569" rx="8"/><circle cx="300" cy="200" r="60" fill="none" stroke="#F59E0B" stroke-width="4"/><text x="300" y="355" fill="#FFFFFF" font-family="system-ui, sans-serif" font-weight="800" font-size="15" text-anchor="middle">DETALLE ARQUITECTÓNICO Y RELIEVE</text></svg>',
+        entorno: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="#1E293B"/><circle cx="300" cy="180" r="70" fill="#3B82F6" opacity="0.3"/><text x="300" y="355" fill="#FFFFFF" font-family="system-ui, sans-serif" font-weight="800" font-size="15" text-anchor="middle">ENTORNO URBANO Y PLAZA CENTRAL</text></svg>',
+        cenital: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="#0F172A"/><rect x="200" y="100" width="200" height="180" fill="none" stroke="#00E5FF" stroke-width="3" stroke-dasharray="8 4"/><text x="300" y="355" fill="#FFFFFF" font-family="system-ui, sans-serif" font-weight="800" font-size="15" text-anchor="middle">PLANTA CENITAL Y COORDENADAS 3D</text></svg>',
+        interior: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="#1F2937"/><path d="M200 280 L200 160 Q300 80 400 160 L400 280 Z" fill="#374151"/><text x="300" y="355" fill="#FFFFFF" font-family="system-ui, sans-serif" font-weight="800" font-size="15" text-anchor="middle">NAVE CENTRAL Y BÓVEDA MONUMENTAL</text></svg>'
+      };
+
+      const svgContent = svgMap[type] || svgMap['panteon'];
+      img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(svgContent);
+    };
+  </script>
+
+  <style>
+    :root {
+      --primary: #FF385C;
+      --primary-hover: #E00B41;
+      --primary-dark: #D70466;
+      --primary-light: #FFF0F2;
+      --text-main: #222222;
+      --text-muted: #717171;
+      --text-light: #B0B0B0;
+      --bg-body: #FAFAFA;
+      --bg-card: #FFFFFF;
+      --border-color: #DDDDDD;
+      --border-light: #EBEBEB;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.08);
+      --shadow-md: 0 6px 16px rgba(0,0,0,0.10);
+      --shadow-lg: 0 12px 28px rgba(0,0,0,0.14);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 20px;
+      --radius-pill: 40px;
+      --green: #008A05;
+      --green-light: #E6F4EA;
+      --warning: #C13515;
+      --warning-light: #FDE8E4;
+      --blue: #1A73E8;
+      --blue-light: #E8F0FE;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-main);
+    }
+
+    body {
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    * {
+      color: inherit;
+    }
+
+    /* BARRA SUPERIOR DE NAVEGACION GLOBAL */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--border-light);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-top {
+      max-width: 1760px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, var(--primary), #FF5A5F);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 800;
+      font-size: 20px;
+      box-shadow: 0 4px 10px rgba(255, 56, 92, 0.35);
+    }
+
+    .brand-info h1 {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: -0.4px;
+      line-height: 1.1;
+    }
+
+    .brand-info span {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* SELECTOR DE VISTAS CRUD (FIGMA READY) */
+    .crud-nav-bar {
+      background: #FFFFFF;
+      border-top: 1px solid var(--border-light);
+      padding: 6px 24px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      max-width: 1760px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .crud-tab-btn {
+      padding: 10px 18px;
+      background: none;
+      border: 1px solid transparent;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .crud-tab-btn:hover {
+      background: var(--bg-body);
+      color: var(--text-main);
+    }
+
+    .crud-tab-btn.active {
+      background: var(--text-main);
+      color: #FFFFFF;
+    }
+
+    .crud-badge-id {
+      background: rgba(255,255,255,0.2);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+    }
+
+    .crud-tab-btn:not(.active) .crud-badge-id {
+      background: #EEEEEE;
+      color: var(--text-main);
+    }
+
+    /* CAPSULA FLOTANTE DE BUSQUEDA AIRBNB */
+    .search-wrapper {
+      padding: 16px 24px 20px;
+      background: #FFFFFF;
+      display: flex;
+      justify-content: center;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .search-capsule {
+      display: flex;
+      align-items: center;
+      background: #FFFFFF;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-pill);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+      max-width: 920px;
+      width: 100%;
+      transition: box-shadow 0.2s ease;
+    }
+
+    .search-capsule:hover {
+      box-shadow: var(--shadow-md);
+    }
+
+    .capsule-segment {
+      flex: 1;
+      padding: 12px 20px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      position: relative;
+      transition: background 0.15s ease;
+    }
+
+    .capsule-segment:hover {
+      background: #F2F2F2;
+    }
+
+    .capsule-segment:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      top: 25%;
+      height: 50%;
+      width: 1px;
+      background: var(--border-light);
+    }
+
+    .segment-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .segment-desc {
+      font-size: 14px;
+      color: var(--text-muted);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .search-action-btn {
+      width: 48px;
+      height: 48px;
+      background: var(--primary);
+      border: none;
+      border-radius: 50%;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-right: 8px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+
+    .search-action-btn:hover {
+      background: var(--primary-hover);
+      transform: scale(1.05);
+    }
+
+    /* CONTENEDOR GENERAL DE PANTALLAS */
+    .view-container {
+      flex: 1;
+      display: none;
+      width: 100%;
+    }
+
+    .view-container.active {
+      display: block !important;
+    }
+
+    /* PANTALLA 1: SPLIT-VIEW AIRBNB (CRUD-01) */
+    .split-layout {
+      display: flex;
+      height: calc(100vh - 200px);
+      overflow: hidden;
+    }
+
+    .feed-column {
+      flex: 1.15;
+      overflow-y: auto;
+      padding: 24px;
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 24px;
+    }
+
+    .listing-card {
+      background: #FFFFFF;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .listing-card:hover {
+      transform: translateY(-4px);
+    }
+
+    .card-img-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 0.88;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: #EEEEEE;
+    }
+
+    .card-img-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .card-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(4px);
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 800;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .btn-quick-ar {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      background: rgba(34, 34, 34, 0.85);
+      backdrop-filter: blur(4px);
+      color: white;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    .btn-quick-ar:hover {
+      background: var(--primary);
+    }
+
+    .card-details {
+      padding: 12px 0 4px;
+    }
+
+    .card-row-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 2px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-loc {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .card-coords-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #777777;
+      background: #F5F5F5;
+      padding: 3px 6px;
+      border-radius: 4px;
+      display: inline-block;
+      margin-bottom: 6px;
+    }
+
+    .card-footer-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 4px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+    .dot.green { background: var(--green); }
+    .dot.yellow { background: #D97706; }
+
+    /* MAPA INTERACTIVO A LA DERECHA */
+    .map-column {
+      flex: 1;
+      background: #E5E3DF;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .map-canvas-mock {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(180deg, #d8dee0 0%, #e8eee8 100%);
+      position: relative;
+    }
+
+    .map-marker {
+      position: absolute;
+      background: #FFFFFF;
+      color: var(--text-main);
+      font-weight: 800;
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.22);
+      border: 1px solid var(--border-light);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transform: translate(-50%, -50%);
+      transition: transform 0.15s ease;
+    }
+
+    .map-marker:hover, .map-marker.active {
+      background: var(--text-main);
+      color: #FFFFFF;
+      transform: translate(-50%, -50%) scale(1.08);
+      z-index: 10;
+    }
+
+    .map-marker.active {
+      background: var(--primary);
+    }
+
+    /* PANTALLA 1B: FICHA DETALLADA CC-01 (ESTILO AIRBNB LISTING - IMAGEN 1) */
+    .listing-detail-container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 32px 24px;
+    }
+
+    .detail-header {
+      margin-bottom: 20px;
+    }
+
+    .detail-title {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 6px;
+    }
+
+    .detail-actions-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr;
+      grid-template-rows: 210px 210px;
+      gap: 10px;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      margin-bottom: 32px;
+    }
+
+    .gallery-main {
+      grid-row: span 2;
+    }
+
+    .gallery-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      cursor: pointer;
+      transition: filter 0.2s ease;
+    }
+
+    .gallery-item img:hover {
+      filter: brightness(0.95);
+    }
+
+    .detail-layout-columns {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 48px;
+    }
+
+    .detail-card-panel {
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-md);
+      position: sticky;
+      top: 140px;
+      background: white;
+    }
+
+    .data-pill-box {
+      background: var(--bg-body);
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+
+    /* PANTALLA 2: REALIDAD AUMENTADA MÓVIL Y GESTOR 3D (CRUD-02 & CC-03) */
+    .ar-section-grid {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 32px 24px;
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 36px;
+      align-items: start;
+    }
+
+    .phone-mockup-frame {
+      background: #111111;
+      border-radius: 46px;
+      padding: 14px;
+      box-shadow: 0 30px 60px rgba(0,0,0,0.35);
+      border: 4px solid #333333;
+    }
+
+    .phone-screen {
+      background: #000;
+      border-radius: 34px;
+      height: 680px;
+      position: relative;
+      overflow: hidden;
+      background-image: url('https://images.unsplash.com/photo-1590483256086-63d1a4ee85f1?auto=format&fit=crop&w=900&q=80');
+      background-size: cover;
+      background-position: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px;
+    }
+
+    .phone-screen {
+      color: #FFFFFF !important;
+    }
+
+    .ar-hud-top {
+      background: rgba(10, 15, 25, 0.88);
+      backdrop-filter: blur(10px);
+      padding: 14px 18px;
+      border-radius: 16px;
+      color: #FFFFFF !important;
+      border-left: 4px solid #00FF66;
+      border-top: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+    }
+
+    .ar-hud-top, .ar-hud-top * {
+      color: #FFFFFF !important;
+    }
+
+    .ar-hud-top strong {
+      color: #00FF66 !important;
+      font-weight: 800;
+    }
+
+    .ar-model-label {
+      background: rgba(10, 15, 25, 0.9);
+      border: 1.5px solid #00E5FF;
+      border-radius: 8px;
+      padding: 6px 12px;
+      color: #FFFFFF !important;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      box-shadow: 0 0 16px rgba(0, 229, 255, 0.4);
+      backdrop-filter: blur(6px);
+    }
+
+    .ar-model-label * {
+      color: #FFFFFF !important;
+    }
+
+    .ar-hud-top-old {
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(8px);
+      padding: 12px 16px;
+      border-radius: 16px;
+      color: white;
+      border-left: 3px solid #00FF66;
+    }
+
+    .ar-target-reticle {
+      position: absolute;
+      top: 48%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 150px;
+      height: 150px;
+      border: 2px dashed rgba(255, 255, 255, 0.7);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ar-bottom-card {
+      background: rgba(255,255,255,0.95);
+      backdrop-filter: blur(12px);
+      padding: 16px;
+      border-radius: 20px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    /* TABLAS ESTILO AIRBNB DASHBOARD */
+    .clean-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      background: white;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+    }
+
+    .clean-table th {
+      background: var(--bg-body);
+      padding: 12px 16px;
+      text-align: left;
+      font-weight: 800;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .clean-table td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    /* BOTONES */
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 10px 20px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: white;
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 10px 18px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--text-main);
+    }
+
+    /* MODAL POPUPS */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.5);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal-box-clean {
+      background: white;
+      border-radius: 20px;
+      max-width: 740px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .modal-bar-title {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-content-p {
+      padding: 24px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER GLOBAL -->
+  <header>
+    <div class="header-top">
+      <div class="brand" onclick="showView('crud-01-split')">
+        <div class="brand-icon">RV</div>
+        <div class="brand-info">
+          <h1>RutasVenezuela</h1>
+          <span>Ecosistema de Patrimonio, Movilidad y Rutas 3D</span>
+        </div>
+      </div>
+
+      <!-- SELECTOR DE NAVEGACION PARA LA REVISION DOCENTE -->
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="font-size: 11px; font-weight: 800; color: var(--primary); text-transform: uppercase; background: var(--primary-light); padding: 4px 10px; border-radius: var(--radius-pill);">
+          Módulos Asignados: Gabriel
+        </span>
+        <button class="btn-primary" onclick="openModalCreateHito()" style="padding: 7px 14px; font-size: 13px;">
+          ➕ Nuevo Hito (CRUD-01)
+        </button>
+      </div>
+    </div>
+
+    <!-- PESTAÑAS CRUD DIRECTAS (FIGMA-READY) -->
+    <div class="crud-nav-bar">
+      <!-- MÓDULOS A Y B: GABRIEL -->
+      <button class="crud-tab-btn active" id="btn-v1" onclick="showView('crud-01-split')">
+        <span class="crud-badge-id">CRUD-01</span> 🏛️ Explorador Hitos (Split View)
+      </button>
+      <button class="crud-tab-btn" id="btn-v2" onclick="showView('crud-01-detail')">
+        <span class="crud-badge-id">CC-01</span> 📜 Ficha Detallada de Hito (Airbnb Style)
+      </button>
+      <button class="crud-tab-btn" id="btn-v3" onclick="showView('crud-02-ar')">
+        <span class="crud-badge-id">CRUD-02</span> 📱 Visor RA 3D Móvil &amp; Anclajes
+      </button>
+      <button class="crud-tab-btn" id="btn-v4" onclick="showView('crud-03-rutas')">
+        <span class="crud-badge-id">CRUD-03</span> 🧭 Planificador de Rutas 1..N
+      </button>
+      <button class="crud-tab-btn" id="btn-v5" onclick="showView('crud-04-transporte')">
+        <span class="crud-badge-id">CRUD-04</span> 🚏 Vías Físicas &amp; Paradas Intermodales
+      </button>
+      <button class="crud-tab-btn" id="btn-v6" onclick="showView('reportes-tab')">
+        <span class="crud-badge-id">REPORTES</span> 📊 REP-01 a REP-04
+      </button>
+
+      <!-- SEPARADOR MÓDULO C: JAVIER -->
+      <span style="display:flex;align-items:center;padding:0 8px;color:#A0AEC0;font-size:11px;font-weight:800;letter-spacing:0.5px;white-space:nowrap;border-left:2px solid #E2E8F0;margin-left:6px;">MÓDULO C · JAVIER</span>
+      <button class="crud-tab-btn" id="btn-v7" onclick="showView('crud-05-actores')">
+        <span class="crud-badge-id">CRUD-05</span> 👤 Directorio de Actores
+      </button>
+      <button class="crud-tab-btn" id="btn-v8" onclick="showView('crud-05-registro')">
+        <span class="crud-badge-id">CRUD-06</span> 📋 Acreditación &amp; Registro
+      </button>
+      <button class="crud-tab-btn" id="btn-v9" onclick="showView('rep-05-comercial')">
+        <span class="crud-badge-id">REP-05</span> 💹 Rendimiento Comercial
+      </button>
+      <button class="crud-tab-btn" id="btn-v10" onclick="showView('auth-login')">
+        <span class="crud-badge-id">AUTH</span> 🔐 Acceso Unificado
+      </button>
+
+      <!-- SEPARADOR MÓDULO D: MARIAN -->
+      <span style="display:flex;align-items:center;padding:0 8px;color:#A0AEC0;font-size:11px;font-weight:800;letter-spacing:0.5px;white-space:nowrap;border-left:2px solid #E2E8F0;margin-left:6px;">MÓDULO D · MARIAN</span>
+      <button class="crud-tab-btn" id="btn-v11" onclick="showView('modulo-d-incidencias')">
+        <span class="crud-badge-id">CRUD-07/08</span> 🛡️ Incidencias &amp; Experiencias
+      </button>
+    </div>
+  </header>
+
+  <!-- ======================================================== -->
+  <!-- VISTA 1: CRUD-01 EXPLORADOR DE HITOS Y MAPA (SPLIT VIEW) -->
+  <!-- ======================================================== -->
+  <div id="view-crud-01-split" class="view-container active">
+    
+    <!-- CAPSULA DE BUSQUEDA AIRBNB -->
+    <div class="search-wrapper">
+      <div class="search-capsule">
+        <div class="capsule-segment" onclick="openModalCreateHito()">
+          <span class="segment-title">1. Delimitación Territorial</span>
+          <div class="segment-desc">Estado • Municipio • Parroquia</div>
+        </div>
+        <div class="capsule-segment">
+          <span class="segment-title">2. Categoría Patrimonial</span>
+          <div class="segment-desc">Monumento, Histórico, Arquitectura</div>
+        </div>
+        <div class="capsule-segment">
+          <span class="segment-title">3. Estado Operativo</span>
+          <div class="segment-desc">Solo Disponibles (Con Horarios)</div>
+        </div>
+        <button class="search-action-btn" title="Filtrar">
+          <svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="white" stroke-width="4">
+            <circle cx="14" cy="14" r="9"></circle>
+            <line x1="21" y1="21" x2="29" y2="29"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- SPLIT LAYOUT -->
+    <div class="split-layout">
+      <!-- FEED -->
+      <div class="feed-column">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18px;">
+          <h2 style="font-size: 18px; font-weight: 800;">Hitos Turísticos Registrados en Venezuela <span style="background: #e0e7ff; color: #3730a3; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 9999px; border: 1px solid #c7d2fe; vertical-align: middle; margin-left: 10px;">Responsable: HU-01 (CRUD-01) • Soporta CC-01</span></h2>
+          <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">4 Puntos Activos en Catálogo</span>
+        </div>
+
+        <div class="cards-grid">
+          
+          <!-- CARD 1: PANTEON -->
+          <div class="listing-card" onclick="showView('crud-01-detail')">
+            <div class="card-img-box">
+              <img src="https://images.unsplash.com/photo-1590483256086-63d1a4ee85f1?auto=format&fit=crop&w=600&q=80" alt="Panteón Nacional" onerror="handleImgError(this, 'panteon')">
+              <span class="card-badge">Patrimonio Histórico</span>
+              <button class="btn-quick-ar" onclick="event.stopPropagation(); showView('crud-02-ar')">✨ 3D RA</button>
+            </div>
+            <div class="card-details">
+              <div class="card-row-title">
+                <span class="card-title">Panteón Nacional y Mausoleo</span>
+                <span style="font-size: 13px; font-weight: 700;">★ 4.96 (148)</span>
+              </div>
+              <div class="card-loc">Dtto. Capital • Mun. Libertador • Parroquia Altagracia</div>
+              <div class="card-coords-tag">Lat: 10.51152000 | Long: -66.91261000 | Alt: 915.20m</div>
+              <div class="card-footer-row">
+                <span class="status-pill"><span class="dot green"></span> Disponible (09:00 - 16:30)</span>
+                <span style="font-weight: 800; font-size: 13px;">Acceso Libre</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- CARD 2: CATEDRAL DE CORO -->
+          <div class="listing-card" onclick="showView('crud-01-detail')">
+            <div class="card-img-box">
+              <img src="https://images.unsplash.com/photo-1548625361-1250325d7b3a?auto=format&fit=crop&w=600&q=80" alt="Catedral de Coro" onerror="handleImgError(this, 'coro')">
+              <span class="card-badge">UNESCO World Heritage</span>
+              <button class="btn-quick-ar" onclick="event.stopPropagation(); showView('crud-02-ar')">✨ 3D RA</button>
+            </div>
+            <div class="card-details">
+              <div class="card-row-title">
+                <span class="card-title">Catedral Basílica Menor de Coro</span>
+                <span style="font-size: 13px; font-weight: 700;">★ 4.88 (92)</span>
+              </div>
+              <div class="card-loc">Falcón • Mun. Miranda • Parroquia Santa Ana</div>
+              <div class="card-coords-tag">Lat: 11.40821000 | Long: -69.67812000 | Alt: 23.50m</div>
+              <div class="card-footer-row">
+                <span class="status-pill"><span class="dot yellow"></span> En Restauración</span>
+                <span style="font-weight: 800; font-size: 13px;">Visita Guiada</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- CARD 3: TELEFERICO MUKUMBARI -->
+          <div class="listing-card" onclick="showView('crud-01-detail')">
+            <div class="card-img-box">
+              <img src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=80" alt="Mukumbarí" onerror="handleImgError(this, 'mukumbari')">
+              <span class="card-badge">Intermodal / Turismo</span>
+              <button class="btn-quick-ar" onclick="event.stopPropagation(); showView('crud-02-ar')">✨ 3D RA</button>
+            </div>
+            <div class="card-details">
+              <div class="card-row-title">
+                <span class="card-title">Estación Barinitas (Mukumbarí)</span>
+                <span style="font-size: 13px; font-weight: 700;">★ 4.97 (310)</span>
+              </div>
+              <div class="card-loc">Mérida • Mun. Libertador • Parroquia El Sagrario</div>
+              <div class="card-coords-tag">Lat: 8.59521400 | Long: -71.14362100 | Alt: 1577.00m</div>
+              <div class="card-footer-row">
+                <span class="status-pill"><span class="dot green"></span> Activa (08:00 - 17:00)</span>
+                <span style="font-weight: 800; font-size: 13px;">Pase Digital</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- CARD 4: MONUMENTO A LA PAZ -->
+          <div class="listing-card" onclick="showView('crud-01-detail')">
+            <div class="card-img-box">
+              <img src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80" alt="Monumento a la Paz" onerror="handleImgError(this, 'paz')">
+              <span class="card-badge">Mirador Escultórico</span>
+              <button class="btn-quick-ar" onclick="event.stopPropagation(); showView('crud-02-ar')">✨ 3D RA</button>
+            </div>
+            <div class="card-details">
+              <div class="card-row-title">
+                <span class="card-title">Monumento Virgen de la Paz</span>
+                <span style="font-size: 13px; font-weight: 700;">★ 4.84 (175)</span>
+              </div>
+              <div class="card-loc">Trujillo • Mun. Trujillo • Parroquia Chiquinquirá</div>
+              <div class="card-coords-tag">Lat: 9.34912000 | Long: -70.46321000 | Alt: 1600.00m</div>
+              <div class="card-footer-row">
+                <span class="status-pill"><span class="dot green"></span> Disponible</span>
+                <span style="font-weight: 800; font-size: 13px;">Bs. 85.00</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- MAPA INTERACTIVO -->
+      <div class="map-column">
+        <div class="map-canvas-mock">
+          <svg width="100%" height="100%" style="opacity: 0.25;">
+            <pattern id="grid-pattern" width="30" height="30" patternUnits="userSpaceOnUse">
+              <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#333" stroke-width="0.5"/>
+            </pattern>
+            <rect width="100%" height="100%" fill="url(#grid-pattern)" />
+            <path d="M 80 120 Q 300 90 550 210 T 900 250" fill="none" stroke="#777" stroke-width="8" stroke-linecap="round"/>
+          </svg>
+
+          <!-- PINES EN EL MAPA -->
+          <div class="map-marker active" style="top: 35%; left: 48%;" onclick="showView('crud-01-detail')">
+            🏛️ Panteón Nacional • 915m
+          </div>
+          <div class="map-marker" style="top: 22%; left: 25%;">
+            ⛪ Catedral de Coro
+          </div>
+          <div class="map-marker" style="top: 68%; left: 32%;">
+            🚠 Mukumbarí Mérida
+          </div>
+          <div class="map-marker" style="top: 52%; left: 42%;">
+            🕊️ Virgen de la Paz (1600m)
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- VISTA 2: CC-01 FICHA INTEGRAL DE HITO (AIRBNB DETAIL)   -->
+  <!-- ======================================================== -->
+  <div id="view-crud-01-detail" class="view-container">
+    <div class="listing-detail-container">
+      
+      <div class="detail-header">
+        <div style="font-size: 13px; color: var(--primary); font-weight: 800; text-transform: uppercase; margin-bottom: 4px;">
+          Trazabilidad CC-01 • Ficha Integral de Hito Patrimonial
+        </div>
+        <h1 class="detail-title">Panteón Nacional y Mausoleo del Libertador Simón Bolívar</h1>
+        <div class="detail-actions-bar">
+          <span style="color: var(--text-muted);">
+            📍 Parroquia Altagracia, Municipio Libertador, Distrito Capital • Código: HTO-CCS-001
+          </span>
+          <div style="display: flex; gap: 14px; font-weight: 700;">
+            <span style="cursor: pointer;">🔗 Compartir</span>
+            <span style="cursor: pointer;">🤍 Guardar</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- GALERIA FOTOGRAFICA AIRBNB -->
+      <div class="gallery-grid">
+        <div class="gallery-item gallery-main">
+          <img src="https://images.unsplash.com/photo-1590483256086-63d1a4ee85f1?auto=format&fit=crop&w=1200&q=80" alt="Fachada Panteón" onerror="handleImgError(this, 'panteon')">
+        </div>
+        <div class="gallery-item">
+          <img src="https://images.unsplash.com/photo-1548625361-1250325d7b3a?auto=format&fit=crop&w=600&q=80" alt="Detalle Arquitectónico" onerror="handleImgError(this, 'detalle')">
+        </div>
+        <div class="gallery-item">
+          <img src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=80" alt="Entorno Urbano" onerror="handleImgError(this, 'entorno')">
+        </div>
+        <div class="gallery-item">
+          <img src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80" alt="Vista Cenital" onerror="handleImgError(this, 'cenital')">
+        </div>
+        <div class="gallery-item">
+          <img src="https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=600&q=80" alt="Interiores" onerror="handleImgError(this, 'interior')">
+        </div>
+      </div>
+
+      <!-- COLUMNAS DE DETALLE -->
+      <div class="detail-layout-columns">
+        
+        <!-- INFORMACION Y RUTAS PARTICIPANTES -->
+        <div>
+          <h2 style="font-size: 20px; font-weight: 800; margin-bottom: 12px;">Ficha Técnica y Atributos Relacionales</h2>
+          <p style="color: var(--text-muted); line-height: 1.6; margin-bottom: 24px;">
+            El Panteón Nacional es el edificio donde reposan los restos de los personajes ilustres de Venezuela. Su arquitectura colonial neogótica preserva lienzos de Tito Salas y una bóveda central de gran escala.
+          </p>
+
+          <!-- TOPOLOGIA ESPACIAL PRIMITIVA -->
+          <div class="data-pill-box">
+            <div style="font-weight: 800; font-size: 13px; margin-bottom: 8px; color: var(--primary);">
+              📍 Topología Espacial 3D (Decimales Simples Obligatorios)
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; font-size: 13px;">
+              <div><strong>Latitud:</strong> 10.51152000</div>
+              <div><strong>Longitud:</strong> -66.91261000</div>
+              <div><strong>Elevación:</strong> 915.20 m.s.n.m.</div>
+            </div>
+          </div>
+
+          <!-- TRAZABILIDAD CC-01: EN QUÉ RUTAS PARTICIPA -->
+          <div style="border-top: 1px solid var(--border-light); padding-top: 24px;">
+            <h3 style="font-size: 18px; font-weight: 800; margin-bottom: 14px;">
+              Trazabilidad en Rutas Turísticas (Resultado Consulta CC-01)
+            </h3>
+            
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+              <div style="border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                  <div style="font-weight: 800; font-size: 15px;">Ruta Colonial del Casco Histórico (Fija Oficial)</div>
+                  <div style="font-size: 13px; color: var(--text-muted);">Municipio de Origen: Libertador (Distrito Capital) • Duración: 2h 30m</div>
+                </div>
+                <div style="text-align: right;">
+                  <span style="background: var(--blue-light); color: var(--blue); font-weight: 800; font-size: 12px; padding: 4px 10px; border-radius: 6px;">
+                    Secuencia Ordinal: Paso #3 de 5
+                  </span>
+                </div>
+              </div>
+
+              <div style="border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                  <div style="font-weight: 800; font-size: 15px;">Circuito de las Artes y Arquitectura Republicana (Dinámica)</div>
+                  <div style="font-size: 13px; color: var(--text-muted);">Municipio de Origen: Libertador • Duración: 3h 15m</div>
+                </div>
+                <div style="text-align: right;">
+                  <span style="background: var(--green-light); color: var(--green); font-weight: 800; font-size: 12px; padding: 4px 10px; border-radius: 6px;">
+                    Secuencia Ordinal: Paso #1 (Punto de Partida)
+                  </span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- PANEL LATERAL FLOTANTE -->
+        <div>
+          <div class="detail-card-panel">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px;">
+              <span style="font-size: 22px; font-weight: 800;">Libre Acceso</span>
+              <span style="color: var(--green); font-weight: 800; font-size: 13px;">● Operativo</span>
+            </div>
+
+            <div style="border: 1px solid var(--border-color); border-radius: 12px; padding: 14px; margin-bottom: 16px;">
+              <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Horario Oficial</div>
+              <div style="font-size: 14px; font-weight: 700; margin-top: 2px;">Martes a Domingo: 09:00 - 16:30 h</div>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Lunes: Mantenimiento Preventivo</div>
+            </div>
+
+            <button class="btn-primary" style="width: 100%; justify-content: center; padding: 14px; margin-bottom: 10px;" onclick="showView('crud-02-ar')">
+              📱 Lanzar Realidad Aumentada (CRUD-02)
+            </button>
+            <button class="btn-secondary" style="width: 100%; justify-content: center; padding: 12px;" onclick="showView('crud-03-rutas')">
+              🧭 Planificar Recorrido desde aquí
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- VISTA 3: CRUD-02 REALIDAD AUMENTADA & ANCLAJES 3D (CC-03)-->
+  <!-- ======================================================== -->
+  <div id="view-crud-02-ar" class="view-container">
+    <div class="ar-section-grid">
+      
+      <!-- SIMULADOR SMARTPHONE AR -->
+      <div class="phone-mockup-frame">
+        <div class="phone-screen">
+          
+          <div class="ar-hud-top">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <span style="font-weight: 800; font-size: 12px; color: #00FF66;">● PROYECCIÓN AR ACTIVA</span>
+              <span style="font-family: var(--font-mono); font-size: 11px; color: #00E5FF !important; font-weight: 700; text-shadow: 0 0 8px rgba(0,229,255,0.5);">60 FPS • GPS LOCK</span>
+            </div>
+            <div style="font-family: var(--font-mono); font-size: 11px; line-height: 1.5; color: #FFFFFF !important; text-shadow: 0 1px 3px rgba(0,0,0,0.9);">
+              Distancia Euclidiana 3D: <strong style="color: #00FF66 !important; font-size: 12px;">16.85 m</strong><br>
+              Azimut: <strong style="color: #FFFFFF !important;">132.4° (Sureste)</strong> | Pitch: <strong style="color: #FFFFFF !important;">-3.1°</strong><br>
+              Radio Activación: <strong style="color: #00E5FF !important;">50.0 m</strong> <span style="background: rgba(0,255,102,0.25); color: #00FF66 !important; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 800; border: 1px solid rgba(0,255,102,0.6);">[EN COBERTURA CC-03]</span>
+            </div>
+            <div style="display:none;">
+              Distancia Euclidiana 3D: <strong>16.85 m</strong><br>
+              Azimut: <strong>132.4°</strong> | Pitch: <strong>-3.1°</strong><br>
+              Radio Activación: <strong>50.0 m</strong> [EN COBERTURA]
+            </div>
+          </div>
+
+          <!-- RETICULA DE ENFOQUE -->
+          <!-- RETICULA DE ENFOQUE Y MODELO HOLOGRÁFICO 3D -->
+          <div class="ar-target-reticle" style="border: 2px dashed rgba(0, 229, 255, 0.8); box-shadow: 0 0 25px rgba(0, 229, 255, 0.3);">
+            <div style="position: absolute; top: -32px; background: rgba(0, 229, 255, 0.95); color: #000000 !important; font-weight: 800; font-size: 11px; padding: 3px 10px; border-radius: 6px; font-family: var(--font-mono); letter-spacing: 0.5px; box-shadow: 0 2px 8px rgba(0,0,0,0.5);">
+              📍 ANCLAJE: ANC-CCS-01
+            </div>
+            <!-- Hologram Landmark 3D Wireframe -->
+            <svg width="80" height="80" viewBox="0 0 100 100" style="filter: drop-shadow(0 0 10px #00FF66);">
+              <polygon points="50,15 85,32 50,50 15,32" fill="rgba(0, 255, 102, 0.25)" stroke="#00FF66" stroke-width="2"/>
+              <polygon points="15,32 50,50 50,85 15,68" fill="rgba(0, 229, 255, 0.2)" stroke="#00E5FF" stroke-width="2"/>
+              <polygon points="50,50 85,32 85,68 50,85" fill="rgba(0, 229, 255, 0.3)" stroke="#00E5FF" stroke-width="2"/>
+              <circle cx="50" cy="50" r="5" fill="#FFFFFF"/>
+            </svg>
+            <div style="position: absolute; bottom: -28px; background: rgba(0,0,0,0.85); border: 1px solid rgba(0,255,102,0.6); padding: 2px 8px; border-radius: 4px; color: #FFFFFF !important; font-size: 11px; font-family: var(--font-mono); font-weight: 700; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.7);">
+              Δx:+12.4m | Δy:+2.5m | Δz:-16.8m
+            </div>
+          </div>
+          <div style="display:none;" class="ar-target-reticle-old">
+            <div style="width: 12px; height: 12px; background: #00FF66; border-radius: 50%;"></div>
+          </div>
+
+          <!-- TARJETA INFORMATIVA FLOTANTE EN AR -->
+          <div class="ar-bottom-card">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;">
+              <span style="font-weight: 800; font-size: 14px;">Panteón Nacional (Modelo 3D)</span>
+              <span style="font-size: 11px; color: var(--green); font-weight: 700;">Activo: GLB v2.1</span>
+            </div>
+            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
+              Reconstrucción virtual de la nave central y monumentos conmemorativos.
+            </p>
+            <button class="btn-primary" style="width: 100%; font-size: 12px; padding: 8px; justify-content: center;">
+              Cargar Animación Histórica
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- PANEL DE GESTION DE ANCLAJES (ADMINISTRACION CRUD-02) -->
+      <div>
+        <div style="margin-bottom: 24px;">
+          <h2 style="font-size: 22px; font-weight: 800;">CRUD-02: Gestión de Puntos de Anclaje Geoespaciales y Activos 3D <span style="background: #e0e7ff; color: #3730a3; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 9999px; border: 1px solid #c7d2fe; vertical-align: middle; margin-left: 10px;">Responsable: HU-02 (CRUD-02) • Soporta CC-03</span></h2>
+          <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">
+            Configuración de parámetros matemáticos de orientación espacial y resolución de distancia euclidiana tridimensional (CC-03).
+          </p>
+        </div>
+
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: 16px; padding: 20px; margin-bottom: 24px;">
+          <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 12px;">Parámetros del Anclaje Seleccionado (PUNTO_ANCLAJE_RA)</h3>
+          
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; font-size: 13px;">
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">HITO ASOCIADO</label>
+              <div style="font-weight: 700;">Panteón Nacional (HTO-CCS-001)</div>
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">ALTITUD SOBRE SUELO</label>
+              <div style="font-weight: 700;">+2.50 metros</div>
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">RADIO EFECTIVO</label>
+              <div style="font-weight: 700;">50.0 metros</div>
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">AZIMUT (ORIENTACIÓN)</label>
+              <div style="font-weight: 700;">132.4° (Sureste)</div>
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">INCLINACIÓN (PITCH)</label>
+              <div style="font-weight: 700;">-3.1°</div>
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">ESCALA VISUAL</label>
+              <div style="font-weight: 700;">1.00 (Escala Real 1:1)</div>
+            </div>
+          </div>
+        </div>
+
+        <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 12px;">Catálogo de Recursos Digitales 3D (RECURSO_3D)</h3>
+        <table class="clean-table">
+          <thead>
+            <tr>
+              <th>ID Recurso</th>
+              <th>Descripción del Modelo</th>
+              <th>Formato</th>
+              <th>Peso</th>
+              <th>Versión</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="font-family: var(--font-mono); font-weight: 700;">REC-3D-091</td>
+              <td>Fachada Colonial Panteón 1874</td>
+              <td>.GLB</td>
+              <td>14.8 MB</td>
+              <td>v2.1</td>
+              <td><span style="color: var(--green); font-weight: 700;">✔ Calibrado</span></td>
+            </tr>
+            <tr>
+              <td style="font-family: var(--font-mono); font-weight: 700;">REC-3D-044</td>
+              <td>Campanario Catedral de Santa Ana</td>
+              <td>.USDZ</td>
+              <td>22.1 MB</td>
+              <td>v1.0</td>
+              <td><span style="color: var(--blue); font-weight: 700;">✔ Activo</span></td>
+            </tr>
+            <tr>
+              <td style="font-family: var(--font-mono); font-weight: 700;">REC-3D-112</td>
+              <td>Cabina Histórica Mukumbarí</td>
+              <td>.GLB</td>
+              <td>8.4 MB</td>
+              <td>v3.0</td>
+              <td><span style="color: var(--green); font-weight: 700;">✔ Calibrado</span></td>
+            </tr>
+          </tbody>
+        </table>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- VISTA 4: CRUD-03 PLANIFICADOR DE RUTAS SECUENCIAL 1..N    -->
+  <!-- ======================================================== -->
+  <div id="view-crud-03-rutas" class="view-container">
+    <div style="max-width: 1400px; margin: 0 auto; padding: 32px 24px;">
+      
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+        <div>
+          <h1 style="font-size: 24px; font-weight: 800;">CRUD-03: Planificador y Creador Dinámico de Rutas <span style="background: #e0e7ff; color: #3730a3; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 9999px; border: 1px solid #c7d2fe; vertical-align: middle; margin-left: 10px;">Responsable: HU-03 (CRUD-03) • Soporta CC-02</span></h1>
+          <p style="color: var(--text-muted); font-size: 14px;">Definición secuencial paso a paso del trayecto y asignación de baquianos acreditados.</p>
+        </div>
+        <button class="btn-primary" onclick="alert('Ruta serializada y guardada en base de datos bajo orden correlativo.');">
+          💾 Guardar Secuencia de Ruta
+        </button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 32px;">
+        
+        <!-- SECUENCIA ORDINAL DEL TRAYECTO -->
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: 16px; padding: 24px;">
+          <h2 style="font-size: 17px; font-weight: 800; margin-bottom: 16px;">
+            Desarrollo del Trayecto (Tabla Asociativa SECUENCIA_RUTA)
+          </h2>
+
+          <!-- PASO 1 -->
+          <div style="display: flex; gap: 16px; padding: 16px; border: 1px solid var(--border-light); border-radius: 12px; margin-bottom: 12px; background: var(--bg-body);">
+            <div style="width: 34px; height: 34px; border-radius: 50%; background: var(--primary); color: white; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px;">1</div>
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between;">
+                <span style="font-weight: 800; font-size: 15px;">Punto de Partida: Parada Metro La Hoyada (TRM-CCS-004)</span>
+                <span style="font-size: 12px; font-weight: 700; color: var(--text-muted);">00:00 h</span>
+              </div>
+              <div style="font-size: 13px; color: var(--text-muted); margin-top: 2px;">
+                Modalidad: Sistema Metro • Tarifa: Bs. 15.00 • Adecuación Discapacidad: SÍ
+              </div>
+              <div style="font-size: 12px; color: var(--green); font-weight: 700; margin-top: 4px;">
+                ✔ Conexión Vial: Av. Universidad (Operativa sin incidentes)
+              </div>
+            </div>
+          </div>
+
+          <!-- PASO 2 -->
+          <div style="display: flex; gap: 16px; padding: 16px; border: 1px solid var(--border-light); border-radius: 12px; margin-bottom: 12px;">
+            <div style="width: 34px; height: 34px; border-radius: 50%; background: var(--text-main); color: white; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px;">2</div>
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between;">
+                <span style="font-weight: 800; font-size: 15px;">Hito: Plaza Bolívar de Caracas</span>
+                <span style="font-size: 12px; font-weight: 700; color: var(--text-muted);">+25 min</span>
+              </div>
+              <div style="font-size: 13px; color: var(--text-muted); margin-top: 2px;">
+                Caminata peatonal: 320 m • Desnivel: +4.2 m • Modo: Peatonal / Sillas de ruedas
+              </div>
+              <div style="font-size: 12px; color: var(--blue); font-weight: 700; margin-top: 4px;">
+                ✨ Contenido RA: Proyección histórica del Cabildo de 1810
+              </div>
+            </div>
+          </div>
+
+          <!-- PASO 3 -->
+          <div style="display: flex; gap: 16px; padding: 16px; border: 1px solid var(--border-light); border-radius: 12px; margin-bottom: 20px;">
+            <div style="width: 34px; height: 34px; border-radius: 50%; background: var(--text-main); color: white; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px;">3</div>
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between;">
+                <span style="font-weight: 800; font-size: 15px;">Punto Final: Panteón Nacional y Mausoleo</span>
+                <span style="font-size: 12px; font-weight: 700; color: var(--text-muted);">+1h 10m</span>
+              </div>
+              <div style="font-size: 13px; color: var(--text-muted); margin-top: 2px;">
+                Caminería Bulevar Panteón • Desnivel: +22.0 m • Entrada Libre
+              </div>
+              <div style="font-size: 12px; color: var(--green); font-weight: 700; margin-top: 4px;">
+                ✔ Parada de salida: BusCaracas Panteón (Habilitada)
+              </div>
+            </div>
+          </div>
+
+          <button class="btn-secondary" style="width: 100%; border-style: dashed; justify-content: center;">
+            ➕ Insertar Nuevo Paso Intermedio en la Secuencia
+          </button>
+        </div>
+
+        <!-- METADATOS Y GUIA ASIGNADO -->
+        <div>
+          <div style="background: white; border: 1px solid var(--border-color); border-radius: 16px; padding: 24px;">
+            <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 16px;">Metadatos de la Ruta</h3>
+            
+            <div style="margin-bottom: 14px;">
+              <label style="font-size: 11px; font-weight: 800; color: var(--text-muted);">NOMBRE DEL RECORRIDO</label>
+              <input type="text" value="Ruta Histórica del Libertador" style="width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; font-weight: 700;">
+            </div>
+
+            <div style="margin-bottom: 14px;">
+              <label style="font-size: 11px; font-weight: 800; color: var(--text-muted);">ORIGEN TERRITORIAL</label>
+              <input type="text" value="Mun. Libertador, Distrito Capital" style="width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px;" readonly>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+              <div>
+                <label style="font-size: 11px; font-weight: 800; color: var(--text-muted);">DIFICULTAD</label>
+                <select style="width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; font-weight: 700;">
+                  <option>Baja (Peatonal)</option>
+                  <option>Media</option>
+                  <option>Alta</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size: 11px; font-weight: 800; color: var(--text-muted);">DURACIÓN</label>
+                <input type="text" value="2h 15m" style="width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px;">
+              </div>
+            </div>
+
+            <!-- GUIA ASIGNADO -->
+            <div style="border-top: 1px solid var(--border-light); padding-top: 18px;">
+              <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; margin-bottom: 10px;">
+                Guía Local Asignado (GUIA_ASIGNADO_RUTA)
+              </div>
+              <div style="display: flex; gap: 12px; align-items: center;">
+                <div style="width: 44px; height: 44px; border-radius: 50%; background: #222; color: white; display: flex; align-items: center; justify-content: center; font-weight: 800;">
+                  PL
+                </div>
+                <div>
+                  <div style="font-weight: 800; font-size: 14px;">Pedro Lander (RTN-48912)</div>
+                  <div style="font-size: 12px; color: var(--text-muted);">Licencia: GUIA-PATRIMONIAL-09 • Idiomas: ES / EN</div>
+                  <div style="font-size: 12px; font-weight: 800; color: var(--primary); margin-top: 2px;">Tarifa: Bs. 60.00 / hora</div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- VISTA 5: CRUD-04 VIAS FISICAS Y PARADAS DE TRANSPORTE   -->
+  <!-- ======================================================== -->
+  <div id="view-crud-04-transporte" class="view-container">
+    <div style="max-width: 1400px; margin: 0 auto; padding: 32px 24px;">
+      
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+        <div>
+          <h1 style="font-size: 24px; font-weight: 800;">CRUD-04: Gestión de Paradas Intermodales y Red de Vías Físicas</h1>
+          <p style="color: var(--text-muted); font-size: 14px;">Administración de equipamiento urbano y validación de operatividad vial (CC-04).</p>
+        </div>
+        <button class="btn-primary" onclick="alert('Abriendo formulario de nueva parada intermodal...');">
+          ➕ Registrar Parada de Transporte
+        </button>
+      </div>
+
+      <!-- TABLA DE PARADAS -->
+      <div style="background: white; border: 1px solid var(--border-color); border-radius: 16px; overflow: hidden; margin-bottom: 32px;">
+        <div style="padding: 18px 24px; border-bottom: 1px solid var(--border-light); font-weight: 800; font-size: 15px;">
+          Catálogo de Paradas de Transporte Intermodales (PARADA_TRANSPORTE)
+        </div>
+        <table class="clean-table" style="border: none;">
+          <thead>
+            <tr>
+              <th>Código Oficial</th>
+              <th>Nombre Descriptivo</th>
+              <th>Modalidad</th>
+              <th>Tarifa (Bs.)</th>
+              <th>Equipamiento Urbano Clave</th>
+              <th>Vía Conectada</th>
+              <th>Estado Operativo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="font-family: var(--font-mono); font-weight: 700;">TRM-CCS-004</td>
+              <td><strong>Estación Metro La Hoyada</strong></td>
+              <td>Subterráneo</td>
+              <td>Bs. 15.00</td>
+              <td>Techo • Iluminación • Taquilla • Vigilancia</td>
+              <td>Av. Universidad</td>
+              <td><span style="color: var(--green); font-weight: 800;">● Activa</span></td>
+            </tr>
+            <tr>
+              <td style="font-family: var(--font-mono); font-weight: 700;">TRM-CCS-012</td>
+              <td><strong>Parada BusCcs Dos Pilitas</strong></td>
+              <td>Autobús BRT</td>
+              <td>Bs. 20.00</td>
+              <td>Techo • Iluminación • Sin Taquilla</td>
+              <td>Av. Baralt Norte</td>
+              <td><span style="color: var(--warning); font-weight: 800;">● Fuera de Servicio (Vía en mant.)</span></td>
+            </tr>
+            <tr>
+              <td style="font-family: var(--font-mono); font-weight: 700;">TRM-MER-001</td>
+              <td><strong>Teleférico Estación Barinitas</strong></td>
+              <td>Sistema por Cable</td>
+              <td>Bs. 120.00</td>
+              <td>Techo • Ilum. • Taquilla • Estacionamiento • Bicicletas</td>
+              <td>Calle 24 c/ Av. 8</td>
+              <td><span style="color: var(--green); font-weight: 800;">● Activa</span></td>
+            </tr>
+            <tr>
+              <td style="font-family: var(--font-mono); font-weight: 700;">TRM-ANZ-009</td>
+              <td><strong>Embarcadero Puerto La Cruz</strong></td>
+              <td>Transporte Acuático</td>
+              <td>Bs. 80.00</td>
+              <td>Techo • Taquilla • Vigilancia Permanente</td>
+              <td>Paseo Colón</td>
+              <td><span style="color: var(--green); font-weight: 800;">● Activa</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- RED DE VIAS FISICAS -->
+      <div style="background: white; border: 1px solid var(--border-color); border-radius: 16px; padding: 24px;">
+        <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 14px;">Red de Vías Físicas (VIA & CONDICION_TERRENO)</h3>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
+          <div style="border: 1px solid var(--border-light); border-radius: 12px; padding: 14px;">
+            <div style="font-weight: 800; font-size: 14px;">Bulevar Panteón</div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Tipo: Caminería Peatonal • Desnivel: +22m</div>
+            <div style="font-size: 11px; color: var(--green); font-weight: 700; margin-top: 6px;">Permite: A pie • Bicicleta • Silla de ruedas</div>
+          </div>
+          <div style="border: 1px solid var(--border-light); border-radius: 12px; padding: 14px;">
+            <div style="font-weight: 800; font-size: 14px;">Av. Baralt Norte</div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Tipo: Avenida Urbana • Desnivel: Plano</div>
+            <div style="font-size: 11px; color: var(--warning); font-weight: 700; margin-top: 6px;">Alerta: Mantenimiento de calzada activo</div>
+          </div>
+          <div style="border: 1px solid var(--border-light); border-radius: 12px; padding: 14px;">
+            <div style="font-weight: 800; font-size: 14px;">Sendero Los Nevados</div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Tipo: Sendero de Montaña • Desnivel: +850m</div>
+            <div style="font-size: 11px; color: var(--text-main); font-weight: 700; margin-top: 6px;">Permite: Exclusivo senderismo y acémilas</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- VISTA 6: REPORTES ESTRATEGICOS REP-01 & REP-04 (GABRIEL) -->
+  <!-- ======================================================== -->
+  <div id="view-reportes-tab" class="view-container">
+    <div style="max-width: 1400px; margin: 0 auto; padding: 32px 24px;">
+      
+      <!-- REP-01: AFECTACION VIAL -->
+      <div style="margin-bottom: 48px;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px;">
+          <div>
+            <span style="font-size: 12px; font-weight: 800; color: var(--primary); text-transform: uppercase;">Módulo de Mantenimiento</span>
+            <h2 style="font-size: 22px; font-weight: 800;">REP-01: Matriz de Cobertura de Transporte Intermodal y Afectación Vial <span style="background: #e0e7ff; color: #3730a3; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 9999px; border: 1px solid #c7d2fe; vertical-align: middle; margin-left: 8px;">Responsable: HU-04 (CRUD-04) • Soporta CC-04</span></h2>
+            <p style="color: var(--text-muted); font-size: 13px;">Responsable: Gabriel • Rol: Funcionario de Mantenimiento / Ente Público Patrimonial</p>
+          </div>
+          <span style="background: var(--warning-light); color: var(--warning); font-weight: 800; font-size: 12px; padding: 6px 12px; border-radius: var(--radius-pill);">
+            3 Incidencias Viales Activas
+          </span>
+        </div>
+
+        <!-- CARDS KPI -->
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px;">
+          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
+            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Tramos con Cierre Crítico</div>
+            <div style="font-size: 26px; font-weight: 800; color: var(--warning); margin-top: 4px;">2 Tramos</div>
+          </div>
+          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
+            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Paradas Fuera de Servicio</div>
+            <div style="font-size: 26px; font-weight: 800; color: var(--text-main); margin-top: 4px;">4 Puntos</div>
+          </div>
+          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
+            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Circuitos Turísticos con Desvío</div>
+            <div style="font-size: 26px; font-weight: 800; color: var(--text-main); margin-top: 4px;">5 Rutas</div>
+          </div>
+          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
+            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Horas Promedio sin Resolución</div>
+            <div style="font-size: 26px; font-weight: 800; color: var(--green); margin-top: 4px;">18.5 Horas</div>
+          </div>
+        </div>
+
+        <table class="clean-table">
+          <thead>
+            <tr>
+              <th>ID Reporte</th>
+              <th>Vía Física Afectada</th>
+              <th>Paradas Conectadas Inoperativas</th>
+              <th>Tipo de Obstáculo</th>
+              <th>Severidad</th>
+              <th>Horas sin Resolución</th>
+              <th>Funcionario Validador</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="font-family: var(--font-mono); font-weight: 700;">#INC-2026-081</td>
+              <td>Av. Baralt Norte (Tramo Capitolio - Dos Pilitas)</td>
+              <td><span style="color: var(--warning); font-weight: 700;">● BusCcs Dos Pilitas</span></td>
+              <td>Mantenimiento de Calzada</td>
+              <td><span style="background: var(--warning-light); color: var(--warning); font-weight: 800; padding: 3px 8px; border-radius: 4px; font-size: 11px;">CRÍTICA</span></td>
+              <td>14 h</td>
+              <td>Ing. R. Morales (Mpptt)</td>
+            </tr>
+            <tr>
+              <td style="font-family: var(--font-mono); font-weight: 700;">#INC-2026-084</td>
+              <td>Sendero Los Nevados (Parque Sierra Nevada)</td>
+              <td><span style="color: var(--warning); font-weight: 700;">● Puesto de Acémilas Los Nevados</span></td>
+              <td>Derrumbe por Lluvias</td>
+              <td><span style="background: var(--warning-light); color: var(--warning); font-weight: 800; padding: 3px 8px; border-radius: 4px; font-size: 11px;">CRÍTICA</span></td>
+              <td>32 h</td>
+              <td>Gda. P. Méndez (Inparques)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- REP-02: BALANCE DE CREDENCIALES Y AFORO -->
+      <div>
+        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px;">
+          <div>
+            <span style="font-size: 12px; font-weight: 800; color: var(--green); text-transform: uppercase;">Módulo de Acceso Patrimonial</span>
+            <h2 style="font-size: 22px; font-weight: 800;">REP-02: Facturación, Emisión y Tasa de Redención de Boletos y Credenciales Digitales <span style="background: #e0e7ff; color: #3730a3; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 9999px; border: 1px solid #c7d2fe; vertical-align: middle; margin-left: 8px;">Responsable: HU-06 (CRUD-07) • Soporta CC-06</span></h2>
+            <p style="color: var(--text-muted); font-size: 13px;">Responsable: Javier Bonilla • Rol: Gerente de Operaciones y Taquillas • Auditoría de Canje Único</p>
+          </div>
+          <span style="background: var(--green-light); color: var(--green); font-weight: 800; font-size: 12px; padding: 6px 12px; border-radius: var(--radius-pill);">
+            Aforo Operativo al 68% (Seguro)
+          </span>
+        </div>
+
+        <table class="clean-table">
+          <thead>
+            <tr>
+              <th>Código Alfanumérico</th>
+              <th>Hito / Recinto Reservado</th>
+              <th>Visitante Titular</th>
+              <th>Franja Horaria</th>
+              <th>Beneficiarios</th>
+              <th>Monto Abonado</th>
+              <th>Estado y Validación</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="font-family: var(--font-mono); font-weight: 700;">CRD-2026-X99A</td>
+              <td>Panteón Nacional de Venezuela</td>
+              <td>María Rodríguez (V-24.182.091)</td>
+              <td>10:00 - 11:30 h</td>
+              <td>3 personas</td>
+              <td>Bs. 120.00</td>
+              <td><span style="background: var(--green-light); color: var(--green); font-weight: 800; padding: 3px 8px; border-radius: 4px; font-size: 11px;">CANJEADO (10:14 h)</span></td>
+            </tr>
+            <tr>
+              <td style="font-family: var(--font-mono); font-weight: 700;">CRD-2026-B44Z</td>
+              <td>Teleférico Mukumbarí Mérida</td>
+              <td>Carlos Mendoza (V-19.340.118)</td>
+              <td>14:00 - 16:00 h</td>
+              <td>2 personas</td>
+              <td>Bs. 350.00</td>
+              <td><span style="background: var(--blue-light); color: var(--blue); font-weight: 800; padding: 3px 8px; border-radius: 4px; font-size: 11px;">EMITIDO (Pendiente)</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL FLOTANTE: REGISTRO CRUD-01 (CASCADA TERRITORIAL)   -->
+  <!-- ======================================================== -->
+  <div class="modal-overlay" id="modal-create-hito">
+    <div class="modal-box-clean">
+      <div class="modal-bar-title">
+        <h3 style="font-size: 18px; font-weight: 800;">Registrar Nuevo Hito Turístico 3D (CRUD-01)</h3>
+        <button onclick="closeModalCreateHito()" style="background: none; border: none; font-size: 20px; cursor: pointer;">✕</button>
+      </div>
+      <div class="modal-content-p">
+        
+        <div style="margin-bottom: 16px;">
+          <label style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Nombre Oficial del Hito</label>
+          <input type="text" placeholder="Ej. Casa Natal del Libertador Simón Bolívar" style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; font-weight: 700; margin-top: 4px;">
+          <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 3px;">
+            Regla de integridad: No se permite duplicar nombres en la misma parroquia territorial.
+          </span>
+        </div>
+
+        <!-- CASCADA TERRITORIAL -->
+        <div style="background: var(--bg-body); padding: 16px; border-radius: 12px; border: 1px solid var(--border-light); margin-bottom: 16px;">
+          <div style="font-weight: 800; font-size: 13px; margin-bottom: 10px;">
+            Delimitación Territorial Jerárquica (Entidades Débiles en ERE)
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">1. Estado (Entidad Federal)</label>
+              <select style="width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; margin-top: 4px;">
+                <option>Distrito Capital</option>
+                <option>Miranda</option>
+                <option>Falcón</option>
+                <option>Mérida</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">2. Municipio</label>
+              <select style="width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; margin-top: 4px;">
+                <option>Libertador</option>
+                <option>Sucre</option>
+                <option>Chacao</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top: 10px;">
+            <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">3. Parroquia Local</label>
+            <select style="width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; margin-top: 4px;">
+              <option>Altagracia</option>
+              <option>Catedral</option>
+              <option>San José</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- COORDENADAS 3D DECIMALES PRIMITIVAS -->
+        <div style="background: var(--blue-light); padding: 16px; border-radius: 12px; border: 1px solid #C8E1FF; margin-bottom: 16px;">
+          <div style="font-weight: 800; font-size: 13px; color: var(--blue); margin-bottom: 8px;">
+            📍 Topología Espacial 3D (Tipos Numéricos Decimales Primitivos Obligatorios)
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--blue);">Latitud (DECIMAL)</label>
+              <input type="number" step="0.00000001" value="10.51152000" style="width: 100%; padding: 8px; border: 1px solid #B0D0FF; border-radius: 6px; margin-top: 4px;">
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--blue);">Longitud (DECIMAL)</label>
+              <input type="number" step="0.00000001" value="-66.91261000" style="width: 100%; padding: 8px; border: 1px solid #B0D0FF; border-radius: 6px; margin-top: 4px;">
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--blue);">Elevación (m.s.n.m.)</label>
+              <input type="number" step="0.01" value="915.20" style="width: 100%; padding: 8px; border: 1px solid #B0D0FF; border-radius: 6px; margin-top: 4px;">
+            </div>
+          </div>
+          <span style="font-size: 11px; color: var(--blue); display: block; margin-top: 4px;">
+            Nota académica: Sin extensiones espaciales GIS nativas.
+          </span>
+        </div>
+
+        <!-- BOTONES -->
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+          <button class="btn-secondary" onclick="closeModalCreateHito()">Cancelar</button>
+          <button class="btn-primary" onclick="closeModalCreateHito(); alert('Hito registrado exitosamente.');">
+            Confirmar y Guardar Hito
+          </button>
+        </div>
+
+      </div>
+    
+      <!-- REP-03: RENDIMIENTO COMERCIAL Y AFORO DE EXPERIENCIAS PROMOCIONALES -->
+      <div style="margin-top: 48px; margin-bottom: 48px;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px;">
+          <div>
+            <span style="font-size: 12px; font-weight: 800; color: #b45309; text-transform: uppercase;">Módulo de Paquetes Promocionales</span>
+            <h2 style="font-size: 22px; font-weight: 800;">REP-03: Rendimiento Comercial, Aforo y Ocupación de Experiencias Promocionales <span style="background: #e0e7ff; color: #3730a3; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 9999px; border: 1px solid #c7d2fe; vertical-align: middle; margin-left: 8px;">Responsable: HU-07 (CRUD-06) • Soporta CC-07</span></h2>
+            <p style="color: var(--text-muted); font-size: 13px;">Responsable: Marian Reverol • Rol: Coordinador de Alianzas Comerciales y Guías Comunitarios</p>
+          </div>
+          <span style="background: #fef3c7; color: #b45309; font-weight: 800; font-size: 12px; padding: 6px 12px; border-radius: var(--radius-pill);">
+            4 Promociones Vigentes (78% Cupos Reservados)
+          </span>
+        </div>
+
+        <!-- CARDS KPI REP-03 -->
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px;">
+          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
+            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Experiencias Activas</div>
+            <div style="font-size: 26px; font-weight: 800; color: #1e293b; margin-top: 4px;">4 Combos</div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">En Caracas, Sucre y Mérida</div>
+          </div>
+          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
+            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Descuento Promedio</div>
+            <div style="font-size: 26px; font-weight: 800; color: #0284c7; margin-top: 4px;">22.5%</div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Ahorro medio al visitante</div>
+          </div>
+          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
+            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Tasa de Ocupación</div>
+            <div style="font-size: 26px; font-weight: 800; color: #16a34a; margin-top: 4px;">78.4%</div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">98 de 125 cupos reservados</div>
+          </div>
+          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
+            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Ingreso Consolidado</div>
+            <div style="font-size: 26px; font-weight: 800; color: #16a34a; margin-top: 4px;">Bs. 142.850</div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Facturación acumulada del ciclo</div>
+          </div>
+        </div>
+
+        <table class="clean-table">
+          <thead>
+            <tr>
+              <th>ID Experiencia</th>
+              <th>Título del Paquete</th>
+              <th>Comercio Aliado</th>
+              <th>Guía Responsable</th>
+              <th>Ruta / Territorio</th>
+              <th>Precio Combo (Bs.)</th>
+              <th>Descuento</th>
+              <th>Ocupación (Cupos)</th>
+              <th>Vencimiento</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>EXP-101</strong></td>
+              <td>Ruta Colonial y Sabores de Antaño</td>
+              <td>Chocolatería El Rey (J-0012849)</td>
+              <td>Carlos Gómez (RTN-40182)</td>
+              <td>Casco Histórico Libertador</td>
+              <td>Bs. 1.250,00</td>
+              <td><span style="background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 4px; font-weight: 700;">20% OFF</span></td>
+              <td>28 / 30 (93%)</td>
+              <td>15/12/2026</td>
+              <td><span style="background: #dcfce7; color: #15803d; padding: 2px 8px; border-radius: 4px; font-weight: 700;">ACTIVA</span></td>
+            </tr>
+            <tr>
+              <td><strong>EXP-102</strong></td>
+              <td>Aventura Telégrafo y Ávila 3D</td>
+              <td>Teleférico Warairarepano</td>
+              <td>Elena Rivas (RTN-30114)</td>
+              <td>Parque Nal. El Ávila</td>
+              <td>Bs. 2.100,00</td>
+              <td><span style="background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 4px; font-weight: 700;">15% OFF</span></td>
+              <td>35 / 40 (88%)</td>
+              <td>30/11/2026</td>
+              <td><span style="background: #dcfce7; color: #15803d; padding: 2px 8px; border-radius: 4px; font-weight: 700;">ACTIVA</span></td>
+            </tr>
+            <tr>
+              <td><strong>EXP-103</strong></td>
+              <td>Circuito del Cacao Pariano</td>
+              <td>Hacienda Bukare (J-3019882)</td>
+              <td>Manuel Silva (RTN-51204)</td>
+              <td>Ruta Sucre Patrimonial</td>
+              <td>Bs. 1.800,00</td>
+              <td><span style="background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 4px; font-weight: 700;">25% OFF</span></td>
+              <td>22 / 25 (88%)</td>
+              <td>20/12/2026</td>
+              <td><span style="background: #dcfce7; color: #15803d; padding: 2px 8px; border-radius: 4px; font-weight: 700;">ACTIVA</span></td>
+            </tr>
+            <tr>
+              <td><strong>EXP-104</strong></td>
+              <td>Arquitectura Moderna UCV Nocturna</td>
+              <td>Café Los Galpones</td>
+              <td>Beatriz Paredes (RTN-29008)</td>
+              <td>Ciudad Universitaria</td>
+              <td>Bs. 950,00</td>
+              <td><span style="background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 4px; font-weight: 700;">30% OFF</span></td>
+              <td>13 / 30 (43%)</td>
+              <td>08/12/2026</td>
+              <td><span style="background: #dcfce7; color: #15803d; padding: 2px 8px; border-radius: 4px; font-weight: 700;">ACTIVA</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- REP-04: SEMAFORO DE OBSTACULOS VIALES Y SEGURIDAD -->
+      <div style="margin-top: 48px; margin-bottom: 32px;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px;">
+          <div>
+            <span style="font-size: 12px; font-weight: 800; color: #dc2626; text-transform: uppercase;">Módulo de Monitoreo y Fiscalización</span>
+            <h2 style="font-size: 22px; font-weight: 800;">REP-04: Semáforo de Obstáculos Viales Críticos y Auditoría de Percepción de Seguridad <span style="background: #e0e7ff; color: #3730a3; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 9999px; border: 1px solid #c7d2fe; vertical-align: middle; margin-left: 8px;">Responsable: HU-08 (CRUD-08) • Soporta CC-08</span></h2>
+            <p style="color: var(--text-muted); font-size: 13px;">Responsable: Marian Reverol • Rol: Alcaldía / Ente Público Patrimonial / Seguridad Ciudadana</p>
+          </div>
+          <span style="background: #fee2e2; color: #dc2626; font-weight: 800; font-size: 12px; padding: 6px 12px; border-radius: var(--radius-pill);">
+            3 Alertas Viales Activas • Índice Seguridad Promedio: 4.4 / 5.0
+          </span>
+        </div>
+
+        <!-- CARDS KPI REP-04 -->
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px;">
+          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
+            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Incidencias Viales Críticas</div>
+            <div style="font-size: 26px; font-weight: 800; color: #dc2626; margin-top: 4px;">2 Tramos</div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Requieren desvío inmediato de rutas</div>
+          </div>
+          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
+            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Prórrogas Vencidas</div>
+            <div style="font-size: 26px; font-weight: 800; color: #ea580c; margin-top: 4px;">1 Alerta</div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Fecha estimada superada sin prórroga</div>
+          </div>
+          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
+            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Índice de Seguridad Percibida</div>
+            <div style="font-size: 26px; font-weight: 800; color: #16a34a; margin-top: 4px;">4.4 / 5.0</div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Basado en 142 reseñas verificadas</div>
+          </div>
+          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
+            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Fiscalizaciones en Curso</div>
+            <div style="font-size: 26px; font-weight: 800; color: #2563eb; margin-top: 4px;">3 Entes</div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Inparques, Fundapatrimonio, MinTur</div>
+          </div>
+        </div>
+
+        <table class="clean-table">
+          <thead>
+            <tr>
+              <th>Nro. Reporte</th>
+              <th>Elemento Afectado</th>
+              <th>Narrativa del Obstáculo</th>
+              <th>Detección</th>
+              <th>Fecha Est. Resolución</th>
+              <th>Prórroga</th>
+              <th>Severidad</th>
+              <th>Estado Operativo</th>
+              <th>Seguridad Percibida</th>
+              <th>Autoridad Validadora</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>INC-401</strong></td>
+              <td>Vía: Sendero Galipán Tramo 3</td>
+              <td>Derrumbe parcial de caminería por lluvias torrenciales</td>
+              <td>28/10/2026</td>
+              <td>05/11/2026</td>
+              <td>PROR-01 (10/11)</td>
+              <td><span style="background: #fee2e2; color: #dc2626; padding: 2px 8px; border-radius: 4px; font-weight: 700;">CRÍTICO</span></td>
+              <td><span style="background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 4px; font-weight: 700;">ACTIVO</span></td>
+              <td>★ 3.2 / 5.0</td>
+              <td>Inparques (Ing. R. Méndez)</td>
+            </tr>
+            <tr>
+              <td><strong>INC-402</strong></td>
+              <td>Hito: Fachada Casa Amarilla</td>
+              <td>Mantenimiento de cornisas coloniales y andamios</td>
+              <td>15/10/2026</td>
+              <td>31/10/2026</td>
+              <td><span style="color: #dc2626; font-weight: 700;">Vencida s/ prórroga</span></td>
+              <td><span style="background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 4px; font-weight: 700;">MEDIO</span></td>
+              <td><span style="background: #fee2e2; color: #dc2626; padding: 2px 8px; border-radius: 4px; font-weight: 700;">EN MORA</span></td>
+              <td>★ 4.1 / 5.0</td>
+              <td>Fundapatrimonio (Dra. M. Goncalves)</td>
+            </tr>
+            <tr>
+              <td><strong>INC-403</strong></td>
+              <td>Vía: Bulevar Panteón (Calle Este 2)</td>
+              <td>Falla de alumbrado público nocturno en cruce peatonal</td>
+              <td>01/11/2026</td>
+              <td>04/11/2026</td>
+              <td>Ninguna</td>
+              <td><span style="background: #fef9c3; color: #854d0e; padding: 2px 8px; border-radius: 4px; font-weight: 700;">BAJO</span></td>
+              <td><span style="background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 4px; font-weight: 700;">PRELIMINAR</span></td>
+              <td>★ 4.5 / 5.0</td>
+              <td>Alcaldía Libertador (Pendiente)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+</div>
+  </div>
+
+  
+
+  <!-- ========================================================== -->
+  <!-- MÓDULO C — CRUD-05: DIRECTORIO DE ACTORES PATRIMONIALES    -->
+  <!-- Responsable: Javier Bonilla · HU-05 · CC-05               -->
+  <!-- ========================================================== -->
+  <div id="view-crud-05-actores" class="view-container">
+    <div style="background:#fff;border-bottom:1px solid var(--border-light);padding:14px 28px;">
+      <div style="max-width:1760px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+        <div>
+          <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--primary);letter-spacing:1px;">Módulo C · CRUD-05</span>
+          <h2 style="font-size:22px;font-weight:800;margin-top:2px;">Directorio y Gestión de Actores Patrimoniales</h2>
+          <p style="color:var(--text-muted);font-size:13px;margin-top:2px;">Padrón unificado de Guías, Visitantes, Comercios Aliados y Entes Públicos. <span style="background:#F0FFF4;color:#008A05;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;">HU-05 · CC-05</span></p>
+        </div>
+        <button style="background:var(--primary);color:#fff;border:none;padding:10px 20px;border-radius:var(--radius-pill);font-weight:700;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          Registrar Nuevo Actor / Acreditación
+        </button>
+      </div>
+    </div>
+
+    <!-- FILTROS DE BÚSQUEDA -->
+    <div style="background:#fff;padding:12px 28px;border-bottom:1px solid var(--border-light);">
+      <div style="max-width:1760px;margin:0 auto;display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+        <div style="display:flex;align-items:center;gap:8px;border:1px solid var(--border-color);border-radius:var(--radius-pill);padding:8px 16px;min-width:180px;">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <div>
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Delimitación Territorial</div>
+            <div style="font-size:13px;color:var(--text-muted);">Distrito Capital • Mun. Liber…</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;border:1px solid var(--border-color);border-radius:var(--radius-pill);padding:8px 16px;min-width:180px;">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+          <div>
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Tipo de Actor &amp; Especialidad</div>
+            <div style="font-size:13px;color:var(--text-muted);">Todos (Guías, Baquianos,…)</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;border:1px solid var(--border-color);border-radius:var(--radius-pill);padding:8px 16px;min-width:140px;">
+          <span style="font-size:12px;font-weight:700;">ES</span>
+          <div>
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Idiomas Dominados</div>
+            <div style="font-size:13px;color:var(--text-muted);">ES • EN (C1) • FR • + Indígena</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;border:1px solid var(--border-color);border-radius:var(--radius-pill);padding:8px 16px;min-width:160px;">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <div>
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Tarifa Guianza</div>
+            <div style="font-size:13px;color:var(--text-muted);">Bs. 20 – 150 / h</div>
+          </div>
+        </div>
+        <button style="background:var(--primary);color:#fff;border:none;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">
+          <svg width="16" height="16" fill="none" stroke="#fff" stroke-width="3" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- TABS + CONTENT -->
+    <div style="max-width:1760px;margin:0 auto;padding:20px 28px;display:grid;grid-template-columns:1fr 280px;gap:24px;align-items:start;">
+      <div>
+        <!-- TABS -->
+        <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;">
+          <button style="background:#222;color:#fff;border:none;padding:8px 16px;border-radius:var(--radius-pill);font-size:13px;font-weight:700;cursor:pointer;">👤 Guías y Baquianos Acreditados <span style="background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;">38 Activos</span></button>
+          <button style="background:none;border:1px solid var(--border-color);padding:8px 16px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;color:var(--text-muted);">🏪 Comercios Aliados &amp; Posadas <span style="background:#F2F2F2;padding:2px 8px;border-radius:20px;font-size:11px;">52 Registrados</span></button>
+          <button style="background:none;border:1px solid var(--border-color);padding:8px 16px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;color:var(--text-muted);">🏛️ Entes Públicos &amp; Custodios</button>
+        </div>
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Visualizando: <strong>4 resultados destacados</strong> &nbsp;<span style="background:#F2F2F2;padding:3px 10px;border-radius:20px;font-size:12px;">Licencia Activa 2025/2026 ×</span> <span style="background:#F2F2F2;padding:3px 10px;border-radius:20px;font-size:12px;margin-left:4px;">Distrito Capital &amp; Mérida ×</span></p>
+
+        <!-- ACTOR CARDS GRID -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <!-- Card 1: Guía -->
+          <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="width:44px;height:44px;background:#F2F2F2;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;">🧭</div>
+                <div>
+                  <div style="font-weight:800;font-size:15px;">Pedro Lander <span style="color:var(--green);font-size:14px;">✓</span></div>
+                  <div style="font-size:12px;color:var(--text-muted);">Baquiano de Alta Montaña &amp; Casco Histórico</div>
+                </div>
+              </div>
+              <button style="background:none;border:none;cursor:pointer;color:var(--text-muted);">⋯</button>
+            </div>
+            <div style="background:#F0FFF4;border-radius:6px;padding:6px 10px;font-size:11px;font-weight:700;color:#008A05;margin-bottom:10px;">RTN-48912 | LICENCIA VIGENTE 2026 <span style="display:inline-block;width:7px;height:7px;background:#008A05;border-radius:50%;margin-left:4px;"></span></div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">📍 Distrito Capital • Mun. Libertador (Panteón / Ccs Histórica)</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">⏱ 12 años de experiencia en guianzas patrimoniales</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+              <span style="background:#F2F2F2;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:600;">Español (Nativo)</span>
+              <span style="background:#F2F2F2;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:600;">Inglés (C1 Profesional)</span>
+              <span style="background:#F2F2F2;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:600;">Primeros Auxilios WFR</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+              <div style="font-size:13px;">⭐ <strong>4.98</strong> <span style="color:var(--text-muted);">(142 expediciones)</span></div>
+              <div style="font-size:13px;">Honorario: <strong style="color:var(--primary);">Bs. 60.00/hora</strong></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <button style="border:1px solid var(--border-color);background:#fff;padding:8px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">Ver Expediente</button>
+              <button style="background:var(--primary);color:#fff;border:none;padding:8px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">↑ Asignar a Ruta</button>
+            </div>
+          </div>
+
+          <!-- Card 2: Guía -->
+          <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="width:44px;height:44px;background:#F2F2F2;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;">🏔️</div>
+                <div>
+                  <div style="font-weight:800;font-size:15px;">Elena Marcano Silva <span style="color:var(--green);font-size:14px;">✓</span></div>
+                  <div style="font-size:12px;color:var(--text-muted);">P.N. Sierra Nevada &amp; Ecoturismo Andino</div>
+                </div>
+              </div>
+              <button style="background:none;border:none;cursor:pointer;color:var(--text-muted);">⋯</button>
+            </div>
+            <div style="background:#F0FFF4;border-radius:6px;padding:6px 10px;font-size:11px;font-weight:700;color:#008A05;margin-bottom:10px;">RTN-31055 | BAQUIANO CERTIFICADO <span style="display:inline-block;width:7px;height:7px;background:#008A05;border-radius:50%;margin-left:4px;"></span></div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">📍 Mérida • Mun. Libertador • Parroquia Sagrario</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">⏱ 8 años de servicio acreditado por Inparques</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+              <span style="background:#F2F2F2;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:600;">Español</span>
+              <span style="background:#F2F2F2;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:600;">Francés (B2)</span>
+              <span style="background:#F2F2F2;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:600;">Alemán (B1)</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+              <div style="font-size:13px;">⭐ <strong>4.95</strong> <span style="color:var(--text-muted);">(98 expediciones)</span></div>
+              <div style="font-size:13px;">Honorario: <strong style="color:var(--primary);">Bs. 75.00/hora</strong></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <button style="border:1px solid var(--border-color);background:#fff;padding:8px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">Ver Expediente</button>
+              <button style="background:var(--primary);color:#fff;border:none;padding:8px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">↑ Asignar a Ruta</button>
+            </div>
+          </div>
+
+          <!-- Card 3: Comercio -->
+          <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="width:44px;height:44px;background:#FFF8E1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;">🍽️</div>
+                <div>
+                  <div style="font-weight:800;font-size:15px;">Café El Techo de la Ballena</div>
+                  <div style="font-size:12px;color:var(--text-muted);">Gastronomía y Patrimonio Cultural</div>
+                </div>
+              </div>
+              <button style="background:none;border:none;cursor:pointer;color:var(--text-muted);">⋯</button>
+            </div>
+            <div style="display:flex;gap:6px;margin-bottom:10px;">
+              <span style="background:#F2F2F2;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;">RIF: J-40819283-1 | COMERCIO ALIADO</span>
+              <span style="background:#E8F5E9;color:#008A05;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;">VALIDADO</span>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">📍 Caracas • Casco Central (Gradillas a San Jacinto)</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">👥 Aforo autorizado: 45 personas • Permiso PS-2025-089</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
+              <span style="background:#E8F5E9;color:#008A05;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;">15% Descuento</span>
+              <span style="background:#F2F2F2;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:600;">CON PASE RV DIGITAL</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <button style="border:1px solid var(--border-color);background:#fff;padding:8px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">Ficha Comercial</button>
+              <button style="background:var(--primary);color:#fff;border:none;padding:8px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">↑ Vincular Beneficio</button>
+            </div>
+          </div>
+
+          <!-- Card 4: Ente Público -->
+          <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="width:44px;height:44px;background:#E8EAF6;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;">🏛️</div>
+                <div>
+                  <div style="font-weight:800;font-size:15px;">Inst. Patrimonio Cultural (IPC)</div>
+                  <div style="font-size:12px;color:var(--text-muted);">Región Capital • Custodia Territorial</div>
+                </div>
+              </div>
+              <button style="background:none;border:none;cursor:pointer;color:var(--text-muted);">⋯</button>
+            </div>
+            <div style="display:flex;gap:6px;margin-bottom:10px;">
+              <span style="background:#F2F2F2;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;">RIF: G-20004512-3 | ENTE ESTATAL</span>
+              <span style="background:#E8EAF6;color:#3949AB;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;">Oficial</span>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">👤 Funcionario de Enlace: Arq. Carlos Briceño</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">📜 14 Monumentos Históricos Nacionales bajo supervisión</div>
+            <div style="background:#F8F9FA;border-radius:6px;padding:8px 10px;font-size:12px;font-weight:600;color:#3949AB;margin-bottom:14px;">
+              🛡️ Protocolo de Salvaguarda 2025 — <span style="color:#008A05;">Activo</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <button style="border:1px solid var(--border-color);background:#fff;padding:8px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">Actas &amp; Decretos</button>
+              <button style="background:var(--primary);color:#fff;border:none;padding:8px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">📞 Contactar Enlace</button>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <span style="font-size:13px;color:var(--text-muted);">Mostrando <strong>1 – 4</strong> de <strong>104</strong> registros acreditados</span>
+          <div style="display:flex;gap:4px;">
+            <button style="border:1px solid var(--border-color);background:#fff;padding:6px 14px;border-radius:8px;font-size:13px;cursor:pointer;">Anterior</button>
+            <button style="background:#222;color:#fff;border:none;padding:6px 14px;border-radius:8px;font-size:13px;cursor:pointer;">1</button>
+            <button style="border:1px solid var(--border-color);background:#fff;padding:6px 14px;border-radius:8px;font-size:13px;cursor:pointer;">2</button>
+            <button style="border:1px solid var(--border-color);background:#fff;padding:6px 14px;border-radius:8px;font-size:13px;cursor:pointer;">3</button>
+            <button style="border:1px solid var(--border-color);background:#fff;padding:6px 14px;border-radius:8px;font-size:13px;cursor:pointer;">Siguiente</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL LATERAL DERECHO -->
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <!-- KPI Auditoría -->
+        <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:12px;">AUDITORÍA OPERATIVA</div>
+          <div style="font-size:40px;font-weight:800;color:var(--text-main);">94%</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">▲ +3.2% · Actores con credencial RTN y solvencia municipal al día.</div>
+          <div style="height:6px;background:#F2F2F2;border-radius:3px;overflow:hidden;margin-bottom:16px;"><div style="height:100%;width:94%;background:var(--green);border-radius:3px;"></div></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div style="background:#F8FBF8;border-radius:8px;padding:10px;">
+              <div style="font-size:11px;color:var(--text-muted);">Denuncias Activas:</div>
+              <div style="font-size:18px;font-weight:800;">0 <span style="font-size:12px;font-weight:500;">incidencias</span></div>
+            </div>
+            <div style="background:#F8FBF8;border-radius:8px;padding:10px;">
+              <div style="font-size:11px;color:var(--text-muted);">Bancarización Nacional:</div>
+              <div style="font-size:14px;font-weight:800;color:var(--green);">100% Pago Móvil / QR</div>
+            </div>
+          </div>
+        </div>
+        <!-- Cobertura territorial -->
+        <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:12px;">COBERTURA TERRITORIAL</div>
+          <div style="background:#F5F5F5;border-radius:8px;padding:12px;margin-bottom:12px;font-size:12px;color:var(--text-muted);text-align:center;">🗺️ Eje Capital – Ávila · 26 Guías en Terreno</div>
+          <table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <tr><td style="padding:5px 0;border-bottom:1px solid var(--border-light);">Distrito Capital</td><td style="text-align:right;font-weight:700;border-bottom:1px solid var(--border-light);">24 Acreditados</td></tr>
+            <tr><td style="padding:5px 0;border-bottom:1px solid var(--border-light);">Mérida (P.N. Sierra Nevada)</td><td style="text-align:right;font-weight:700;border-bottom:1px solid var(--border-light);">18 Acreditados</td></tr>
+            <tr><td style="padding:5px 0;border-bottom:1px solid var(--border-light);">Falcón (Médanos / Coro)</td><td style="text-align:right;font-weight:700;border-bottom:1px solid var(--border-light);">11 Acreditados</td></tr>
+            <tr><td style="padding:5px 0;">Bolívar (Canaima / Roraima)</td><td style="text-align:right;font-weight:700;">15 Acreditados</td></tr>
+          </table>
+          <button style="margin-top:12px;width:100%;background:none;border:1px solid var(--border-color);padding:8px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🗺️ Ver Mapa de Georreferenciación</button>
+        </div>
+        <!-- Protocolo Seguro -->
+        <div style="background:#FFF8F8;border:1px solid #FFD0D0;border-radius:var(--radius-md);padding:16px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <span>🛡️</span>
+            <span style="font-weight:800;font-size:14px;">Protocolo Seguro RV</span>
+          </div>
+          <p style="font-size:12px;color:var(--text-muted);line-height:1.5;margin-bottom:10px;">Todo guía contratado a través de RutasVenezuela cuenta con seguro de accidentes personales respaldado por el Estado y geocerca de monitoreo satelital en tiempo real.</p>
+          <a href="#" style="font-size:12px;font-weight:700;color:var(--primary);text-decoration:none;">Ver normativa Gaceta Nº 42.115 →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================== -->
+  <!-- MÓDULO C — CRUD-06: ACREDITACIÓN & REGISTRO DE ACTORES     -->
+  <!-- Responsable: Javier Bonilla · HU-06 · CC-06               -->
+  <!-- ========================================================== -->
+  <div id="view-crud-05-registro" class="view-container">
+    <div style="background:#fff;border-bottom:1px solid var(--border-light);padding:14px 28px;">
+      <div style="max-width:1760px;margin:0 auto;">
+        <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--primary);letter-spacing:1px;">Módulo C · CRUD-06</span>
+        <h2 style="font-size:22px;font-weight:800;margin-top:2px;">Acreditación Oficial de Actor Turístico <span style="background:#22C55E;color:#fff;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:700;margin-left:8px;">FORMULARIO DINÁMICO</span></h2>
+        <p style="color:var(--text-muted);font-size:13px;margin-top:4px;">Complete la información según su tipología de servicio patrimonial para emisión de credencial criptográfica. <span style="background:#F0FFF4;color:#008A05;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;">HU-06 · CC-06</span></p>
+        <div style="float:right;margin-top:-40px;background:#FFF0F0;border-radius:8px;padding:8px 14px;text-align:right;">
+          <div style="font-size:11px;font-weight:700;color:var(--primary);">ESTADO DEL PROCESO</div>
+          <div style="font-size:12px;font-weight:700;color:var(--primary);">Fase 1: Consignación Inicial</div>
+          <div style="font-size:28px;font-weight:800;color:var(--primary);">25%</div>
+        </div>
+        <div style="clear:both;"></div>
+      </div>
+    </div>
+
+    <!-- SELECTOR DE ROL -->
+    <div style="background:#fff;padding:20px 28px;border-bottom:1px solid var(--border-light);">
+      <div style="max-width:900px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;">
+        <!-- ROL A -->
+        <div id="rol-a-card" style="border:2px solid var(--primary);border-radius:var(--radius-md);padding:16px;cursor:pointer;position:relative;" onclick="selectRol('a')">
+          <div style="font-size:10px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">ROL-A</div>
+          <div style="font-size:24px;margin-bottom:6px;">🚶</div>
+          <div style="font-weight:800;font-size:14px;">Visitante / Turista</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Nacional o internacional para rutas y pasaporte cultural 3D.</div>
+
+        </div>
+        <!-- ROL B -->
+        <div id="rol-b-card" class="role-select-card" style="border:1px solid var(--border-color);border-radius:var(--radius-md);padding:16px;cursor:pointer;position:relative;" onclick="selectRol('b')">
+
+          <div style="font-size:10px;font-weight:700;color:var(--primary);margin-bottom:4px;">ROL-B</div>
+          <div style="font-size:24px;margin-bottom:6px;">🧭</div>
+          <div style="font-weight:800;font-size:14px;">Guía / Baquiano</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Certificación con RTN, senderismo, ecoturismo y rutas guiadas.</div>
+        </div>
+        <!-- ROL C -->
+        <div id="rol-c-card" class="role-select-card" style="border:1px solid var(--border-color);border-radius:var(--radius-md);padding:16px;cursor:pointer;position:relative;" onclick="selectRol('c')">
+
+          <div style="font-size:10px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">ROL-C</div>
+          <div style="font-size:24px;margin-bottom:6px;">🏪</div>
+          <div style="font-weight:800;font-size:14px;">Comercio Aliado</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Posadas, gastronomía, artesanía y operadores con RIF.</div>
+        </div>
+        <!-- ROL D -->
+        <div id="rol-d-card" class="role-select-card" style="border:1px solid var(--border-color);border-radius:var(--radius-md);padding:16px;cursor:pointer;position:relative;" onclick="selectRol('d')">
+
+          <div style="font-size:10px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">ROL-D</div>
+          <div style="font-size:24px;margin-bottom:6px;">🏛️</div>
+          <div style="font-weight:800;font-size:14px;">Ente Público / Mpptt</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Gobernaciones, Alcaldías, Inparques y entes rectores territoriales.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FORMULARIO DINÁMICO — Panel por Rol -->
+    <div style="max-width:900px;margin:24px auto;padding:0 28px;">
+
+            <!-- ============================================== -->
+      <!-- ROL A: VISITANTE / TURISTA (MOD-TUR-01)        -->
+      <!-- ============================================== -->
+      <div id="form-rol-a" style="display:block;">
+        <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:24px;margin-bottom:16px;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
+            <span style="font-size:20px;">🚶</span>
+            <h3 style="font-size:18px;font-weight:800;">Ficha Personal del Visitante (Pasaporte Turístico)</h3>
+            <span style="margin-left:auto;background:#F2F2F2;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:700;">MOD-TUR-01</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;">
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Cédula de Identidad / Pasaporte</label>
+              <input type="text" value="V-25.109.842 ó PAS-A849201" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Nombres Completos</label>
+              <input type="text" placeholder="Ej: Valentina Andreina" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;color:var(--text-muted);">
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Apellidos Completos</label>
+              <input type="text" placeholder="Ej: Mendoza Castillo" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;color:var(--text-muted);">
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;">
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">País de Origen</label>
+              <div style="border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;display:flex;align-items:center;gap:6px;">🇻🇪 Venezuela</div>
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Idioma Nativo / Principal</label>
+              <select style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+                <option>Español (Castellano)</option><option>Inglés</option><option>Francés</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Teléfono de Emergencia / SOS</label>
+              <input type="text" placeholder="+58 412 000-0000" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;color:var(--text-muted);">
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:8px;">Grupo y Factor Sanguíneo</label>
+              <div style="display:flex;gap:8px;">
+                <button style="border:1px solid var(--border-color);background:#fff;padding:8px 14px;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600;">O+</button>
+                <button style="border:1px solid var(--border-color);background:#fff;padding:8px 14px;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600;">A+</button>
+                <button style="border:1px solid var(--border-color);background:#fff;padding:8px 14px;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600;">B+</button>
+                <button style="border:1px solid var(--border-color);background:#fff;padding:8px 14px;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600;">Otro / Rh-</button>
+              </div>
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Especificación de Accesibilidad Física</label>
+              <select style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+                <option>Ninguna limitación motriz / Apto alta montaña</option>
+                <option>Limitación parcial (silla de ruedas)</option>
+                <option>Requiere asistencia auditiva / visual</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div style="background:#F8F9FA;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span style="font-size:18px;">🛡️</span>
+            <div>
+              <div style="font-weight:700;font-size:13px;">Validación Jurídica y Custodia de Datos</div>
+              <div style="font-size:11px;color:var(--text-muted);">Tratamiento conforme a la Ley Orgánica de Turismo, Ley de Infogobierno y Normativa de Preservación del Patrimonio Cultural y Natural.</div>
+            </div>
+          </div>
+          <span style="background:#F2F2F2;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;white-space:nowrap;">ISO/TC 228 TURISMO</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <button style="display:flex;align-items:center;gap:6px;border:1px solid var(--border-color);background:#fff;padding:10px 18px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;">↺ Limpiar Formulario</button>
+          <div style="display:flex;gap:10px;">
+            <button style="border:1px solid var(--border-color);background:#fff;padding:10px 24px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;">Cancelar</button>
+            <button style="background:var(--primary);color:#fff;border:none;padding:10px 24px;border-radius:var(--radius-pill);font-size:13px;font-weight:700;cursor:pointer;">🔖 Finalizar y Solicitar Acreditación Oficial</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================== -->
+      <!-- ROL B: GUÍA / BAQUIANO (MOD-BAQ-02)            -->
+      <!-- ============================================== -->
+      <div id="form-rol-b" style="display:none;">
+        <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:24px;margin-bottom:16px;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
+            <span style="font-size:20px;color:var(--primary);">🧭</span>
+            <h3 style="font-size:18px;font-weight:800;">Acreditación de Baquiano &amp; Guía de Patrimonio</h3>
+            <span style="margin-left:auto;background:#FCE8E8;color:#C62828;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:700;">MOD-BAQ-02</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;">
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Número RTN (Registro Turístico Nacional)</label>
+              <input type="text" value="RTN-48912" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;font-weight:700;outline:none;">
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Código de Licencia Oficial Mpptt</label>
+              <input type="text" value="LIC-PATR-2024-VEN-09" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;color:var(--text-main);">
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Años de Trayectoria y Práctica</label>
+              <input type="number" value="8" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+            </div>
+          </div>
+
+          <div style="margin-bottom:16px;">
+            <label style="font-size:12px;font-weight:700;display:block;margin-bottom:8px;">Especialidades Temáticas Certificadas</label>
+            <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:12px;">
+              <label style="display:flex;align-items:center;gap:8px;background:#EEF2FF;padding:10px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">
+                <input type="checkbox" checked style="accent-color:var(--primary);"> Histórico Colonial
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;background:#EEF2FF;padding:10px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">
+                <input type="checkbox" checked style="accent-color:var(--primary);"> Ecoturismo Montaña
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;background:#F8F9FA;border:1px solid var(--border-color);padding:10px 14px;border-radius:8px;font-size:12px;cursor:pointer;">
+                <input type="checkbox" style="accent-color:var(--primary);"> Arquitectura Sacra
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;background:#EEF2FF;padding:10px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">
+                <input type="checkbox" checked style="accent-color:var(--primary);"> Geología Andina
+              </label>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;">
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Idiomas Dominados</label>
+              <input type="text" value="Español, Inglés, Wayuunaiki" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Tarifa Horaria Estimada (Bs. / Ref. USD)</label>
+              <div style="position:relative;">
+                <input type="text" value="Bs. 1.200 / $25 USD/hora" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;font-weight:700;outline:none;">
+              </div>
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Zona Geográfica Asignada (Estado / Parroquia)</label>
+              <input type="text" value="Mérida, Libertador, Sierra Nevada" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+            </div>
+          </div>
+        </div>
+
+        <div style="background:#F8F9FA;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span style="font-size:18px;">🛡️</span>
+            <div>
+              <div style="font-weight:700;font-size:13px;">Validación Jurídica y Custodia de Datos</div>
+              <div style="font-size:11px;color:var(--text-muted);">Tratamiento conforme a la Ley Orgánica de Turismo, Ley de Infogobierno y Normativa de Preservación del Patrimonio Cultural y Natural.</div>
+            </div>
+          </div>
+          <span style="background:#F2F2F2;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;white-space:nowrap;">ISO/TC 228 TURISMO</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <button style="display:flex;align-items:center;gap:6px;border:1px solid var(--border-color);background:#fff;padding:10px 18px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;">↺ Limpiar Formulario</button>
+          <div style="display:flex;gap:10px;">
+            <button style="border:1px solid var(--border-color);background:#fff;padding:10px 24px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;">Cancelar</button>
+            <button style="background:var(--primary);color:#fff;border:none;padding:10px 24px;border-radius:var(--radius-pill);font-size:13px;font-weight:700;cursor:pointer;">🔖 Finalizar y Solicitar Acreditación Oficial</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================== -->
+      <!-- ROL C: COMERCIO ALIADO (MOD-COM-03)            -->
+      <!-- ============================================== -->
+      <div id="form-rol-c" style="display:none;">
+        <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:24px;margin-bottom:16px;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
+            <span style="font-size:20px;color:var(--primary);">🏪</span>
+            <h3 style="font-size:18px;font-weight:800;">Registro de Operador &amp; Comercio Patrimonial</h3>
+            <span style="margin-left:auto;background:#EBF8FF;color:#2B6CB0;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:700;">MOD-COM-03</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;">
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">RIF Jurídico Tributario</label>
+              <input type="text" value="J-31049281-0" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;font-weight:700;outline:none;">
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Razón Social Registrada</label>
+              <input type="text" value="Posada Turística El Páramo C.A." style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Categoría Comercial Oficial</label>
+              <select style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+                <option>Gastronomía Típica y Restaurante</option>
+                <option>Alojamiento y Posada Turística</option>
+                <option>Artesanía y Souvenirs Patrimoniales</option>
+                <option>Operador Turístico / Agencia Receptiva</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;">
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Aforo Máximo de Personas</label>
+              <input type="text" value="45 comensales / 16 huéspedes" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Permiso Sanitario / Certificado INATUR</label>
+              <input type="text" value="MS-SAN-2024-89021" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Horario Comercial Operativo</label>
+              <input type="text" value="Mar - Dom: 07:00 a 20:00" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Cuenta Bancaria Receptora (Pago Móvil / Cuenta Nacional)</label>
+              <input type="text" value="Banco de Venezuela / Mercantil / Banesco (0102...)" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Pago Móvil Asociado</label>
+              <input type="text" value="Pago Móvil: RIF + Celular de Enlace (0414-7291044)" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+            </div>
+          </div>
+        </div>
+
+        <div style="background:#F8F9FA;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span style="font-size:18px;">🛡️</span>
+            <div>
+              <div style="font-weight:700;font-size:13px;">Validación Jurídica y Custodia de Datos</div>
+              <div style="font-size:11px;color:var(--text-muted);">Tratamiento conforme a la Ley Orgánica de Turismo, Ley de Infogobierno y Normativa de Preservación del Patrimonio Cultural y Natural.</div>
+            </div>
+          </div>
+          <span style="background:#F2F2F2;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;white-space:nowrap;">ISO/TC 228 TURISMO</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <button style="display:flex;align-items:center;gap:6px;border:1px solid var(--border-color);background:#fff;padding:10px 18px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;">↺ Limpiar Formulario</button>
+          <div style="display:flex;gap:10px;">
+            <button style="border:1px solid var(--border-color);background:#fff;padding:10px 24px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;">Cancelar</button>
+            <button style="background:var(--primary);color:#fff;border:none;padding:10px 24px;border-radius:var(--radius-pill);font-size:13px;font-weight:700;cursor:pointer;">🔖 Finalizar y Solicitar Acreditación Oficial</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================== -->
+      <!-- ROL D: ENTE PÚBLICO / MPPTT (MOD-PUB-04)        -->
+      <!-- ============================================== -->
+      <div id="form-rol-d" style="display:none;">
+        <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:24px;margin-bottom:16px;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
+            <span style="font-size:20px;color:var(--primary);">🏛️</span>
+            <h3 style="font-size:18px;font-weight:800;">Vigencia y Enlace de Institución Gubernamental</h3>
+            <span style="margin-left:auto;background:#FAF5FF;color:#6B46C1;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:700;">MOD-PUB-04</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;">
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">RIF Institucional Gubernamental</label>
+              <input type="text" value="G-20008492-3" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;font-weight:700;outline:none;">
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Denominación Oficial del Ente</label>
+              <input type="text" value="Inparques Región Los Andes / Cormetur" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Nivel Territorial de Competencia</label>
+              <select style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+                <option>Nivel Nacional (Ministerio / Instituto Nacional)</option>
+                <option>Nivel Estadal (Gobernación / Corporación Regional)</option>
+                <option>Nivel Municipal (Alcaldía / Instituto Autónomo)</option>
+                <option>Comunal / Custodio Patrimonial Local</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;">
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Funcionario de Enlace Designado</label>
+              <input type="text" value="Arq. Carlos Briceño / Ing. María Salazar" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Cargo y Rango Administrativo</label>
+              <input type="text" value="Director Regional de Cartografía Patrimonial" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Decreto / Gaceta Oficial de Adscripción</label>
+              <input type="text" value="G.O. Extraordinaria Nº 6.782" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+            </div>
+          </div>
+        </div>
+
+        <div style="background:#F8F9FA;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span style="font-size:18px;">🛡️</span>
+            <div>
+              <div style="font-weight:700;font-size:13px;">Validación Jurídica y Custodia de Datos</div>
+              <div style="font-size:11px;color:var(--text-muted);">Tratamiento conforme a la Ley Orgánica de Turismo, Ley de Infogobierno y Normativa de Preservación del Patrimonio Cultural y Natural.</div>
+            </div>
+          </div>
+          <span style="background:#F2F2F2;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;white-space:nowrap;">ISO/TC 228 TURISMO</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <button style="display:flex;align-items:center;gap:6px;border:1px solid var(--border-color);background:#fff;padding:10px 18px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;">↺ Limpiar Formulario</button>
+          <div style="display:flex;gap:10px;">
+            <button style="border:1px solid var(--border-color);background:#fff;padding:10px 24px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;">Cancelar</button>
+            <button style="background:var(--primary);color:#fff;border:none;padding:10px 24px;border-radius:var(--radius-pill);font-size:13px;font-weight:700;cursor:pointer;">🔖 Finalizar y Solicitar Acreditación Oficial</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- MÓDULO C — REP-05: RENDIMIENTO COMERCIAL Y LIQUIDACIONES     -->
+  <!-- Responsable: Javier Bonilla · HU-09 · CC-07                 -->
+  <!-- ============================================================ -->
+  <div id="view-rep-05-comercial" class="view-container">
+    <div style="background:#fff;border-bottom:1px solid var(--border-light);padding:14px 28px;">
+      <div style="max-width:1760px;margin:0 auto;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+        <div>
+          <span style="font-size:10px;font-weight:700;color:var(--primary);text-transform:uppercase;letter-spacing:1px;">Módulo C · REP-05</span>
+          <h2 style="font-size:22px;font-weight:800;margin-top:2px;">Rendimiento Comercial, Ocupación y Liquidación de Pases</h2>
+          <p style="font-size:12px;color:var(--text-muted);margin-top:4px;">Operador: Gabriel &bull; Rol: Analista de Finanzas Patrimoniales &amp; Convenios Comerciales &bull; Conexión Segura al Núcleo SENIAT / BCV. <span style="background:#F0FFF4;color:#008A05;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;">HU-09 · CC-07</span></p>
+        </div>
+        <div style="background:#F8F9FA;border-radius:8px;padding:8px 14px;text-align:right;">
+          <div style="font-size:11px;font-weight:600;color:var(--text-muted);">📅 Trimestre Activo:</div>
+          <div style="font-weight:800;font-size:14px;">Q1-2026</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FILTROS -->
+    <div style="background:#fff;padding:12px 28px;border-bottom:1px solid var(--border-light);">
+      <div style="max-width:1760px;margin:0 auto;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <select style="border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;min-width:160px;">
+          <option>J-40819283-1 · Café El T…</option>
+        </select>
+        <select style="border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;min-width:160px;">
+          <option>Todas las Promociones</option>
+        </select>
+        <select style="border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;min-width:160px;">
+          <option>Q12026 (Ene - Mar)</option>
+        </select>
+        <select style="border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;min-width:160px;">
+          <option>Todas las Modalidades</option>
+        </select>
+        <button style="background:none;border:1px solid var(--border-color);padding:8px 14px;border-radius:8px;font-size:13px;cursor:pointer;">⟳ Limpiar</button>
+        <button style="background:var(--primary);color:#fff;border:none;padding:8px 18px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;">📄 Generar Reporte</button>
+      </div>
+    </div>
+
+    <!-- KPI CARDS -->
+    <div style="max-width:1760px;margin:20px auto;padding:0 28px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;">
+      <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;">CUPO MÁXIMO OFERTADO</div>
+        <div style="font-size:36px;font-weight:800;color:var(--text-main);">1,450</div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:6px;">✅ Capacidad de aforo declarada</div>
+      </div>
+      <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;">PASES EFECTIVAMENTE CANJEADOS</div>
+        <div style="font-size:36px;font-weight:800;color:var(--text-main);">1,189</div>
+        <div style="font-size:12px;color:var(--green);margin-top:6px;">↑ Tasa de ocupación real: 82.0%</div>
+      </div>
+      <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;">INGRESOS BRUTOS CONSOLIDADOS</div>
+        <div style="font-size:28px;font-weight:800;color:var(--primary);">Bs. 142,680.00</div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:6px;">≡ Equivalente en ref. BCV en moneda nacional</div>
+      </div>
+      <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;">TICKET PROMEDIO POR CANJE</div>
+        <div style="font-size:36px;font-weight:800;color:var(--text-main);">Bs. 120.00</div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:6px;">📊 Descuento promedio otorgado: 14.5%</div>
+      </div>
+    </div>
+
+    <!-- TABLA DE LIQUIDACIONES -->
+    <div style="max-width:1760px;margin:0 auto 24px;padding:0 28px;">
+      <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);overflow:hidden;">
+        <div style="padding:16px 20px;border-bottom:1px solid var(--border-light);display:flex;align-items:center;justify-content:space-between;">
+          <div>
+            <h3 style="font-weight:800;font-size:15px;">📋 Auditoría Detallada de Liquidaciones por Convenio</h3>
+            <p style="font-size:12px;color:var(--text-muted);margin-top:2px;">Mostrando 4 de 4 registros liquidados en el trimestre Q1-2026</p>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="clean-table" style="min-width:900px;">
+            <thead>
+              <tr>
+                <th>RIF / Operador Responsable</th>
+                <th>Fecha Activación</th>
+                <th>Fecha Vencimiento</th>
+                <th>Precio Consolidado</th>
+                <th>% Desc.</th>
+                <th>Canjes / Cupo</th>
+                <th>Ingreso Total (Bs.)</th>
+                <th>Estado Liquidación</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Café El Techo de la Ballena</strong><br><span style="font-size:11px;color:var(--text-muted);">J-40819283-1</span></td>
+                <td>15/01/2026</td><td>31/03/2026</td>
+                <td>Bs. 180.00</td><td>15%</td>
+                <td>340 / 400 (85%)</td>
+                <td><strong>Bs. 52,020.00</strong></td>
+                <td><span style="background:#E8F5E9;color:#008A05;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:700;">Liquidado</span></td>
+                <td><button style="border:1px solid var(--border-color);background:#fff;padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer;">Ver Recibo</button></td>
+              </tr>
+              <tr>
+                <td><strong>Pedro Lander (Guía Alta Montaña)</strong><br><span style="font-size:11px;color:var(--text-muted);">RTN-48912</span></td>
+                <td>01/02/2026</td><td>28/02/2026</td>
+                <td>Bs. 250.00</td><td>10%</td>
+                <td>215 / 250 (86%)</td>
+                <td><strong>Bs. 48,375.00</strong></td>
+                <td><span style="background:#E8F5E9;color:#008A05;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:700;">Liquidado</span></td>
+                <td><button style="border:1px solid var(--border-color);background:#fff;padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer;">Ver Recibo</button></td>
+              </tr>
+              <tr>
+                <td><strong>Posada Los Médanos C.A.</strong><br><span style="font-size:11px;color:var(--text-muted);">J-29841103-5</span></td>
+                <td>10/01/2026</td><td>15/04/2026</td>
+                <td>Bs. 120.00</td><td>20%</td>
+                <td>490 / 600 (81%)</td>
+                <td><strong>Bs. 47,040.00</strong></td>
+                <td><span style="background:#FFF3CD;color:#856404;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:700;">En Proceso</span></td>
+                <td><button style="background:var(--primary);color:#fff;border:none;padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer;font-weight:600;">Conciliar</button></td>
+              </tr>
+              <tr>
+                <td><strong>Elena Marcano (Guía Patrimonial)</strong><br><span style="font-size:11px;color:var(--text-muted);">RTN-31055</span></td>
+                <td>05/01/2026</td><td>10/02/2026</td>
+                <td>Bs. 85.00</td><td>0%</td>
+                <td>144 / 200 (72%)</td>
+                <td><strong>Bs. 12,240.00</strong></td>
+                <td><span style="background:#FCE8E8;color:#C62828;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:700;">Vencida</span></td>
+                <td><button style="border:1px solid var(--border-color);background:#fff;padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer;">Cerrar Período</button></td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr style="background:#FAFAFA;font-weight:700;">
+                <td colspan="6"><strong>TOTAL FACTURADO EN PERÍODO</strong></td>
+                <td style="color:var(--text-main);font-size:15px;"><strong>Bs. 159,675.00</strong></td>
+                <td colspan="2"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div style="padding:14px 20px;border-top:1px solid var(--border-light);display:grid;grid-template-columns:repeat(3,1fr);gap:16px;">
+          <div style="display:flex;align-items:flex-start;gap:10px;">
+            <span style="font-size:20px;">📊</span>
+            <div>
+              <div style="font-weight:700;font-size:13px;">Fondo Patrimonio Deducido (3%)</div>
+              <div style="font-size:16px;font-weight:800;color:var(--primary);">Bs. 4,790.25</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:10px;">
+            <span style="font-size:20px;">💳</span>
+            <div>
+              <div style="font-weight:700;font-size:13px;">Monto Neto Transferido a Aliados</div>
+              <div style="font-size:16px;font-weight:800;color:var(--green);">Bs. 154,884.75</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:10px;">
+            <span style="font-size:20px;">📋</span>
+            <div>
+              <div style="font-weight:700;font-size:13px;">Validación de Códigos QR</div>
+              <div style="font-size:12px;color:var(--text-muted);">Todos los canjes auditados con firma criptográfica offline y marca de agua satelital.</div>
+            </div>
+          </div>
+        </div>
+        <div style="padding:0 20px 16px;">
+          <button style="width:100%;background:var(--text-main);color:#fff;border:none;padding:12px;border-radius:var(--radius-md);font-size:13px;font-weight:700;cursor:pointer;">⬇️ Descargar Comprobante Fiscal Institucional</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  
+  <!-- ========================================================== -->
+  <!-- MÓDULO C — AUTH: ACCESO UNIFICADO AL REPOSITORIO PATRIMONIAL-->
+  <!-- Responsable: Javier Bonilla · Seguridad VnzGIS-TLS 1.3    -->
+  <!-- ========================================================== -->
+  <div id="view-auth-login" class="view-container" style="padding:32px 28px;background:#F8FAFC;min-height:85vh;">
+    <div style="max-width:1200px;margin:0 auto;display:grid;grid-template-columns:1.05fr 1fr;gap:32px;align-items:stretch;">
+      
+      <!-- HERO PATRIMONIAL (COLUMNA IZQUIERDA) -->
+      <div style="background:#FFFFFF;border:1px solid var(--border-color);border-radius:var(--radius-lg);padding:32px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:var(--shadow-sm);">
+        <div>
+          <div style="display:inline-flex;align-items:center;gap:6px;background:#EBF8FF;color:#2B6CB0;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:800;letter-spacing:0.5px;margin-bottom:16px;">
+            🔒 SEGURIDAD PERIMETRAL VnzGIS-TLS 1.3
+          </div>
+          <h2 style="font-size:30px;font-weight:800;line-height:1.2;margin-bottom:12px;color:var(--text-main);">
+            Acceso Unificado al Repositorio Patrimonial
+          </h2>
+          <p style="font-size:14px;color:var(--text-muted);line-height:1.6;margin-bottom:24px;">
+            Gestión geoespacial de rutas, validación de coordenadas RTN en tiempo real y soberanía de datos turísticos del Estado Venezolano.
+          </p>
+
+          <!-- CARD VISOR CON RADAR 3D -->
+          <div style="background:linear-gradient(135deg, #1A202C 0%, #2D3748 100%);border-radius:var(--radius-md);padding:20px;color:#FFFFFF;position:relative;overflow:hidden;min-height:220px;display:flex;flex-direction:column;justify-content:space-between;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+              <div style="font-size:11px;color:#CBD5E0;letter-spacing:1px;font-family:var(--font-mono);">
+                AUTENTICACIÓN DE ACTOR<br>
+                <span style="color:#68D391;">● RUTA PATRIMONIAL ACTIVA</span>
+              </div>
+              <div style="font-size:11px;background:rgba(255,255,255,0.15);padding:4px 8px;border-radius:6px;font-family:var(--font-mono);">
+                LAT: 5.183° N | LON: 60.726° W
+              </div>
+            </div>
+
+            <!-- SIMULACIÓN 3D TEPUI RORAIMA -->
+            <div style="margin:20px 0;text-align:center;">
+              <div style="display:inline-block;border:1px dashed rgba(255,255,255,0.4);border-radius:12px;padding:12px 24px;background:rgba(0,0,0,0.25);backdrop-filter:blur(4px);">
+                <div style="font-size:32px;margin-bottom:4px;">⛰️ 📡 🛰️</div>
+                <div style="font-size:13px;font-weight:700;color:#F7FAFC;">Parque Nacional Canaima · Roraima Plateau</div>
+                <div style="font-size:11px;color:#A0AEC0;">Modelo Topográfico 3D Georreferenciado</div>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,0.08);padding:8px 14px;border-radius:8px;">
+              <div style="font-size:12px;display:flex;align-items:center;gap:6px;">
+                <span style="color:#E53E3E;">📍</span> <strong>Red Geodésica Activa</strong>
+                <span style="color:#CBD5E0;">(1.482 Hitos Validados en 3D)</span>
+              </div>
+              <span style="background:#22543D;color:#9AE6B4;font-size:10px;font-weight:800;padding:2px 6px;border-radius:4px;font-family:var(--font-mono);">LIVE SYNC</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--border-light);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted);">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="width:8px;height:8px;background:#38A169;border-radius:50%;display:inline-block;"></span>
+            Terminales Operativos en Línea
+          </div>
+          <span style="font-weight:700;">Mpptt / INATUR 2026</span>
+        </div>
+      </div>
+
+      <!-- INGRESO DE CREDENCIALES (COLUMNA DERECHA) -->
+      <div style="background:#FFFFFF;border:1px solid var(--border-color);border-radius:var(--radius-lg);padding:32px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:var(--shadow-sm);">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="font-size:22px;font-weight:800;color:var(--text-main);">Ingreso de Credenciales</h3>
+            <span style="background:#FFF5F5;color:#E53E3E;border:1px solid #FED7D7;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:4px;">
+              🛡️ Encriptación SHA-256
+            </span>
+          </div>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:20px;">
+            Seleccione el perfil operativo con el que autenticará en la red.
+          </p>
+
+          <!-- TABS DE PERFIL -->
+          <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;margin-bottom:24px;">
+            <button id="auth-tab-turista" onclick="selectAuthProfile('turista')" style="border:1px solid var(--border-color);background:#FFFFFF;border-radius:8px;padding:12px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all 0.2s;">
+              <span style="font-size:18px;">🚶</span>
+              <span style="font-size:11px;font-weight:700;color:var(--text-muted);">Turista</span>
+            </button>
+            <button id="auth-tab-guias" onclick="selectAuthProfile('guias')" style="border:2px solid #2B6CB0;background:#EBF8FF;border-radius:8px;padding:12px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all 0.2s;">
+              <span style="font-size:18px;">🧭</span>
+              <span style="font-size:11px;font-weight:800;color:#2B6CB0;">Guías</span>
+            </button>
+            <button id="auth-tab-comercio" onclick="selectAuthProfile('comercio')" style="border:1px solid var(--border-color);background:#FFFFFF;border-radius:8px;padding:12px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all 0.2s;">
+              <span style="font-size:18px;">🏪</span>
+              <span style="font-size:11px;font-weight:700;color:var(--text-muted);">Comercio</span>
+            </button>
+            <button id="auth-tab-publico" onclick="selectAuthProfile('publico')" style="border:1px solid var(--border-color);background:#FFFFFF;border-radius:8px;padding:12px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all 0.2s;">
+              <span style="font-size:18px;">🏛️</span>
+              <span style="font-size:11px;font-weight:700;color:var(--text-muted);">Ente Público</span>
+            </button>
+          </div>
+
+          <!-- INPUT IDENTIFICADOR -->
+          <div style="margin-bottom:18px;">
+            <label id="auth-lbl-id" style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;color:var(--text-main);">
+              Número RTN / Licencia de Guía Oficial
+            </label>
+            <div style="position:relative;display:flex;align-items:center;">
+              <span style="position:absolute;left:12px;color:var(--text-muted);font-size:14px;">🪪</span>
+              <input id="auth-input-id" type="text" value="V-18492014 / LIC-PATR-2024" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:12px 12px 12px 38px;font-size:13px;font-weight:600;outline:none;">
+            </div>
+          </div>
+
+          <!-- INPUT PASSWORD -->
+          <div style="margin-bottom:18px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <label style="font-size:12px;font-weight:700;color:var(--text-main);">Clave de Acceso Patrimonial</label>
+              <a href="#" onclick="alert('Enlace de recuperación criptográfica despachado al correo institucional asociado.');return false;" style="font-size:11px;font-weight:700;color:var(--primary);text-decoration:none;">¿Recuperar credencial digital?</a>
+            </div>
+            <div style="position:relative;display:flex;align-items:center;">
+              <span style="position:absolute;left:12px;color:var(--text-muted);font-size:14px;">🔑</span>
+              <input type="password" value="SuperSecretPassword2026!" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:12px 40px 12px 38px;font-size:14px;letter-spacing:2px;outline:none;">
+              <span style="position:absolute;right:12px;color:var(--text-muted);cursor:pointer;font-size:14px;" title="Ver clave">👁️</span>
+            </div>
+          </div>
+
+          <!-- RECORDAR SESION -->
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+            <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--text-main);cursor:pointer;">
+              <input type="checkbox" checked style="accent-color:var(--primary);width:16px;height:16px;">
+              Recordar sesión en este terminal operativo
+            </label>
+            <span style="font-size:11px;color:var(--text-muted);font-weight:700;font-family:var(--font-mono);">🔒 SSL v4</span>
+          </div>
+
+          <!-- BOTON ENTRAR -->
+          <button onclick="alert('Autenticación exitosa como Guía Certificado (RTN-48912). Bienvenido al Ecosistema RutasVenezuela.');showView('crud-05-actores');" style="width:100%;background:linear-gradient(135deg, var(--primary) 0%, #D70466 100%);color:#FFFFFF;border:none;padding:14px;border-radius:var(--radius-pill);font-size:14px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 12px rgba(255,56,92,0.35);">
+            <span>➔</span> Ingresar al Ecosistema RV
+          </button>
+        </div>
+
+        <div style="margin-top:24px;text-align:center;padding-top:16px;border-top:1px solid var(--border-light);">
+          <span style="font-size:12px;color:var(--text-muted);">¿Aún no cuenta con ficha acreditada? </span>
+          <a href="#" onclick="showView('crud-05-registro');return false;" style="font-size:12px;font-weight:800;color:var(--primary);text-decoration:none;">Inicie su Solicitud de Registro aquí →</a>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- FOOTER SITUR -->
+    <div style="max-width:1200px;margin:28px auto 0;text-align:center;font-size:11px;color:var(--text-muted);display:flex;justify-content:center;gap:20px;flex-wrap:wrap;">
+      <span>🏛️ Nodo Central SITUR Caracas</span>
+      <span>•</span>
+      <span>🚠 Servidor Espejo Mérida (Teleférico Mukumbarí)</span>
+      <span>•</span>
+      <span>🌐 API REST v2.8 (GeoPackage / WFS OGC)</span>
+    </div>
+  </div>
+
+
+
+  <!-- ========================================================== -->
+  <!-- MÓDULO D — GESTIÓN DE INCIDENCIAS, PRÓRROGAS & EXPERIENCIAS -->
+  <!-- Responsable: Marian Reverol · HU-07, HU-08, CC-08         -->
+  <!-- ========================================================== -->
+  <div id="view-modulo-d-incidencias" class="view-container">
+    
+    <!-- HEADER MÓDULO D -->
+    <div style="background:#fff;border-bottom:1px solid var(--border-light);padding:14px 28px;">
+      <div style="max-width:1760px;margin:0 auto;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+        <div>
+          <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--primary);letter-spacing:1px;">Módulo D · Marian Reverol</span>
+          <h2 style="font-size:22px;font-weight:800;margin-top:2px;">Centro de Monitoreo de Incidencias, Prórrogas y Experiencias</h2>
+          <p style="color:var(--text-muted);font-size:13px;margin-top:2px;">
+            Supervisión técnica de anomalías en infraestructura vial y patrimonial con entidad débil PRÓRROGA y catálogo de paquetes promocionales.
+            <span style="background:#F0FFF4;color:#008A05;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;margin-left:6px;">HU-07 · HU-08 · CC-08</span>
+          </p>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button onclick="openModalProrroga()" style="background:#fff;border:1px solid var(--border-color);padding:9px 16px;border-radius:var(--radius-pill);font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
+            ⏱️ Solicitar Prórroga Formal
+          </button>
+          <button onclick="alert('Formulario de Reporte de Incidencia Inicial activado.');" style="background:var(--primary);color:#fff;border:none;padding:9px 18px;border-radius:var(--radius-pill);font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
+            ⚠️ Reportar Nueva Incidencia
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABS DE GESTIÓN MÓDULO D -->
+    <div style="background:#fff;padding:10px 28px;border-bottom:1px solid var(--border-light);">
+      <div style="max-width:1760px;margin:0 auto;display:flex;gap:10px;align-items:center;">
+        <button id="d-subtab-btn-1" onclick="switchDSubtab(1)" style="background:#222;color:#fff;border:none;padding:8px 16px;border-radius:var(--radius-pill);font-size:12px;font-weight:700;cursor:pointer;">
+          🚨 Incidencias Viales &amp; Hitos (14 Activas)
+        </button>
+        <button id="d-subtab-btn-2" onclick="switchDSubtab(2)" style="background:none;border:1px solid var(--border-color);padding:8px 16px;border-radius:var(--radius-pill);font-size:12px;font-weight:600;color:var(--text-muted);cursor:pointer;">
+          🎟️ Paquetes de Experiencias Promocionales (8 Vigentes)
+        </button>
+        <button id="d-subtab-btn-3" onclick="switchDSubtab(3)" style="background:none;border:1px solid var(--border-color);padding:8px 16px;border-radius:var(--radius-pill);font-size:12px;font-weight:600;color:var(--text-muted);cursor:pointer;">
+          ⭐ Auditoría de Evaluaciones &amp; Seguridad Percibida
+        </button>
+      </div>
+    </div>
+
+    <!-- CONTENEDOR SUBTABS -->
+    <div style="max-width:1760px;margin:20px auto;padding:0 28px;">
+
+      <!-- SUBTAB 1: INCIDENCIAS & PRORROGAS -->
+      <div id="d-subtab-1" style="display:block;">
+        
+        <!-- KPIS INCIDENCIAS -->
+        <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:16px;margin-bottom:20px;">
+          <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:18px;">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">INCIDENCIAS TOTALES</div>
+            <div style="font-size:32px;font-weight:800;color:var(--text-main);margin-top:4px;">24</div>
+            <div style="font-size:11px;color:var(--green);font-weight:600;margin-top:4px;">10 resueltas en el último ciclo</div>
+          </div>
+          <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:18px;">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">SEVERIDAD CRÍTICA</div>
+            <div style="font-size:32px;font-weight:800;color:#E53E3E;margin-top:4px;">3</div>
+            <div style="font-size:11px;color:#C53030;font-weight:600;margin-top:4px;">Requieren cierre perimetral de vía</div>
+          </div>
+          <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:18px;">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">PRÓRROGAS ACTIVAS (E. DÉBIL)</div>
+            <div style="font-size:32px;font-weight:800;color:#DD6B20;margin-top:4px;">5</div>
+            <div style="font-size:11px;color:var(--text-muted);font-weight:600;margin-top:4px;">Identificadas por num_reporte + num_prorroga</div>
+          </div>
+          <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:18px;">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">TIEMPO PROMEDIO RESOLUCIÓN</div>
+            <div style="font-size:32px;font-weight:800;color:var(--text-main);margin-top:4px;">72h</div>
+            <div style="font-size:11px;color:var(--green);font-weight:600;margin-top:4px;">Dentro del SLA ministerial</div>
+          </div>
+        </div>
+
+        <!-- TABLA DE INCIDENCIAS -->
+        <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);overflow:hidden;">
+          <div style="padding:14px 20px;border-bottom:1px solid var(--border-light);display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <h3 style="font-size:15px;font-weight:800;">📋 Padrón de Incidencias Operativas (Con Trazabilidad a Prórrogas)</h3>
+              <p style="font-size:12px;color:var(--text-muted);margin-top:2px;">Implementa entidad regular INCIDENCIA y entidad débil dependiente PRORROGA</p>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <input type="text" placeholder="Filtrar por vía, hito o reporte..." style="border:1px solid var(--border-color);border-radius:8px;padding:6px 12px;font-size:12px;outline:none;width:240px;">
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th>Nº Reporte</th>
+                  <th>Fecha/Hora Detección</th>
+                  <th>Elemento Afectado</th>
+                  <th>Severidad</th>
+                  <th>Narrativa Técnica</th>
+                  <th>Fecha Est. Resolución</th>
+                  <th>Estado</th>
+                  <th>Prórrogas</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>#INC-2026-081</strong></td>
+                  <td>12/03/2026 08:30</td>
+                  <td><span style="background:#EEF2FF;color:#312E81;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;">VÍA: Troncal 07 (Páramo)</span></td>
+                  <td><span style="background:#FED7D7;color:#9B2C2C;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:800;">CRÍTICA</span></td>
+                  <td>Deslizamiento de talud rocoso en km 42; obstrucción 80% calzada.</td>
+                  <td>15/03/2026</td>
+                  <td><span style="background:#FEEBC8;color:#7B341E;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:700;">En Reparación</span></td>
+                  <td>
+                    <span style="background:#E2E8F0;color:#2D3748;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700;">1 Prórroga (+5d)</span>
+                  </td>
+                  <td>
+                    <button onclick="openModalProrrogaDetalle('INC-2026-081')" style="border:1px solid var(--border-color);background:#fff;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">Ver Prórroga</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>#INC-2026-084</strong></td>
+                  <td>18/03/2026 14:15</td>
+                  <td><span style="background:#F0FDF4;color:#14532D;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;">HITO: Panteón Nacional</span></td>
+                  <td><span style="background:#FEFCBF;color:#744210;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:800;">MEDIA</span></td>
+                  <td>Falla de iluminación en caminería perimetral norte y tótem RA 3D.</td>
+                  <td>22/03/2026</td>
+                  <td><span style="background:#EBF8FF;color:#2B6CB0;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:700;">En Verificación</span></td>
+                  <td>
+                    <span style="color:var(--text-muted);font-size:11px;">Sin prórrogas</span>
+                  </td>
+                  <td>
+                    <button onclick="openModalProrroga()" style="border:1px solid var(--border-color);background:#fff;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">+ Prórroga</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>#INC-2026-079</strong></td>
+                  <td>05/03/2026 11:00</td>
+                  <td><span style="background:#F0FDF4;color:#14532D;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;">HITO: Iglesia San Francisco</span></td>
+                  <td><span style="background:#E2E8F0;color:#2D3748;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:800;">BAJA</span></td>
+                  <td>Desprendimiento leve de friso perimetral sin afectación estructural.</td>
+                  <td>10/03/2026</td>
+                  <td><span style="background:#C6F6D5;color:#22543D;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:700;">Resuelta / Cerrada</span></td>
+                  <td>
+                    <span style="color:var(--text-muted);font-size:11px;">0 Prórrogas</span>
+                  </td>
+                  <td>
+                    <button style="border:1px solid var(--border-color);background:#fff;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">Auditar</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- SUBTAB 2: EXPERIENCIAS PROMOCIONALES -->
+      <div id="d-subtab-2" style="display:none;">
+        <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:20px;">
+          
+          <!-- Card 1 -->
+          <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
+              <span style="background:#FCE8E8;color:#C62828;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:800;font-family:var(--font-mono);">EXP-CCS-01</span>
+              <span style="background:#C6F6D5;color:#22543D;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:700;">Activa</span>
+            </div>
+            <h4 style="font-size:16px;font-weight:800;margin-bottom:6px;">Ruta Nocturna de Leyendas &amp; Café El Techo</h4>
+            <p style="font-size:12px;color:var(--text-muted);line-height:1.5;margin-bottom:14px;">Paquete combinado de recorrido histórico guiado por el Casco Histórico con degustación artesanal.</p>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--border-light);border-bottom:1px solid var(--border-light);margin-bottom:14px;font-size:12px;">
+              <div>Cupo: <strong>340 / 400</strong> (85%)</div>
+              <div>Descuento: <strong style="color:var(--green);">15% OFF</strong></div>
+              <div>Precio: <strong>Bs. 180.00</strong></div>
+            </div>
+            <button style="width:100%;background:var(--primary);color:#fff;border:none;padding:10px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">Editar Paquete Promocional</button>
+          </div>
+
+          <!-- Card 2 -->
+          <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
+              <span style="background:#FCE8E8;color:#C62828;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:800;font-family:var(--font-mono);">EXP-MER-04</span>
+              <span style="background:#C6F6D5;color:#22543D;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:700;">Activa</span>
+            </div>
+            <h4 style="font-size:16px;font-weight:800;margin-bottom:6px;">Ascenso Guiado Pico Espejo &amp; Chocolate Artesanal</h4>
+            <p style="font-size:12px;color:var(--text-muted);line-height:1.5;margin-bottom:14px;">Guianza de alta montaña acreditada con parada en posada aliada de Los Nevados.</p>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--border-light);border-bottom:1px solid var(--border-light);margin-bottom:14px;font-size:12px;">
+              <div>Cupo: <strong>215 / 250</strong> (86%)</div>
+              <div>Descuento: <strong style="color:var(--green);">10% OFF</strong></div>
+              <div>Precio: <strong>Bs. 250.00</strong></div>
+            </div>
+            <button style="width:100%;background:var(--primary);color:#fff;border:none;padding:10px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">Editar Paquete Promocional</button>
+          </div>
+
+          <!-- Card 3 -->
+          <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
+              <span style="background:#FCE8E8;color:#C62828;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:800;font-family:var(--font-mono);">EXP-COR-02</span>
+              <span style="background:#C6F6D5;color:#22543D;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:700;">Activa</span>
+            </div>
+            <h4 style="font-size:16px;font-weight:800;margin-bottom:6px;">Circuito Histórico Catedral de Coro &amp; Médanos</h4>
+            <p style="font-size:12px;color:var(--text-muted);line-height:1.5;margin-bottom:14px;">Travesía patrimonial por la arquitectura colonial barroca y atardecer en dunas protegidas.</p>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--border-light);border-bottom:1px solid var(--border-light);margin-bottom:14px;font-size:12px;">
+              <div>Cupo: <strong>490 / 600</strong> (81%)</div>
+              <div>Descuento: <strong style="color:var(--green);">20% OFF</strong></div>
+              <div>Precio: <strong>Bs. 120.00</strong></div>
+            </div>
+            <button style="width:100%;background:var(--primary);color:#fff;border:none;padding:10px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">Editar Paquete Promocional</button>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- SUBTAB 3: EVALUACIONES & AUDITORÍA DE SEGURIDAD -->
+      <div id="d-subtab-3" style="display:none;">
+        <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:24px;">
+          <h3 style="font-size:16px;font-weight:800;margin-bottom:16px;">⭐ Auditoría de Evaluaciones con Marca de Visita Verificada</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+            <div style="border:1px solid var(--border-light);border-radius:8px;padding:16px;">
+              <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+                <strong>Valentina Mendoza (Turista Verificada)</strong>
+                <span style="background:#C6F6D5;color:#22543D;padding:2px 8px;border-radius:12px;font-size:10px;font-weight:800;">MARCA VERIFICADA</span>
+              </div>
+              <div style="font-size:13px;color:#D97706;margin-bottom:6px;">★★★★★ 5.0 · Seguridad Percibida: 5/5</div>
+              <p style="font-size:12px;color:var(--text-muted);line-height:1.5;">"Excelente la experiencia guiada en el Casco Histórico con el baquiano Pedro Lander. Todo muy seguro y los tótems de RA cargaron inmediatamente."</p>
+            </div>
+            <div style="border:1px solid var(--border-light);border-radius:8px;padding:16px;">
+              <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+                <strong>Jean-Luc Dupont (Visitante Internacional)</strong>
+                <span style="background:#C6F6D5;color:#22543D;padding:2px 8px;border-radius:12px;font-size:10px;font-weight:800;">MARCA VERIFICADA</span>
+              </div>
+              <div style="font-size:13px;color:#D97706;margin-bottom:6px;">★★★★☆ 4.8 · Seguridad Percibida: 4.9/5</div>
+              <p style="font-size:12px;color:var(--text-muted);line-height:1.5;">"Le téléphérique et l'ascension avec Elena Marcano étaient magnifiques. Très professionnelle et bilingue. Sentiers bien balisés."</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL DE PRORROGA (ENTIDAD DÉBIL) -->
+  <div id="modal-prorroga" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:999;align-items:center;justify-content:center;">
+    <div style="background:#fff;border-radius:var(--radius-lg);padding:28px;max-width:560px;width:90%;box-shadow:var(--shadow-lg);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <h3 style="font-size:18px;font-weight:800;">⏱️ Solicitud Formal de Prórroga Técnica</h3>
+        <button onclick="closeModalProrroga()" style="background:none;border:none;font-size:18px;cursor:pointer;">✕</button>
+      </div>
+      <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">
+        Entidad Débil <code>PRORROGA</code> dependiente de la entidad fuerte <code>INCIDENCIA</code>. Llave discriminadora: <code>num_prorroga</code>.
+      </p>
+      <div style="margin-bottom:12px;">
+        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">Nº de Incidencia Padre</label>
+        <input type="text" id="modal-pror-inc" value="INC-2026-081" readonly style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;background:#F8F9FA;">
+      </div>
+      <div style="margin-bottom:12px;">
+        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">Nueva Fecha Estimada de Resolución</label>
+        <input type="date" value="2026-03-25" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;">
+      </div>
+      <div style="margin-bottom:16px;">
+        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">Justificación Técnica Fundamentada</label>
+        <textarea rows="3" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;">Se requiere maquinaria pesada de oruga no disponible inmediatamente para remover bloque de granito de 12 toneladas en talud superior.</textarea>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button onclick="closeModalProrroga()" style="border:1px solid var(--border-color);background:#fff;padding:8px 16px;border-radius:var(--radius-pill);font-size:12px;font-weight:700;cursor:pointer;">Cancelar</button>
+        <button onclick="alert('Prórroga formal registrada y vinculada a la Incidencia INC-2026-081.');closeModalProrroga();" style="background:var(--primary);color:#fff;border:none;padding:8px 18px;border-radius:var(--radius-pill);font-size:12px;font-weight:700;cursor:pointer;">Aprobar y Asignar Prórroga</button>
+      </div>
+    </div>
+  </div>
+
+
+  <script>
+  // MAPA INTEGRADO DE BOTONES PARA TODAS LAS VISTAS (MÓDULOS A, B, C, D)
+  const mapBtnAll = {
+    'crud-01-split': 'btn-v1',
+    'crud-01-detail': 'btn-v2',
+    'crud-02-ar': 'btn-v3',
+    'crud-03-rutas': 'btn-v4',
+    'crud-04-transporte': 'btn-v5',
+    'reportes-tab': 'btn-v6',
+    'crud-05-actores': 'btn-v7',
+    'crud-05-registro': 'btn-v8',
+    'rep-05-comercial': 'btn-v9',
+    'auth-login': 'btn-v10',
+    'modulo-d-incidencias': 'btn-v11'
+  };
+
+  // NAVEGACIÓN PRINCIPAL ENTRE VISTAS
+  function showView(viewId) {
+    document.querySelectorAll('.view-container').forEach(el => {
+      el.classList.remove('active');
+      el.style.display = 'none';
+    });
+    document.querySelectorAll('.crud-tab-btn').forEach(btn => btn.classList.remove('active'));
+
+    const targetView = document.getElementById('view-' + viewId);
+    if (targetView) {
+      targetView.classList.add('active');
+      targetView.style.display = 'block';
+    }
+
+    const btnId = mapBtnAll[viewId];
+    if (btnId) {
+      const btn = document.getElementById(btnId);
+      if (btn) btn.classList.add('active');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // MODAL CREAR HITO PATRIMONIAL (CRUD-01)
+  function openModalCreateHito() {
+    const m = document.getElementById('modal-create-hito');
+    if (m) m.classList.add('active');
+  }
+
+  function closeModalCreateHito() {
+    const m = document.getElementById('modal-create-hito');
+    if (m) m.classList.remove('active');
+  }
+
+  // SELECTOR DE ROL PARA ACREDITACIÓN / REGISTRO MULTI-ROL (CRUD-06 / MÓDULO C)
+  function selectRol(rol) {
+    const roles = ['a', 'b', 'c', 'd'];
+    roles.forEach(r => {
+      const card = document.getElementById('rol-' + r + '-card');
+      const form = document.getElementById('form-rol-' + r);
+
+      if (card) {
+        if (r === rol) {
+          card.style.border = '2px solid var(--primary)';
+          card.style.background = '#FFF5F7';
+          card.style.boxShadow = '0 4px 14px rgba(255, 56, 92, 0.18)';
+        } else {
+          card.style.border = '1px solid var(--border-color)';
+          card.style.background = '#FFFFFF';
+          card.style.boxShadow = 'none';
+        }
+      }
+      if (form) {
+        form.style.display = (r === rol) ? 'block' : 'none';
+      }
+    });
+
+    // Eliminar cualquier línea horizontal residual o indicador absoluto
+    document.querySelectorAll('.role-active-indicator').forEach(el => el.remove());
+  }
+
+  // SELECTOR DE PERFIL PARA LOGIN PATRIMONIAL
+  function selectAuthProfile(profile) {
+    const profiles = {
+      'turista': { name: 'Turista / Visitante', label: 'Cédula de Identidad o Pasaporte', placeholder: 'Ej: V-25109842 ó PAS-A849201' },
+      'guias': { name: 'Guía / Baquiano', label: 'Número RTN / Licencia de Guía Oficial', placeholder: 'Ej: RTN-48912 o LIC-PATR-2024' },
+      'comercio': { name: 'Comercio Aliado', label: 'Número RIF Jurídico Tributario', placeholder: 'Ej: J-31049281-0' },
+      'publico': { name: 'Ente Público / Mpptt', label: 'RIF Gubernamental / Código Ente', placeholder: 'Ej: G-20008492-3' }
+    };
+    Object.keys(profiles).forEach(p => {
+      const btn = document.getElementById('auth-tab-' + p);
+      if (btn) {
+        if (p === profile) {
+          btn.style.border = '2px solid #2B6CB0';
+          btn.style.background = '#EBF8FF';
+          const lastSpan = btn.querySelector('span:last-child');
+          if (lastSpan) {
+            lastSpan.style.color = '#2B6CB0';
+            lastSpan.style.fontWeight = '800';
+          }
+        } else {
+          btn.style.border = '1px solid var(--border-color)';
+          btn.style.background = '#FFFFFF';
+          const lastSpan = btn.querySelector('span:last-child');
+          if (lastSpan) {
+            lastSpan.style.color = 'var(--text-muted)';
+            lastSpan.style.fontWeight = '700';
+          }
+        }
+      }
+    });
+    const info = profiles[profile];
+    if (info) {
+      const lbl = document.getElementById('auth-lbl-id');
+      const input = document.getElementById('auth-input-id');
+      if (lbl) lbl.textContent = info.label;
+      if (input) input.placeholder = info.placeholder;
+    }
+  }
+
+  // SUBTABS DE GESTIÓN MÓDULO D
+  function switchDSubtab(num) {
+    for (let i = 1; i <= 3; i++) {
+      const pane = document.getElementById('d-subtab-' + i);
+      const btn = document.getElementById('d-subtab-btn-' + i);
+      if (pane) pane.style.display = (i === num) ? 'block' : 'none';
+      if (btn) {
+        if (i === num) {
+          btn.style.background = '#222';
+          btn.style.color = '#fff';
+          btn.style.border = 'none';
+        } else {
+          btn.style.background = 'none';
+          btn.style.color = 'var(--text-muted)';
+          btn.style.border = '1px solid var(--border-color)';
+        }
+      }
+    }
+  }
+
+  // MODAL DE PRÓRROGAS DE RESOLUCIÓN (MÓDULO D)
+  function openModalProrroga() {
+    const modal = document.getElementById('modal-prorroga');
+    if (modal) modal.style.display = 'flex';
+  }
+  function closeModalProrroga() {
+    const modal = document.getElementById('modal-prorroga');
+    if (modal) modal.style.display = 'none';
+  }
+  function openModalProrrogaDetalle(incId) {
+    const input = document.getElementById('modal-pror-inc');
+    if (input) input.value = incId;
+    openModalProrroga();
+  }
+
+  // VERIFICACIÓN AUTOMÁTICA DE IMÁGENES AL CARGAR EL DOM
+  function checkBrokenImages() {
+    document.querySelectorAll('img').forEach(img => {
+      if (img.complete && img.naturalWidth === 0) {
+        const alt = (img.alt || '').toLowerCase();
+        let t = 'panteon';
+        if (alt.includes('coro')) t = 'coro';
+        else if (alt.includes('mukumbari') || alt.includes('mukumbarí')) t = 'mukumbari';
+        else if (alt.includes('paz')) t = 'paz';
+        else if (alt.includes('detalle')) t = 'detalle';
+        else if (alt.includes('entorno')) t = 'entorno';
+        else if (alt.includes('cenital')) t = 'cenital';
+        else if (alt.includes('interior')) t = 'interior';
+        if (typeof window.handleImgError === 'function') {
+          window.handleImgError(img, t);
+        }
+      }
+    });
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    checkBrokenImages();
+    // Re-chequeo preventivo a los 600ms por si Unsplash tarda o cancela por CORS
+    setTimeout(checkBrokenImages, 600);
+
+    // Deep-linking directo por parámetro de URL (?view=...) o hash (#...)
+    try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const viewParam = urlParams.get('view') || window.location.hash.replace('#', '');
+      if (viewParam && mapBtnAll[viewParam]) {
+        showView(viewParam);
+      }
+    } catch (e) {
+      console.warn('URL parsing error:', e);
+    }
+  });
+</script>
+</body>
+</html>
