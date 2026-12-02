@@ -52,15 +52,14 @@ ORDER BY u.tipo_usuario, c.estado_credencial;
 -- REP-03 (Marian Reverol — Módulo D): Rendimiento Comercial y Vigencia de Experiencias
 CREATE OR REPLACE VIEW vw_rep03_rendimiento_experiencias AS
 SELECT
-    ep.id_experiencia,
-    ep.codigo_promocional,
     ep.titulo_exp,
+    ep.fecha_activacion,
+    ep.codigo_promocional,
     ca.razon_social AS comercio_promotor,
     r.nombre_ruta,
     ep.precio_consolidado_bs,
     ep.porcentaje_descuento,
     ep.cupo_maximo,
-    ep.fecha_activacion,
     ep.fecha_vencimiento,
     CASE
         WHEN CURRENT_DATE BETWEEN ep.fecha_activacion AND ep.fecha_vencimiento THEN 'Vigente'
@@ -113,7 +112,7 @@ SELECT
     ca.permiso_sanitario,
     COUNT(DISTINCT sc.id_servicio) AS total_servicios_ofertados,
     COALESCE(ROUND(AVG(sc.precio_referencial_bs), 2), 0.00) AS tarifa_promedio_bs,
-    COUNT(DISTINCT ep.id_experiencia) AS experiencias_promocionales_activas
+    COUNT(DISTINCT ep.codigo_promocional) AS experiencias_promocionales_activas
 FROM COMERCIO_ALIADO ca
 LEFT JOIN SERVICIO_COMERCIAL sc ON sc.id_usuario_comercio = ca.id_usuario
 LEFT JOIN EXPERIENCIA_PROMOCIONAL ep ON ep.id_usuario_comercio = ca.id_usuario
@@ -247,3 +246,14 @@ WHERE ev.marca_verificada = TRUE
 GROUP BY COALESCE('Ruta: ' || r.nombre_ruta, 'Hito: ' || h.nombre)
 HAVING COUNT(*) >= 1
 ORDER BY promedio_estrellas DESC, promedio_seguridad DESC;
+
+-- Permisos RBAC de lectura sobre las 5 Vistas de Reportes
+GRANT SELECT ON
+    vw_rep01_matriz_intermodalidad,
+    vw_rep02_redencion_credenciales,
+    vw_rep03_rendimiento_experiencias,
+    vw_rep04_semaforo_incidencias,
+    vw_rep05_monitoreo_comercios_y_servicios
+TO rol_admin_bd, rol_institucion;
+GRANT SELECT ON vw_rep01_matriz_intermodalidad, vw_rep03_rendimiento_experiencias, vw_rep04_semaforo_incidencias TO rol_guia, rol_visitante;
+GRANT SELECT ON vw_rep03_rendimiento_experiencias, vw_rep05_monitoreo_comercios_y_servicios TO rol_comercio;

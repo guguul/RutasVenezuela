@@ -11,14 +11,11 @@
         <mxCell id="ent_experiencia" value="EXPERIENCIA_PROMOCIONAL" style="rounded=0;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=2;fontStyle=1;fontSize=12;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="630" y="95" width="205" height="50" />
         </mxCell>
-        <mxCell id="att_exp_id" value="id_experiencia" style="ellipse;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.8;fontStyle=4;fontSize=10;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="490" y="45" width="110" height="32" />
+        <mxCell id="att_exp_tit" value="titulo_exp" style="ellipse;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.8;fontStyle=4;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="590" y="35" width="95" height="30" />
         </mxCell>
-        <mxCell id="att_exp_tit" value="titulo_exp" style="ellipse;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontStyle=0;fontSize=10;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="610" y="35" width="85" height="30" />
-        </mxCell>
-        <mxCell id="att_exp_fact" value="fecha_activacion" style="ellipse;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.2;fontStyle=0;fontSize=10;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="705" y="35" width="105" height="30" />
+        <mxCell id="att_exp_fact" value="fecha_activacion" style="ellipse;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.8;fontStyle=4;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="700" y="35" width="110" height="30" />
         </mxCell>
         <mxCell id="att_exp_desc" value="descripcion" style="ellipse;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.2;fontStyle=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="820" y="35" width="85" height="30" />
@@ -37,9 +34,6 @@
         </mxCell>
         <mxCell id="att_exp_cod" value="codigo_promocional" style="ellipse;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.2;fontStyle=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="635" y="195" width="125" height="32" />
-        </mxCell>
-        <mxCell id="e_att_exp_id" value="" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ent_experiencia" target="att_exp_id">
-          <mxGeometry as="geometry" relative="1" />
         </mxCell>
         <mxCell id="e_att_exp_tit" value="" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="ent_experiencia" target="att_exp_tit">
           <mxGeometry as="geometry" relative="1" />

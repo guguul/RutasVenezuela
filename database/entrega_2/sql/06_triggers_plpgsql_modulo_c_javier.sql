@@ -84,6 +84,98 @@ END;
 $$;
 
 -- ----------------------------------------------------------------------------
+-- PROCEDIMIENTOS ALMACENADOS (CRUD-05): Alta Atómica de Guía, Comercio e Institución
+-- Completan las 4 subclases disyuntas y totales de USUARIO (Opción 7A).
+-- Autor: Javier Bonilla (Módulo C)
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE PROCEDURE sp_registrar_guia(
+    p_email             VARCHAR(120),
+    p_telefono          VARCHAR(25),
+    p_nro_rtn           VARCHAR(30),
+    p_codigo_licencia   VARCHAR(40),
+    p_anos_experiencia  SMALLINT,
+    p_tarifa_horaria_bs NUMERIC(10,2),
+    p_zona_asignada     VARCHAR(100)
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_id_usuario BIGINT;
+BEGIN
+    INSERT INTO USUARIO (email, telefono, fecha_registro, tipo_usuario)
+    VALUES (p_email, p_telefono, CURRENT_DATE, 'Guia')
+    RETURNING id_usuario INTO v_id_usuario;
+
+    INSERT INTO GUIA (
+        id_usuario, nro_rtn, codigo_licencia, anos_experiencia,
+        tarifa_horaria_bs, zona_asignada
+    ) VALUES (
+        v_id_usuario, p_nro_rtn, p_codigo_licencia, p_anos_experiencia,
+        p_tarifa_horaria_bs, p_zona_asignada
+    );
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_registrar_comercio(
+    p_email               VARCHAR(120),
+    p_telefono            VARCHAR(25),
+    p_rif_comercio        VARCHAR(20),
+    p_razon_social        VARCHAR(150),
+    p_categoria_comercial VARCHAR(60),
+    p_aforo_maximo        INTEGER,
+    p_permiso_sanitario   VARCHAR(50),
+    p_horario_operativo   VARCHAR(80),
+    p_cuenta_bancaria     VARCHAR(24)
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_id_usuario BIGINT;
+BEGIN
+    INSERT INTO USUARIO (email, telefono, fecha_registro, tipo_usuario)
+    VALUES (p_email, p_telefono, CURRENT_DATE, 'Comercio')
+    RETURNING id_usuario INTO v_id_usuario;
+
+    INSERT INTO COMERCIO_ALIADO (
+        id_usuario, rif_comercio, razon_social, categoria_comercial,
+        aforo_maximo, permiso_sanitario, horario_operativo, cuenta_bancaria
+    ) VALUES (
+        v_id_usuario, p_rif_comercio, p_razon_social, p_categoria_comercial,
+        p_aforo_maximo, p_permiso_sanitario, p_horario_operativo, p_cuenta_bancaria
+    );
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_registrar_institucion(
+    p_email               VARCHAR(120),
+    p_telefono            VARCHAR(25),
+    p_rif_institucional   VARCHAR(20),
+    p_denominacion_ente   VARCHAR(150),
+    p_nivel_territorial   VARCHAR(40),
+    p_funcionario_enlace  VARCHAR(120),
+    p_cargo_funcionario   VARCHAR(80),
+    p_gaceta_decreto      VARCHAR(80)
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_id_usuario BIGINT;
+BEGIN
+    INSERT INTO USUARIO (email, telefono, fecha_registro, tipo_usuario)
+    VALUES (p_email, p_telefono, CURRENT_DATE, 'Institucion')
+    RETURNING id_usuario INTO v_id_usuario;
+
+    INSERT INTO INSTITUCION (
+        id_usuario, rif_institucional, denominacion_ente, nivel_territorial,
+        funcionario_enlace, cargo_funcionario, gaceta_decreto
+    ) VALUES (
+        v_id_usuario, p_rif_institucional, p_denominacion_ente, p_nivel_territorial,
+        p_funcionario_enlace, p_cargo_funcionario, p_gaceta_decreto
+    );
+END;
+$$;
+
+-- ----------------------------------------------------------------------------
 -- RL-C05 / RE-20: Disyunción y Cobertura Total de USUARIO (Opción 7A Navathe)
 -- Autor: Javier Bonilla (Módulo C)
 -- ----------------------------------------------------------------------------

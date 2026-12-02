@@ -10,15 +10,26 @@ router.get('/catalogos', ctrl.getCatalogos);
 router.get('/hitos', ctrl.getHitos);
 router.post('/hitos', ctrl.postHito);
 router.patch('/hitos/:id/estado', ctrl.patchHitoEstado);
+router.delete('/hitos/:id', ctrl.deleteHitoLogico);
 router.get('/hitos/:id/ficha-cc01', ctrl.getFichaHitoCC01);
 
 router.get('/ra/anclajes', ctrl.getAnclajesRA);
 router.post('/ra/anclajes', ctrl.postAnclajeRA);
+router.delete('/ra/anclajes/:id_hito/:num_anclaje', ctrl.deleteAnclajeRA);
 router.get('/ra/proyeccion-cc03', ctrl.getProyeccion3D);
 
 router.get('/rutas', ctrl.getRutas);
-router.post('/rutas/fija', ctrl.postRutaFija);
 router.get('/rutas/accesibles-cc02', ctrl.getRutasAccesibles);
+router.get('/rutas/:id/secuencia', ctrl.getSecuenciaRuta);
+router.post('/rutas/:id/secuencia', ctrl.postEscalaSecuencia);
+router.post('/rutas/fija', ctrl.postRutaFija);
+router.post('/rutas/dinamica', ctrl.postRutaDinamica);
+router.get('/rutas/:id/paradas-cc04', ctrl.getParadasOperativasCC04);
+
+router.get('/vias', ctrl.getVias);
+router.post('/vias/:id/modos', ctrl.postModoVia);
+router.patch('/vias/:id/condicion', ctrl.patchCondicionVia);
+router.get('/paradas', ctrl.getParadas);
 
 router.get('/reportes/rep01', ctrl.getReporteREP01);
 

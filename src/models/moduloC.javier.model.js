@@ -39,7 +39,7 @@ async function listarUsuarios({ q = '', tipo_usuario = '', page = 1, limit = 8, 
   return { data: rows, total, page: Number(page), limit: Number(limit) };
 }
 
-async function registrarVisitante(payload) {
+async function registrarVisitante(payload, pgRole = 'rol_admin_bd') {
   return withTransaction(async (client) => {
     await client.query(
       `CALL sp_registrar_visitante($1,$2,$3,$4,$5,$6,$7,$8)`,
@@ -50,7 +50,49 @@ async function registrarVisitante(payload) {
       ]
     );
     return { created: true };
-  });
+  }, pgRole);
+}
+
+async function registrarGuia(payload, pgRole = 'rol_admin_bd') {
+  return withTransaction(async (client) => {
+    await client.query(
+      `CALL sp_registrar_guia($1,$2,$3,$4,$5,$6,$7)`,
+      [
+        payload.email, payload.telefono || null, payload.nro_rtn,
+        payload.codigo_licencia, Number(payload.anos_experiencia || 0),
+        payload.tarifa_horaria_bs, payload.zona_asignada
+      ]
+    );
+    return { created: true };
+  }, pgRole);
+}
+
+async function registrarComercio(payload, pgRole = 'rol_admin_bd') {
+  return withTransaction(async (client) => {
+    await client.query(
+      `CALL sp_registrar_comercio($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [
+        payload.email, payload.telefono || null, payload.rif_comercio,
+        payload.razon_social, payload.categoria_comercial, Number(payload.aforo_maximo),
+        payload.permiso_sanitario, payload.horario_operativo, payload.cuenta_bancaria || null
+      ]
+    );
+    return { created: true };
+  }, pgRole);
+}
+
+async function registrarInstitucion(payload, pgRole = 'rol_admin_bd') {
+  return withTransaction(async (client) => {
+    await client.query(
+      `CALL sp_registrar_institucion($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [
+        payload.email, payload.telefono || null, payload.rif_institucional,
+        payload.denominacion_ente, payload.nivel_territorial,
+        payload.funcionario_enlace, payload.cargo_funcionario, payload.gaceta_decreto
+      ]
+    );
+    return { created: true };
+  }, pgRole);
 }
 
 async function listarDirectorioGuiasCC05() {
@@ -77,21 +119,21 @@ async function listarCredenciales() {
   return rows;
 }
 
-async function emitirCredencial(payload) {
+async function emitirCredencial(payload, pgRole = 'rol_admin_bd') {
   return withTransaction(async (client) => {
     await client.query(
       `CALL sp_emitir_credencial($1, $2)`,
       [Number(payload.id_usuario), payload.token_hash_sha256]
     );
     return { issued: true };
-  });
+  }, pgRole);
 }
 
-async function revocarCredencial(id_credencial) {
+async function revocarCredencial(id_credencial, pgRole = 'rol_admin_bd') {
   return withTransaction(async (client) => {
     await client.query(`CALL sp_revocar_credencial($1)`, [Number(id_credencial)]);
     return { revoked: true };
-  });
+  }, pgRole);
 }
 
 async function verificarCredencialCC06(token_sha256) {
@@ -100,6 +142,45 @@ async function verificarCredencialCC06(token_sha256) {
     [token_sha256]
   );
   return rows[0] || null;
+}
+
+async function listarServicios() {
+  const sql = `
+    SELECT sc.*, ca.razon_social, ca.rif_comercio
+      FROM SERVICIO_COMERCIAL sc
+      JOIN COMERCIO_ALIADO ca ON ca.id_usuario = sc.id_usuario_comercio
+     ORDER BY sc.id_servicio DESC;
+  `;
+  const { rows } = await pool.query(sql);
+  return rows;
+}
+
+async function crearServicio(payload, pgRole = 'rol_comercio') {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO SERVICIO_COMERCIAL
+       (id_usuario_comercio, nombre_servicio, descripcion, precio_referencial_bs, descuento_pct_con_pase)
+       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+      [
+        Number(payload.id_usuario_comercio),
+        payload.nombre_servicio,
+        payload.descripcion || null,
+        payload.precio_referencial_bs,
+        payload.descuento_pct_con_pase || 0
+      ]
+    );
+    return rows[0];
+  }, pgRole);
+}
+
+async function eliminarServicio(id_servicio, pgRole = 'rol_comercio') {
+  return withTransaction(async (client) => {
+    const { rowCount } = await client.query(
+      `DELETE FROM SERVICIO_COMERCIAL WHERE id_servicio = $1`,
+      [Number(id_servicio)]
+    );
+    return rowCount > 0;
+  }, pgRole);
 }
 
 async function obtenerReporteREP02() {
@@ -115,11 +196,17 @@ async function obtenerReporteREP05() {
 module.exports = {
   listarUsuarios,
   registrarVisitante,
+  registrarGuia,
+  registrarComercio,
+  registrarInstitucion,
   listarDirectorioGuiasCC05,
   listarCredenciales,
   emitirCredencial,
   revocarCredencial,
   verificarCredencialCC06,
+  listarServicios,
+  crearServicio,
+  eliminarServicio,
   obtenerReporteREP02,
   obtenerReporteREP05
 };

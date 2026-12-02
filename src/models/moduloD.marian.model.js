@@ -61,6 +61,14 @@ async function crearIncidencia(payload, pgRole = 'rol_visitante') {
   }, pgRole);
 }
 
+async function listarProrrogas(num_reporte) {
+  const { rows } = await pool.query(
+    `SELECT * FROM PRORROGA WHERE num_reporte = $1 ORDER BY num_prorroga ASC`,
+    [num_reporte]
+  );
+  return rows;
+}
+
 async function solicitarProrroga(payload, pgRole = 'rol_institucion') {
   return withTransaction(async (client) => {
     await client.query(
@@ -81,9 +89,56 @@ async function cerrarIncidenciaInstitucional(num_reporte, id_usuario_ente, pgRol
   }, pgRole);
 }
 
+// CRUD-07: EXPERIENCIA_PROMOCIONAL con Clave Compuesta {titulo_exp, fecha_activacion}
+async function listarExperiencias() {
+  const sql = `
+    SELECT ep.*, ca.razon_social, r.nombre_ruta
+      FROM EXPERIENCIA_PROMOCIONAL ep
+      JOIN COMERCIO_ALIADO ca ON ca.id_usuario = ep.id_usuario_comercio
+      JOIN RUTA r ON r.id_ruta = ep.id_ruta
+     ORDER BY ep.fecha_activacion DESC, ep.titulo_exp ASC;
+  `;
+  const { rows } = await pool.query(sql);
+  return rows;
+}
+
+async function crearExperiencia(payload, pgRole = 'rol_comercio') {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO EXPERIENCIA_PROMOCIONAL
+       (titulo_exp, fecha_activacion, descripcion, codigo_promocional, precio_consolidado_bs,
+        porcentaje_descuento, cupo_maximo, fecha_vencimiento, id_usuario_comercio, id_ruta)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+      [
+        payload.titulo_exp,
+        payload.fecha_activacion,
+        payload.descripcion,
+        payload.codigo_promocional,
+        payload.precio_consolidado_bs,
+        payload.porcentaje_descuento,
+        Number(payload.cupo_maximo),
+        payload.fecha_vencimiento,
+        Number(payload.id_usuario_comercio),
+        Number(payload.id_ruta)
+      ]
+    );
+    return rows[0];
+  }, pgRole);
+}
+
+async function eliminarExperiencia(titulo_exp, fecha_activacion, pgRole = 'rol_comercio') {
+  return withTransaction(async (client) => {
+    const { rowCount } = await client.query(
+      `DELETE FROM EXPERIENCIA_PROMOCIONAL WHERE titulo_exp = $1 AND fecha_activacion = $2::DATE`,
+      [titulo_exp, fecha_activacion]
+    );
+    return rowCount > 0;
+  }, pgRole);
+}
+
 async function listarExperienciasCC07() {
   const sql = `
-    SELECT ep.codigo_promocional, ep.titulo_exp, ca.razon_social,
+    SELECT ep.codigo_promocional, ep.titulo_exp, ep.fecha_activacion, ca.razon_social,
            sc.nombre_servicio, sc.precio_referencial_bs, sc.descuento_pct_con_pase,
            ROUND(sc.precio_referencial_bs * (1 - sc.descuento_pct_con_pase / 100.0), 2) AS precio_final_pase_bs
       FROM EXPERIENCIA_PROMOCIONAL ep
@@ -94,6 +149,41 @@ async function listarExperienciasCC07() {
   `;
   const { rows } = await pool.query(sql);
   return rows;
+}
+
+// CRUD-09: EVALUACION (con exclusión XOR ruta vs hito y control antifraude RL-D05)
+async function listarEvaluaciones() {
+  const sql = `
+    SELECT ev.*, v.nombre_completo AS visitante,
+           COALESCE('Ruta: ' || r.nombre_ruta, 'Hito: ' || h.nombre) AS destino
+      FROM EVALUACION ev
+      JOIN VISITANTE v ON v.id_usuario = ev.id_usuario_visitante
+      LEFT JOIN RUTA r ON r.id_ruta = ev.id_ruta
+      LEFT JOIN HITO h ON h.id_hito = ev.id_hito
+     ORDER BY ev.codigo_resena DESC;
+  `;
+  const { rows } = await pool.query(sql);
+  return rows;
+}
+
+async function crearEvaluacion(payload, pgRole = 'rol_visitante') {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO EVALUACION
+       (calificacion, seguridad_percibida, opinion, marca_verificada, id_usuario_visitante, id_ruta, id_hito)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      [
+        Number(payload.calificacion),
+        Number(payload.seguridad_percibida),
+        payload.opinion || null,
+        Boolean(payload.marca_verificada),
+        Number(payload.id_usuario_visitante),
+        payload.id_ruta ? Number(payload.id_ruta) : null,
+        payload.id_hito ? Number(payload.id_hito) : null
+      ]
+    );
+    return rows[0];
+  }, pgRole);
 }
 
 async function listarEvaluacionesCC08() {
@@ -134,9 +224,15 @@ async function obtenerReporteREP04() {
 module.exports = {
   listarIncidencias,
   crearIncidencia,
+  listarProrrogas,
   solicitarProrroga,
   cerrarIncidenciaInstitucional,
+  listarExperiencias,
+  crearExperiencia,
+  eliminarExperiencia,
   listarExperienciasCC07,
+  listarEvaluaciones,
+  crearEvaluacion,
   listarEvaluacionesCC08,
   obtenerResumenReputacion,
   obtenerReporteREP03,

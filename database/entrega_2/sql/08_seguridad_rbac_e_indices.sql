@@ -78,6 +78,8 @@ GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO rol_admin_bd;
 GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO rol_admin_bd;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO rol_admin_bd;
 GRANT EXECUTE ON ALL PROCEDURES IN SCHEMA public TO rol_admin_bd;
+-- Permite que el pool transaccional usr_admin_rv cambie de contexto RBAC vía SET LOCAL ROLE
+GRANT rol_institucion, rol_guia, rol_comercio, rol_visitante TO usr_admin_rv;
 
 -- B. rol_institucion: Gestión territorial, patrimonio, vías, RA e incidencias
 GRANT SELECT, INSERT, UPDATE ON
@@ -116,7 +118,8 @@ GRANT SELECT, INSERT, UPDATE ON RUTA, RUTA_FIJA, RUTA_DINAMICA, SECUENCIA_RUTA T
 GRANT SELECT, INSERT ON INCIDENCIA TO rol_guia;
 GRANT USAGE, SELECT ON SEQUENCE ruta_id_ruta_seq TO rol_guia;
 GRANT EXECUTE ON PROCEDURE
-    sp_crear_ruta_fija_inicial(VARCHAR, TEXT, VARCHAR, INTEGER, NUMERIC, NUMERIC, VARCHAR, VARCHAR, TIME, VARCHAR, INTEGER, BIGINT, VARCHAR)
+    sp_crear_ruta_fija_inicial(VARCHAR, TEXT, VARCHAR, INTEGER, NUMERIC, NUMERIC, VARCHAR, VARCHAR, TIME, VARCHAR, INTEGER, BIGINT, VARCHAR),
+    sp_crear_ruta_dinamica_inicial(VARCHAR, TEXT, VARCHAR, INTEGER, NUMERIC, NUMERIC, VARCHAR, VARCHAR, VARCHAR, VARCHAR, BIGINT, VARCHAR)
 TO rol_guia;
 GRANT EXECUTE ON FUNCTION
     fn_calcular_distancia_3d_m(NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC),
@@ -131,7 +134,7 @@ GRANT SELECT ON
 TO rol_comercio;
 GRANT SELECT, INSERT, UPDATE, DELETE ON SERVICIO_COMERCIAL, EXPERIENCIA_PROMOCIONAL TO rol_comercio;
 GRANT USAGE, SELECT ON SEQUENCE
-    servicio_comercial_id_servicio_seq, experiencia_promocional_id_experiencia_seq
+    servicio_comercial_id_servicio_seq
 TO rol_comercio;
 GRANT EXECUTE ON FUNCTION
     fn_verificar_credencial_vigente(VARCHAR),

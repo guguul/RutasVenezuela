@@ -16,6 +16,11 @@ exports.postIncidencia = handleAsync(async (req, res) => {
   res.status(201).json({ ok: true, data });
 });
 
+exports.getProrrogas = handleAsync(async (req, res) => {
+  const data = await model.listarProrrogas(req.params.num_reporte);
+  res.json({ ok: true, data });
+});
+
 exports.postProrroga = handleAsync(async (req, res) => {
   const pgRole = req.headers['x-pg-role'] || 'rol_institucion';
   const result = await model.solicitarProrroga({ ...req.body, num_reporte: req.params.num_reporte }, pgRole);
@@ -28,9 +33,39 @@ exports.postCerrarIncidencia = handleAsync(async (req, res) => {
   res.json({ ok: true, ...result });
 });
 
+exports.getExperiencias = handleAsync(async (req, res) => {
+  const data = await model.listarExperiencias();
+  res.json({ ok: true, data });
+});
+
+exports.postExperiencia = handleAsync(async (req, res) => {
+  const pgRole = req.headers['x-pg-role'] || 'rol_comercio';
+  const data = await model.crearExperiencia(req.body, pgRole);
+  res.status(201).json({ ok: true, data });
+});
+
+exports.deleteExperiencia = handleAsync(async (req, res) => {
+  const pgRole = req.headers['x-pg-role'] || 'rol_comercio';
+  const { titulo_exp, fecha_activacion } = req.body;
+  const ok = await model.eliminarExperiencia(titulo_exp, fecha_activacion, pgRole);
+  if (!ok) return res.status(404).json({ ok: false, error: { message: 'Experiencia no encontrada' } });
+  res.json({ ok: true, deleted: true });
+});
+
 exports.getExperienciasCC07 = handleAsync(async (req, res) => {
   const data = await model.listarExperienciasCC07();
   res.json({ ok: true, data });
+});
+
+exports.getEvaluaciones = handleAsync(async (req, res) => {
+  const data = await model.listarEvaluaciones();
+  res.json({ ok: true, data });
+});
+
+exports.postEvaluacion = handleAsync(async (req, res) => {
+  const pgRole = req.headers['x-pg-role'] || 'rol_visitante';
+  const data = await model.crearEvaluacion(req.body, pgRole);
+  res.status(201).json({ ok: true, data });
 });
 
 exports.getEvaluacionesCC08 = handleAsync(async (req, res) => {

@@ -169,6 +169,51 @@ END;
 $$;
 
 -- ----------------------------------------------------------------------------
+-- PROCEDIMIENTO ALMACENADO (CRUD-03): sp_crear_ruta_dinamica_inicial
+-- Crea atómicamente RUTA + RUTA_DINAMICA (Opción 7A) + 2 escalas iniciales.
+-- Autor: Gabriel (Módulo B)
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE PROCEDURE sp_crear_ruta_dinamica_inicial(
+    p_nombre_ruta            VARCHAR(120),
+    p_descripcion            TEXT,
+    p_dificultad             VARCHAR(20),
+    p_duracion_est_min       INTEGER,
+    p_distancia_total_km     NUMERIC(6,2),
+    p_costo_est              NUMERIC(8,2),
+    p_cod_estado_inicio      VARCHAR(4),
+    p_nombre_mun_inicio      VARCHAR(80),
+    p_preferencia_transporte VARCHAR(50),
+    p_ritmo_caminata         VARCHAR(20),
+    p_id_hito_origen         BIGINT,
+    p_cod_terminal_escala    VARCHAR(15)
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_id_ruta BIGINT;
+BEGIN
+    INSERT INTO RUTA (
+        nombre_ruta, descripcion, dificultad, duracion_est_min,
+        distancia_total_km, costo_est, tipo_ruta,
+        cod_estado_inicio, nombre_mun_inicio
+    ) VALUES (
+        p_nombre_ruta, p_descripcion, p_dificultad, p_duracion_est_min,
+        p_distancia_total_km, p_costo_est, 'Dinamica',
+        p_cod_estado_inicio, p_nombre_mun_inicio
+    )
+    RETURNING id_ruta INTO v_id_ruta;
+
+    INSERT INTO RUTA_DINAMICA (id_ruta, preferencia_transporte, ritmo_caminata)
+    VALUES (v_id_ruta, p_preferencia_transporte, p_ritmo_caminata);
+
+    INSERT INTO SECUENCIA_RUTA (id_ruta, num_secuencia, desnivel_acum, tiempo_escala, id_hito, cod_terminal)
+    VALUES
+        (v_id_ruta, 1, 0.00, 30, p_id_hito_origen, NULL),
+        (v_id_ruta, 2, 0.00, 15, NULL, p_cod_terminal_escala);
+END;
+$$;
+
+-- ----------------------------------------------------------------------------
 -- RE-02: Disponibilidad Operativa de Hitos para Anclajes de Realidad Aumentada
 -- Autor: Gabriel (Módulo A)
 -- ----------------------------------------------------------------------------

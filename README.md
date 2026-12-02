@@ -1,11 +1,11 @@
 # RutasVenezuela — Plataforma Turística, Patrimonial y Multimodal (UCAB INFO-02012)
 
-Repositorio oficial del proyecto **RutasVenezuela** (*Cátedra de Sistemas de Bases de Datos — Dra. Marlene Goncalves*), consolidando los artefactos de la **Entrega 1** (Modelado ERE, LPO, Modelo Relacional y Mockups) y la **Entrega 2** (Normalización 1FN–BCNF, DDL/PL-pgSQL en PostgreSQL 16, Seguridad RBAC, Datos Semánticos y Aplicación Web MVC).
+Repositorio oficial del proyecto **RutasVenezuela** (*Cátedra de Sistemas de Bases de Datos — Dra. Marlene Goncalves*), consolidando los artefactos de la **Entrega 1** (Modelado ERE, LPO, Modelo Relacional y Mockups) y la **Entrega 2** (Normalización 1FN–BCNF, DDL/PL-pgSQL en PostgreSQL 16, Seguridad Total RBAC, Datos Semánticos y Aplicación Web MVC).
 
 ## Equipo y Responsabilidad Modular
-* **Gabriel** *(Líder Técnico — Módulos A y B)*: Territorio, Hitos Patrimoniales, Realidad Aumentada 3D, Rutas 7A, Secuencias XOR, Paradas Multimodales y Red Vial (`19 tablas`, `RE-01` a `RE-15`, `CC-01`..`CC-04`, `REP-01`).
-* **Javier Bonilla** *(Módulo C y Seguridad Total)*: Actores 7A (`USUARIO` + 4 subclases), Credenciales SHA-256, Servicios Comerciales y Seguridad RBAC (`7 tablas`, `RL-C01` a `RL-C05`, `CC-05`..`CC-06`, `REP-02`, `REP-05`).
-* **Marian Reverol** *(Módulo D)*: Experiencias Promocionales, Incidencias XOR, Entidad Débil `PRORROGA` y Evaluaciones Antifraude (`4 tablas`, `RL-D01` a `RL-D05`, `CC-07`..`CC-08`, `REP-03`, `REP-04`).
+* **Gabriel** *(Líder Técnico — Módulos A y B)*: Territorio, Hitos Patrimoniales, Realidad Aumentada 3D, Rutas 7A, Secuencias XOR, Paradas Multimodales y Red Vial (`19 tablas`, `RE-01` a `RE-15`, `3 SPs`, `2 Funciones`, `CC-01`..`CC-04`, `REP-01`).
+* **Javier Bonilla** *(Módulo C y Seguridad Total)*: Actores 7A (`USUARIO` + 4 subclases), Credenciales SHA-256, Servicios Comerciales y Seguridad RBAC (`7 tablas`, `RL-C01` a `RL-C05`, `6 SPs`, `1 Función`, `5 Roles / 5 Cuentas LOGIN`, `CC-05`..`CC-06`, `REP-02`, `REP-05`).
+* **Marian Reverol** *(Módulo D)*: Experiencias Promocionales (clave compuesta `{titulo_exp, fecha_activacion}`), Incidencias XOR, Entidad Débil `PRORROGA` y Evaluaciones Antifraude (`4 tablas`, `RL-D01` a `RL-D05`, `2 SPs`, `1 Función`, `CC-07`..`CC-08`, `REP-03`, `REP-04`).
 
 ## Estructura del Repositorio (Arquitectura MVC)
 ```text
@@ -24,22 +24,28 @@ RutasVenezuela/
 │   ├── routes/                  # Enrutadores Express modulares
 │   ├── views/                   # Plantilla HTML principal MVC
 │   └── app.js                   # Configuración Express
-├── public/                      # Capa Vista Frontend (CSS + JS modular por integrante)
+├── public/                      # Capa Vista Frontend (CSS + JS modular CRUD-01..09 y REP-01..05)
 ├── server.js                    # Punto de entrada Node.js
 └── package.json
 ```
 
-## Despliegue Rápido
-1. **Base de datos PostgreSQL 16:**
+## Despliegue Rápido en Cualquier Máquina (Pull + PostgreSQL + MVC)
+1. **Clonar e instalar dependencias:**
+   ```bash
+   git clone https://github.com/guguul/RutasVenezuela.git
+   cd RutasVenezuela
+   npm install
+   cp .env.example .env
+   ```
+2. **Desplegar Base de Datos en PostgreSQL 16:**
    ```bash
    createdb -U postgres rutas_venezuela
    cd database/entrega_2/sql
    psql -U postgres -d rutas_venezuela -f 00_master_rutas_venezuela.sql
    ```
-2. **Aplicación Web MVC:**
+   *(Crea las 30 tablas, 14 índices B+, 11 Stored Procedures, Triggers PL/pgSQL, Roles/Cuentas RBAC, puebla las 30 tablas y ejecuta las pruebas de verificación).*
+3. **Iniciar Aplicación Web MVC:**
    ```bash
-   cp .env.example .env
-   npm install
    npm start
    ```
    Abrir `http://localhost:3000` en el navegador.

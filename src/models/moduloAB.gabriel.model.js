@@ -109,6 +109,16 @@ async function crearAnclajeRA(payload, pgRole = 'rol_institucion') {
   }, pgRole);
 }
 
+async function eliminarAnclajeRA(id_hito, num_anclaje, pgRole = 'rol_admin_bd') {
+  return withTransaction(async (client) => {
+    const { rowCount } = await client.query(
+      `DELETE FROM PUNTO_ANCLAJE_RA WHERE id_hito = $1 AND num_anclaje = $2`,
+      [Number(id_hito), Number(num_anclaje)]
+    );
+    return rowCount > 0;
+  }, pgRole);
+}
+
 async function consultarProyeccionRA3D({ lat_u, lon_u, alt_u }) {
   const sql = `
     SELECT h.id_hito, h.nombre AS hito, pa.num_anclaje, r3d.cod_recurso, r3d.formato, r3d.url_recurso,
@@ -148,6 +158,37 @@ async function listarRutas({ q = '', dificultad = '', tipo_ruta = '', page = 1, 
   return { data: rows, total, page: Number(page), limit: Number(limit) };
 }
 
+async function obtenerSecuenciaRuta(id_ruta) {
+  const sql = `
+    SELECT sr.*, h.nombre AS nombre_hito, pt.nombre_parada, pt.modalidad, pt.accesibilidad
+      FROM SECUENCIA_RUTA sr
+      LEFT JOIN HITO h ON h.id_hito = sr.id_hito
+      LEFT JOIN PARADA_TRANSPORTE pt ON pt.cod_terminal = sr.cod_terminal
+     WHERE sr.id_ruta = $1
+     ORDER BY sr.num_secuencia ASC;
+  `;
+  const { rows } = await pool.query(sql, [Number(id_ruta)]);
+  return rows;
+}
+
+async function agregarEscalaSecuencia(id_ruta, payload, pgRole = 'rol_guia') {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO SECUENCIA_RUTA (id_ruta, num_secuencia, desnivel_acum, tiempo_escala, id_hito, cod_terminal)
+       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+      [
+        Number(id_ruta),
+        Number(payload.num_secuencia),
+        payload.desnivel_acum || 0,
+        Number(payload.tiempo_escala || 15),
+        payload.id_hito ? Number(payload.id_hito) : null,
+        payload.cod_terminal || null
+      ]
+    );
+    return rows[0];
+  }, pgRole);
+}
+
 async function recomendarRutasAccesibles(cod_estado, nombre_mun, duracion_max) {
   const { rows } = await pool.query(
     `SELECT * FROM fn_recomendar_rutas_accesibles($1, $2, $3)`,
@@ -172,9 +213,26 @@ async function crearRutaFijaInicial(payload, pgRole = 'rol_guia') {
   }, pgRole);
 }
 
+async function crearRutaDinamicaInicial(payload, pgRole = 'rol_guia') {
+  return withTransaction(async (client) => {
+    await client.query(
+      `CALL sp_crear_ruta_dinamica_inicial($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+      [
+        payload.nombre_ruta, payload.descripcion, payload.dificultad,
+        Number(payload.duracion_est_min), payload.distancia_total_km, payload.costo_est,
+        payload.cod_estado_inicio, payload.nombre_mun_inicio,
+        payload.preferencia_transporte, payload.ritmo_caminata,
+        Number(payload.id_hito_origen), payload.cod_terminal_escala
+      ]
+    );
+    return { created: true };
+  }, pgRole);
+}
+
 async function obtenerFichaHitoCC01(id_hito) {
   const sql = `
-    SELECT h.id_hito, h.nombre AS nombre_hito, e.nombre AS estado, h.nombre_mun, h.nombre_par, h.estado_op,
+    SELECT h.id_hito, h.nombre AS nombre_hito, h.descripcion, h.latitud, h.longitud, h.elevacion,
+           e.nombre AS estado, h.nombre_mun, h.nombre_par, h.estado_op, h.es_libre_acceso,
            STRING_AGG(DISTINCT ch.nombre_cat, ', ') AS categorias,
            STRING_AGG(DISTINCT r.nombre_ruta || ' (' || r.tipo_ruta || ')', '; ') AS rutas_asociadas
       FROM HITO h
@@ -184,10 +242,75 @@ async function obtenerFichaHitoCC01(id_hito) {
       LEFT JOIN SECUENCIA_RUTA sr ON sr.id_hito = h.id_hito
       LEFT JOIN RUTA r ON r.id_ruta = sr.id_ruta
      WHERE h.id_hito = $1
-     GROUP BY h.id_hito, h.nombre, e.nombre, h.nombre_mun, h.nombre_par, h.estado_op;
+     GROUP BY h.id_hito, h.nombre, h.descripcion, h.latitud, h.longitud, h.elevacion,
+              e.nombre, h.nombre_mun, h.nombre_par, h.estado_op, h.es_libre_acceso;
   `;
   const { rows } = await pool.query(sql, [Number(id_hito)]);
   return rows[0] || null;
+}
+
+async function listarVias() {
+  const sql = `
+    SELECT v.*, COALESCE(STRING_AGG(vmp.modo_transporte, ', ' ORDER BY vmp.modo_transporte), '') AS modos_permitidos
+      FROM VIA v
+      LEFT JOIN VIA_MODOS_PERMITIDOS vmp ON vmp.id_via = v.id_via
+     GROUP BY v.id_via
+     ORDER BY v.id_via ASC;
+  `;
+  const { rows } = await pool.query(sql);
+  return rows;
+}
+
+async function asignarModoVia(id_via, modo_transporte, pgRole = 'rol_institucion') {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO VIA_MODOS_PERMITIDOS (id_via, modo_transporte) VALUES ($1, $2) RETURNING *`,
+      [Number(id_via), modo_transporte]
+    );
+    return rows[0];
+  }, pgRole);
+}
+
+async function actualizarCondicionVia(id_via, tipo_condicion, pgRole = 'rol_institucion') {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE VIA SET tipo_condicion = $1 WHERE id_via = $2 RETURNING *`,
+      [tipo_condicion, Number(id_via)]
+    );
+    return rows[0] || null;
+  }, pgRole);
+}
+
+async function listarParadas() {
+  const sql = `
+    SELECT pt.*, v.nombre_via, v.tipo_condicion AS condicion_via
+      FROM PARADA_TRANSPORTE pt
+      JOIN VIA v ON v.id_via = pt.id_via
+     ORDER BY pt.nombre_parada ASC;
+  `;
+  const { rows } = await pool.query(sql);
+  return rows;
+}
+
+async function consultarParadasOperativasCC04(id_ruta) {
+  const sql = `
+    SELECT sr.num_secuencia, pt.cod_terminal, pt.nombre_parada, pt.modalidad,
+           pt.accesibilidad, v.nombre_via, v.tipo_condicion
+      FROM SECUENCIA_RUTA sr
+      JOIN PARADA_TRANSPORTE pt ON pt.cod_terminal = sr.cod_terminal
+      JOIN VIA v ON v.id_via = pt.id_via
+     WHERE sr.id_ruta = $1
+       AND pt.estado_operativo = 'Activa'
+       AND v.tipo_condicion <> 'Clausurada'
+       AND NOT EXISTS (
+           SELECT 1 FROM INCIDENCIA inc
+            WHERE inc.id_via = v.id_via
+              AND inc.estado_incidencia IN ('Reportada', 'En Verificacion', 'En Reparacion')
+       )
+     ORDER BY sr.num_secuencia ASC;
+  `;
+  const { rows } = await pool.query(sql, [Number(id_ruta)]);
+  return rows;
 }
 
 async function obtenerReporteREP01() {
@@ -196,13 +319,15 @@ async function obtenerReporteREP01() {
 }
 
 async function obtenerCatalogosTerritorio() {
-  const [estados, municipios, parroquias, categorias, recursos, paradas] = await Promise.all([
+  const [estados, municipios, parroquias, categorias, recursos, paradas, hitos, vias] = await Promise.all([
     pool.query(`SELECT cod_estado, nombre FROM ESTADO ORDER BY nombre`),
     pool.query(`SELECT cod_estado, nombre_mun FROM MUNICIPIO ORDER BY cod_estado, nombre_mun`),
     pool.query(`SELECT cod_estado, nombre_mun, nombre_par FROM PARROQUIA ORDER BY cod_estado, nombre_mun, nombre_par`),
     pool.query(`SELECT cod_cat, nombre_cat FROM CATEGORIA_HITO ORDER BY nombre_cat`),
     pool.query(`SELECT cod_recurso, formato, peso_mb FROM RECURSO_3D ORDER BY cod_recurso`),
-    pool.query(`SELECT cod_terminal, nombre_parada, modalidad, estado_operativo, accesibilidad FROM PARADA_TRANSPORTE ORDER BY nombre_parada`)
+    pool.query(`SELECT cod_terminal, nombre_parada, modalidad, estado_operativo, accesibilidad FROM PARADA_TRANSPORTE ORDER BY nombre_parada`),
+    pool.query(`SELECT id_hito, nombre, estado_op, cod_estado, nombre_mun FROM HITO ORDER BY id_hito`),
+    pool.query(`SELECT id_via, nombre_via, tipo_infraestructura, tipo_condicion FROM VIA ORDER BY id_via`)
   ]);
   return {
     estados: estados.rows,
@@ -210,7 +335,9 @@ async function obtenerCatalogosTerritorio() {
     parroquias: parroquias.rows,
     categorias: categorias.rows,
     recursos: recursos.rows,
-    paradas: paradas.rows
+    paradas: paradas.rows,
+    hitos: hitos.rows,
+    vias: vias.rows
   };
 }
 
@@ -220,11 +347,20 @@ module.exports = {
   actualizarEstadoHito,
   listarAnclajesRA,
   crearAnclajeRA,
+  eliminarAnclajeRA,
   consultarProyeccionRA3D,
   listarRutas,
+  obtenerSecuenciaRuta,
+  agregarEscalaSecuencia,
   recomendarRutasAccesibles,
   crearRutaFijaInicial,
+  crearRutaDinamicaInicial,
   obtenerFichaHitoCC01,
+  listarVias,
+  asignarModoVia,
+  actualizarCondicionVia,
+  listarParadas,
+  consultarParadasOperativasCC04,
   obtenerReporteREP01,
   obtenerCatalogosTerritorio
 };
