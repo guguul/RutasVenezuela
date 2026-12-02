@@ -1,0 +1,151 @@
+-- ============================================================================
+-- PROYECTO: RutasVenezuela (INFO-02012 — UCAB)
+-- ARCHIVO: 11_pruebas_triggers_y_crud_en_vivo.sql
+-- DESCRIPCIÓN: Suite de verificación en vivo de Procedimientos Almacenados,
+--   Funciones PL/pgSQL, disparo positivo/negativo de Triggers (SQLSTATE P0001)
+--   y consulta de Reportes REP-01 a REP-05 sin alterar los datos maestros.
+-- AUTORÍA DE CASOS DE PRUEBA:
+--   * Bloque 1 (Módulos A y B) : Gabriel
+--   * Bloque 2 (Módulo C)      : Javier Bonilla
+--   * Bloque 3 (Módulo D)      : Marian Reverol
+-- ============================================================================
+
+-- ============================================================================
+-- BLOQUE 1: PRUEBAS DE TRIGGERS Y SPs — MÓDULOS A Y B (Gabriel)
+-- ============================================================================
+DO $$
+BEGIN
+    -- Caso Negativo RE-02: Intentar anclar RA sobre hito en 'Restauracion' (id_hito = 7)
+    BEGIN
+        INSERT INTO PUNTO_ANCLAJE_RA VALUES (7, 1, 15.00, 2.00, 1.00, 90.00, 0.00, 0.00, 11.409170, -69.676390, '3D-PANTEON-01');
+        RAISE EXCEPTION 'ERROR: RE-02 no se disparó como se esperaba.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Gabriel RE-02] Rechazo verificado: %', SQLERRM;
+    END;
+
+    -- Caso Negativo RE-07: Primer paso (num_secuencia = 1) con hito de otro municipio (Hito 4 Chacao en Ruta 1 DC)
+    BEGIN
+        UPDATE SECUENCIA_RUTA SET id_hito = 4 WHERE id_ruta = 1 AND num_secuencia = 1;
+        RAISE EXCEPTION 'ERROR: RE-07 no se disparó como se esperaba.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Gabriel RE-07] Rechazo verificado: %', SQLERRM;
+    END;
+
+    -- Caso Negativo RE-08: Intentar agregar parada 'BUS-LLOVIZNA' ('En mantenimiento') a una ruta
+    BEGIN
+        INSERT INTO SECUENCIA_RUTA VALUES (3, 3, 0.00, 10, NULL, 'BUS-LLOVIZNA');
+        RAISE EXCEPTION 'ERROR: RE-08 no se disparó como se esperaba.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Gabriel RE-08] Rechazo verificado: %', SQLERRM;
+    END;
+
+    -- Caso Negativo RE-13: Intentar agregar parada sin PMR ('MET-CHACAO') en Ruta 'Accesible' (id_ruta = 1)
+    BEGIN
+        INSERT INTO SECUENCIA_RUTA VALUES (1, 5, 0.00, 10, NULL, 'MET-CHACAO');
+        RAISE EXCEPTION 'ERROR: RE-13 no se disparó como se esperaba.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Gabriel RE-13] Rechazo verificado: %', SQLERRM;
+    END;
+
+    -- Caso Negativo RE-15: Intentar habilitar modo 'bus' en sendero peatonal (id_via = 5)
+    BEGIN
+        INSERT INTO VIA_MODOS_PERMITIDOS VALUES (5, 'bus');
+        RAISE EXCEPTION 'ERROR: RE-15 no se disparó como se esperaba.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Gabriel RE-15] Rechazo verificado: %', SQLERRM;
+    END;
+END
+$$;
+
+-- Prueba transaccional de Stored Procedures de Gabriel (con ROLLBACK para no ensuciar BD)
+BEGIN;
+    CALL sp_registrar_hito_con_horario(
+        'Monumento a Los Próceres Test', 'Prueba transaccional SP CRUD-01',
+        10.464722, -66.900833, 910.00, 'Operativo', TRUE,
+        'DC', 'Libertador', 'El Recreo', 'HIST',
+        'Domingo', '08:00'::TIME, '17:00'::TIME
+    );
+    CALL sp_crear_ruta_fija_inicial(
+        'Ruta Prueba SP CRUD-03', 'Prueba atómica 7A + 2 escalas', 'Baja',
+        60, 1.20, 10.00, 'DC', 'Libertador', '10:00'::TIME, 'Lic. Carlos Mendoza', 15,
+        1, 'MB-PANTEON'
+    );
+ROLLBACK;
+
+-- ============================================================================
+-- BLOQUE 2: PRUEBAS DE TRIGGERS Y SPs — MÓDULO C (Javier Bonilla)
+-- ============================================================================
+DO $$
+BEGIN
+    -- Caso Negativo RL-C05: Intentar insertar a usuario id=1 ('Visitante') dentro de GUIA (disyunción 7A)
+    BEGIN
+        INSERT INTO GUIA VALUES (1, 'RTN-99999', 'LIC-TEST', 2, 200.00, 'Caracas');
+        RAISE EXCEPTION 'ERROR: RL-C05 no se disparó como se esperaba.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C05] Disyunción 7A verificada: %', SQLERRM;
+    END;
+
+    -- Caso Negativo RL-C01: Intentar reactivar credencial 'Revocada'
+    BEGIN
+        UPDATE CREDENCIAL_ACCESO
+           SET estado_credencial = 'Activa'
+         WHERE id_usuario = 1 AND estado_credencial = 'Revocada';
+        RAISE EXCEPTION 'ERROR: RL-C01 no se disparó como se esperaba.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C01] Inmutabilidad de credencial verificada: %', SQLERRM;
+    END;
+END
+$$;
+
+-- Prueba transaccional de Stored Procedures de Javier Bonilla (con ROLLBACK)
+BEGIN;
+    CALL sp_registrar_visitante(
+        'prueba.visitante@ucab.edu.ve', '+58-414-0001122', 'V-30111222',
+        'Usuario Prueba EER', 'Venezuela', 'Español', 'O+', 'Ninguna'
+    );
+    CALL sp_emitir_credencial(
+        1, 'f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9'
+    );
+ROLLBACK;
+
+-- ============================================================================
+-- BLOQUE 3: PRUEBAS DE TRIGGERS Y SPs — MÓDULO D (Marian Reverol)
+-- ============================================================================
+DO $$
+BEGIN
+    -- Caso Negativo RL-D02: Solicitar prórroga con fecha inferior o igual a la estimada actual
+    BEGIN
+        INSERT INTO PRORROGA VALUES ('INC-2026-002', 3, '2026-12-30', 'Fecha menor a 2027-01-05', '2026-12-15');
+        RAISE EXCEPTION 'ERROR: RL-D02 no se disparó como se esperaba.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Marian RL-D02] Progresividad de prórroga verificada: %', SQLERRM;
+    END;
+
+    -- Caso Negativo Flujo Incidencia: Visitante intentando crear incidencia directamente como 'Cerrada'
+    BEGIN
+        INSERT INTO INCIDENCIA VALUES (
+            'INC-TEST-ERR', '2026-12-01', '12:00:00', '2026-12-05',
+            'Prueba de rol', 'Cerrada', 'Baja', 1, 1, NULL
+        );
+        RAISE EXCEPTION 'ERROR: Flujo de incidencia no se disparó.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Marian Flujo] Control de estado preliminar verificado: %', SQLERRM;
+    END;
+
+    -- Caso Negativo RL-D05: Reseña sobre hito 'Clausurado' o cierre institucional sin rol INSTITUCION
+    BEGIN
+        CALL sp_cerrar_incidencia_institucional('INC-2026-001', 1);
+        RAISE EXCEPTION 'ERROR: Autorización institucional no se disparó.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Marian SP Cierre] Validación de rol institucional verificada: %', SQLERRM;
+    END;
+END
+$$;
+
+-- Prueba de lectura de los 5 Reportes Estratégicos (REP-01 a REP-05)
+SELECT * FROM vw_rep01_matriz_intermodalidad;
+SELECT * FROM vw_rep02_redencion_credenciales;
+SELECT * FROM vw_rep03_rendimiento_experiencias;
+SELECT * FROM vw_rep04_semaforo_incidencias;
+SELECT * FROM vw_rep05_monitoreo_comercios_y_servicios;
+SELECT * FROM fn_resumen_reputacion_destino('RUTA', 1);

@@ -1,0 +1,249 @@
+-- ============================================================================
+-- PROYECTO: RutasVenezuela (INFO-02012 — UCAB)
+-- ARCHIVO: 10_consultas_complejas_y_reportes.sql
+-- DESCRIPCIÓN: Implementación SQL de las Consultas Complejas (CC-01 a CC-08)
+--   y Vistas de Reportes Estratégicos (REP-01 a REP-05).
+-- MECANISMO DE REPORTES: Vistas materializables / lógicas en PostgreSQL
+--   consumidas por la capa Controlador MVC para renderizado Web HTML/PDF y CSV.
+-- AUTORÍA POR MÓDULO:
+--   * CC-01, CC-02, CC-03, CC-04 y REP-01 : Gabriel (Módulos A y B)
+--   * CC-05, CC-06, REP-02 y REP-05       : Javier Bonilla (Módulo C)
+--   * CC-07, CC-08, REP-03 y REP-04       : Marian Reverol (Módulo D)
+-- ============================================================================
+
+-- ============================================================================
+-- 1. VISTAS DE REPORTES ESTRATÉGICOS (REP-01 a REP-05)
+-- ============================================================================
+
+-- REP-01 (Gabriel — Módulo B): Matriz de Intermodalidad y Estado Físico de Paradas
+CREATE OR REPLACE VIEW vw_rep01_matriz_intermodalidad AS
+SELECT
+    p.cod_terminal,
+    p.nombre_parada,
+    p.modalidad,
+    p.estado_operativo,
+    p.accesibilidad AS pmr_certificada,
+    p.tarifa_bs,
+    v.nombre_via,
+    v.tipo_infraestructura,
+    v.tipo_condicion AS condicion_via,
+    COUNT(DISTINCT hpi.id_hito) AS hitos_cercanos_500m,
+    COUNT(DISTINCT sr.id_ruta)  AS rutas_que_transbordan
+FROM PARADA_TRANSPORTE p
+JOIN VIA v ON v.id_via = p.id_via
+LEFT JOIN HITO_PARADA_INMEDIATA hpi ON hpi.cod_terminal = p.cod_terminal
+LEFT JOIN SECUENCIA_RUTA sr ON sr.cod_terminal = p.cod_terminal
+GROUP BY p.cod_terminal, p.nombre_parada, p.modalidad, p.estado_operativo,
+         p.accesibilidad, p.tarifa_bs, v.nombre_via, v.tipo_infraestructura, v.tipo_condicion
+ORDER BY rutas_que_transbordan DESC, hitos_cercanos_500m DESC;
+
+-- REP-02 (Javier Bonilla — Módulo C): Emisión, Vigencia y Tasa de Redención de Credenciales
+CREATE OR REPLACE VIEW vw_rep02_redencion_credenciales AS
+SELECT
+    u.tipo_usuario,
+    c.estado_credencial,
+    COUNT(*) AS total_credenciales,
+    SUM(CASE WHEN c.fecha_expiracion >= CURRENT_TIMESTAMP THEN 1 ELSE 0 END) AS vigentes_en_fecha
+FROM CREDENCIAL_ACCESO c
+JOIN USUARIO u ON u.id_usuario = c.id_usuario
+GROUP BY u.tipo_usuario, c.estado_credencial
+ORDER BY u.tipo_usuario, c.estado_credencial;
+
+-- REP-03 (Marian Reverol — Módulo D): Rendimiento Comercial y Vigencia de Experiencias
+CREATE OR REPLACE VIEW vw_rep03_rendimiento_experiencias AS
+SELECT
+    ep.id_experiencia,
+    ep.codigo_promocional,
+    ep.titulo_exp,
+    ca.razon_social AS comercio_promotor,
+    r.nombre_ruta,
+    ep.precio_consolidado_bs,
+    ep.porcentaje_descuento,
+    ep.cupo_maximo,
+    ep.fecha_activacion,
+    ep.fecha_vencimiento,
+    CASE
+        WHEN CURRENT_DATE BETWEEN ep.fecha_activacion AND ep.fecha_vencimiento THEN 'Vigente'
+        WHEN CURRENT_DATE < ep.fecha_activacion THEN 'Programada'
+        ELSE 'Vencida'
+    END AS estatus_vigencia
+FROM EXPERIENCIA_PROMOCIONAL ep
+JOIN COMERCIO_ALIADO ca ON ca.id_usuario = ep.id_usuario_comercio
+JOIN RUTA r ON r.id_ruta = ep.id_ruta
+ORDER BY ep.fecha_vencimiento ASC;
+
+-- REP-04 (Marian Reverol — Módulo D): Semáforo de Obstáculos Viales Críticos y Prórrogas
+CREATE OR REPLACE VIEW vw_rep04_semaforo_incidencias AS
+SELECT
+    i.num_reporte,
+    i.nivel_severidad,
+    i.estado_incidencia,
+    COALESCE(v.nombre_via, h.nombre) AS elemento_afectado,
+    CASE WHEN i.id_via IS NOT NULL THEN 'Vía' ELSE 'Hito' END AS tipo_elemento,
+    u.tipo_usuario AS rol_reportante,
+    i.fecha_deteccion,
+    i.fecha_est_resolucion,
+    COUNT(pr.num_prorroga) AS cantidad_prorrogas,
+    MAX(pr.nueva_fecha_resol) AS ultima_fecha_prorrogada
+FROM INCIDENCIA i
+JOIN USUARIO u ON u.id_usuario = i.id_usuario_reportante
+LEFT JOIN VIA v ON v.id_via = i.id_via
+LEFT JOIN HITO h ON h.id_hito = i.id_hito
+LEFT JOIN PRORROGA pr ON pr.num_reporte = i.num_reporte
+GROUP BY i.num_reporte, i.nivel_severidad, i.estado_incidencia,
+         v.nombre_via, h.nombre, i.id_via, u.tipo_usuario,
+         i.fecha_deteccion, i.fecha_est_resolucion
+ORDER BY
+    CASE i.nivel_severidad
+        WHEN 'Critica' THEN 1
+        WHEN 'Alta'    THEN 2
+        WHEN 'Media'   THEN 3
+        ELSE 4
+    END,
+    i.fecha_est_resolucion ASC;
+
+-- REP-05 (Javier Bonilla — Módulo C): Monitoreo de Comercios Aliados y Servicios Ofertados
+CREATE OR REPLACE VIEW vw_rep05_monitoreo_comercios_y_servicios AS
+SELECT
+    ca.id_usuario,
+    ca.rif_comercio,
+    ca.razon_social,
+    ca.categoria_comercial,
+    ca.aforo_maximo,
+    ca.permiso_sanitario,
+    COUNT(DISTINCT sc.id_servicio) AS total_servicios_ofertados,
+    COALESCE(ROUND(AVG(sc.precio_referencial_bs), 2), 0.00) AS tarifa_promedio_bs,
+    COUNT(DISTINCT ep.id_experiencia) AS experiencias_promocionales_activas
+FROM COMERCIO_ALIADO ca
+LEFT JOIN SERVICIO_COMERCIAL sc ON sc.id_usuario_comercio = ca.id_usuario
+LEFT JOIN EXPERIENCIA_PROMOCIONAL ep ON ep.id_usuario_comercio = ca.id_usuario
+GROUP BY ca.id_usuario, ca.rif_comercio, ca.razon_social,
+         ca.categoria_comercial, ca.aforo_maximo, ca.permiso_sanitario
+ORDER BY total_servicios_ofertados DESC, ca.razon_social ASC;
+
+-- ============================================================================
+-- 2. CONSULTAS COMPLEJAS (CC-01 a CC-08)
+-- ============================================================================
+
+-- CC-01 (Gabriel — Módulo A/B): Ficha integral de hito, categorías y rutas asociadas
+SELECT
+    h.id_hito,
+    h.nombre AS nombre_hito,
+    e.nombre AS estado,
+    h.nombre_mun,
+    h.nombre_par,
+    h.estado_op,
+    STRING_AGG(DISTINCT ch.nombre_cat, ', ') AS categorias,
+    STRING_AGG(DISTINCT r.nombre_ruta || ' (' || r.tipo_ruta || ')', '; ') AS rutas_asociadas
+FROM HITO h
+JOIN ESTADO e ON e.cod_estado = h.cod_estado
+LEFT JOIN HITO_CLASIFICADO_CATEGORIA hcc ON hcc.id_hito = h.id_hito
+LEFT JOIN CATEGORIA_HITO ch ON ch.cod_cat = hcc.cod_cat
+LEFT JOIN SECUENCIA_RUTA sr ON sr.id_hito = h.id_hito
+LEFT JOIN RUTA r ON r.id_ruta = sr.id_ruta
+WHERE h.id_hito = 1
+GROUP BY h.id_hito, h.nombre, e.nombre, h.nombre_mun, h.nombre_par, h.estado_op;
+
+-- CC-02 (Gabriel — Módulo B): Motor de recomendación de rutas PMR vía Función PL/pgSQL
+SELECT * FROM fn_recomendar_rutas_accesibles('DC', 'Libertador', 150);
+
+-- CC-03 (Gabriel — Módulo A): Proyección espacial RA con distancia euclidiana 3D
+-- invocando la función pura fn_calcular_distancia_3d_m() sin PostGIS.
+WITH posicion_turista AS (
+    SELECT 10.511300::NUMERIC AS lat_u,
+          -66.912200::NUMERIC AS lon_u,
+            1.70::NUMERIC     AS alt_u
+)
+SELECT
+    h.nombre AS hito,
+    pa.num_anclaje,
+    r3d.cod_recurso,
+    r3d.formato,
+    r3d.url_recurso,
+    pa.azimut,
+    pa.inclinacion,
+    pa.rotacion,
+    pa.escala_vis,
+    fn_calcular_distancia_3d_m(pa.latitud_anc, pa.longitud_anc, pa.altitud_suelo,
+                               pt.lat_u, pt.lon_u, pt.alt_u) AS distancia_euclidiana_3d_m
+FROM PUNTO_ANCLAJE_RA pa
+JOIN HITO h ON h.id_hito = pa.id_hito
+JOIN RECURSO_3D r3d ON r3d.cod_recurso = pa.cod_recurso
+CROSS JOIN posicion_turista pt
+WHERE h.estado_op = 'Operativo'
+  AND fn_calcular_distancia_3d_m(pa.latitud_anc, pa.longitud_anc, pa.altitud_suelo,
+                                 pt.lat_u, pt.lon_u, pt.alt_u) <= pa.radio_act
+ORDER BY distancia_euclidiana_3d_m ASC;
+
+-- CC-04 (Gabriel — Módulo B): Paradas intermodales operativas sin incidencias activas en su vía
+SELECT
+    sr.num_secuencia,
+    pt.cod_terminal,
+    pt.nombre_parada,
+    pt.modalidad,
+    pt.accesibilidad,
+    v.nombre_via,
+    v.tipo_condicion
+FROM SECUENCIA_RUTA sr
+JOIN PARADA_TRANSPORTE pt ON pt.cod_terminal = sr.cod_terminal
+JOIN VIA v ON v.id_via = pt.id_via
+WHERE sr.id_ruta = 1
+  AND pt.estado_operativo = 'Activa'
+  AND v.tipo_condicion <> 'Clausurada'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM INCIDENCIA inc
+      WHERE inc.id_via = v.id_via
+        AND inc.estado_incidencia IN ('Reportada', 'En Verificacion', 'En Reparacion')
+  )
+ORDER BY sr.num_secuencia ASC;
+
+-- CC-05 (Javier Bonilla — Módulo C): Directorio especializado de guías con ranking
+SELECT
+    u.id_usuario,
+    g.nro_rtn,
+    g.codigo_licencia,
+    g.zona_asignada,
+    g.anos_experiencia,
+    g.tarifa_horaria_bs,
+    u.email,
+    u.telefono,
+    DENSE_RANK() OVER (ORDER BY g.anos_experiencia DESC, g.tarifa_horaria_bs ASC) AS ranking_guia
+FROM GUIA g
+JOIN USUARIO u ON u.id_usuario = g.id_usuario
+ORDER BY ranking_guia;
+
+-- CC-06 (Javier Bonilla — Módulo C): Auditoría de credenciales vigentes vía Función PL/pgSQL
+SELECT *
+  FROM fn_verificar_credencial_vigente(
+      'd9e8f7a654b3c210e9f8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a3f2e'
+  );
+
+-- CC-07 (Marian Reverol — Módulo D): Catálogo de servicios elegibles en experiencias activas
+SELECT
+    ep.codigo_promocional,
+    ep.titulo_exp,
+    ca.razon_social,
+    sc.nombre_servicio,
+    sc.precio_referencial_bs,
+    sc.descuento_pct_con_pase,
+    ROUND(sc.precio_referencial_bs * (1 - sc.descuento_pct_con_pase / 100.0), 2) AS precio_final_pase_bs
+FROM EXPERIENCIA_PROMOCIONAL ep
+JOIN COMERCIO_ALIADO ca ON ca.id_usuario = ep.id_usuario_comercio
+JOIN SERVICIO_COMERCIAL sc ON sc.id_usuario_comercio = ca.id_usuario
+WHERE CURRENT_DATE BETWEEN ep.fecha_activacion AND ep.fecha_vencimiento
+ORDER BY ep.codigo_promocional, precio_final_pase_bs ASC;
+
+-- CC-08 (Marian Reverol — Módulo D): Reputación verificada por destino (antifraude)
+SELECT
+    COALESCE('Ruta: ' || r.nombre_ruta, 'Hito: ' || h.nombre) AS destino_evaluado,
+    COUNT(*) AS total_resenas_verificadas,
+    ROUND(AVG(ev.calificacion), 2) AS promedio_estrellas,
+    ROUND(AVG(ev.seguridad_percibida), 2) AS promedio_seguridad
+FROM EVALUACION ev
+LEFT JOIN RUTA r ON r.id_ruta = ev.id_ruta
+LEFT JOIN HITO h ON h.id_hito = ev.id_hito
+WHERE ev.marca_verificada = TRUE
+GROUP BY COALESCE('Ruta: ' || r.nombre_ruta, 'Hito: ' || h.nombre)
+HAVING COUNT(*) >= 1
+ORDER BY promedio_estrellas DESC, promedio_seguridad DESC;
