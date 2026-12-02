@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RutasVenezuela — Plataforma OLTP MVC (INFO-02012 UCAB)</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>RutasVenezuela</h1>
+      <span class="badge">Arquitectura MVC • PostgreSQL 16</span>
+    </div>
+    <div class="controls">
+      <label for="roleSelect">Rol Activo RBAC:</label>
+      <select id="roleSelect">
+        <option value="rol_admin_bd">rol_admin_bd (Admin Total)</option>
+        <option value="rol_institucion">rol_institucion (IPC / INPARQUES)</option>
+        <option value="rol_guia">rol_guia (Guía / Baquiano)</option>
+        <option value="rol_comercio">rol_comercio (Comercio Aliado)</option>
+        <option value="rol_visitante">rol_visitante (Turista)</option>
+      </select>
+      <span id="dbStatus" class="status-pill">Verificando BD...</span>
+      <a href="/mockups/rutas_venezuela_mockups.html" target="_blank" class="btn-secondary">Mockups Entrega 1</a>
+    </div>
+  </header>
+
+  <nav class="tabs" id="mainTabs">
+    <button class="tab active" data-tab="mod-ab">Módulos A y B — Gabriel (Hitos, RA y Rutas)</button>
+    <button class="tab" data-tab="mod-c">Módulo C — Javier Bonilla (Actores y Credenciales)</button>
+    <button class="tab" data-tab="mod-d">Módulo D — Marian Reverol (Incidencias y Experiencias)</button>
+    <button class="tab" data-tab="reportes">Centro de Reportes (REP-01 a REP-05)</button>
+  </nav>
+
+  <div id="alertBox" class="alert hidden"></div>
+
+  <main class="container">
+    <section id="tab-mod-ab" class="tab-panel active"></section>
+    <section id="tab-mod-c" class="tab-panel"></section>
+    <section id="tab-mod-d" class="tab-panel"></section>
+    <section id="tab-reportes" class="tab-panel"></section>
+  </main>
+
+  <footer class="footer">
+    UCAB — Sistemas de Bases de Datos (INFO-02012) • Equipo: Gabriel (Mód. A/B), Javier Bonilla (Mód. C), Marian Reverol (Mód. D)
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/views/moduloAB.gabriel.view.js"></script>
+  <script src="/js/views/moduloC.javier.view.js"></script>
+  <script src="/js/views/moduloD.marian.view.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
