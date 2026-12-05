@@ -79,7 +79,9 @@ DO $$
 BEGIN
     -- Caso Negativo RL-C05: Intentar insertar a usuario id=1 ('Visitante') dentro de GUIA (disyunción 7A)
     BEGIN
-        INSERT INTO GUIA VALUES (1, 'RTN-99999', 'LIC-TEST', 2, 200.00, 'Caracas');
+        INSERT INTO GUIA (id_usuario, nombre_completo, nro_rtn, cod_licencia, acreditacion_oficial,
+                          anos_trayectoria, tarifa_horaria, zona_asignada)
+        VALUES (1, 'Guía de Prueba', 'RTN-99999', 'LIC-TEST', 'INATUR', 2, 50.00, 'Caracas');
         RAISE EXCEPTION 'ERROR: RL-C05 no se disparó como se esperaba.';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C05] Disyunción 7A verificada: %', SQLERRM;
@@ -100,8 +102,8 @@ $$;
 -- Prueba transaccional de Stored Procedures de Javier Bonilla (con ROLLBACK)
 BEGIN;
     CALL sp_registrar_visitante(
-        'prueba.visitante@ucab.edu.ve', '+58-414-0001122', 'V-30111222',
-        'Usuario Prueba EER', 'Venezuela', 'Español', 'O+', 'Ninguna'
+        'prueba.visitante@ucab.edu.ve', 'ClavePrueba#1', 'Cedula', '30111222',
+        'Usuario', 'Prueba EER', 'Venezuela', 'Español', '+58 414 0001122', 'O+', 'Ninguna', NULL
     );
     CALL sp_emitir_credencial(
         1, 'f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9'

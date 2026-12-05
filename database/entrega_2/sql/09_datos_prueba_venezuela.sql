@@ -198,40 +198,86 @@ INSERT INTO SECUENCIA_RUTA (id_ruta, num_secuencia, desnivel_acum, tiempo_escala
 -- ============================================================================
 -- BLOQUE 3: MÓDULO C — ACTORES 7A, CREDENCIALES Y SERVICIOS (Javier Bonilla)
 -- ============================================================================
+-- Todas las cuentas de prueba usan la contraseña 'RutasVzla#2026' y se guardan
+-- como hash bcrypt (pgcrypto). Los ids 1..11 se mantienen porque el Módulo D
+-- los referencia (incidencias, experiencias y evaluaciones).
 
-INSERT INTO USUARIO (id_usuario, email, telefono, fecha_registro, tipo_usuario) VALUES
-(1,  'valeria.rojas@ucab.edu.ve',     '+58-414-2201100', '2026-10-10', 'Visitante'),
-(2,  'mateo.silva@correo.ve',         '+58-412-8803344', '2026-10-12', 'Visitante'),
-(3,  'andrea.molina@viajeros.ve',     '+58-424-3305511', '2026-10-18', 'Visitante'),
-(4,  'carlos.mendoza@guiasve.org',    '+58-424-1156677', '2026-10-05', 'Guia'),
-(5,  'rosa.guanipa@corotours.ve',     '+58-416-7709988', '2026-10-06', 'Guia'),
-(6,  'miguel.andrade@sierranevada.ve','+58-414-7412233', '2026-10-07', 'Guia'),
-(7,  'contacto@cacaodelcentro.ve',    '+58-212-5614422', '2026-10-08', 'Comercio'),
-(8,  'posada@medanosdorados.ve',      '+58-268-2513300', '2026-10-09', 'Comercio'),
-(9,  'artesania@chacaocreativo.ve',   '+58-212-2639900', '2026-10-11', 'Comercio'),
-(10, 'enlace.patrimonio@ipc.gob.ve',  '+58-212-4821000', '2026-10-01', 'Institucion'),
-(11, 'operaciones@inparques.gob.ve',  '+58-212-2732800', '2026-10-02', 'Institucion');
+INSERT INTO USUARIO (id_usuario, email, clave_hash, fecha_registro, estado_cuenta, tipo_usuario) VALUES
+(1,  'valeria.rojas@ucab.edu.ve',          crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-10', 'Activa',     'Visitante'),
+(2,  'mateo.silva@correo.es',              crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-12', 'Activa',     'Visitante'),
+(3,  'andrea.molina@viajeros.ve',          crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-18', 'Activa',     'Visitante'),
+(4,  'carlos.mendoza@guiasve.org',         crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-05', 'Activa',     'Guia'),
+(5,  'rosa.guanipa@corotours.ve',          crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-06', 'Activa',     'Guia'),
+(6,  'miguel.andrade@sierranevada.ve',     crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-07', 'Activa',     'Guia'),
+(7,  'contacto@cacaodelcentro.ve',         crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-08', 'Activa',     'Comercio'),
+(8,  'posada@medanosdorados.ve',           crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-09', 'Activa',     'Comercio'),
+(9,  'artesania@chacaocreativo.ve',        crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-11', 'Activa',     'Comercio'),
+(10, 'enlace.patrimonio@ipc.gob.ve',       crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-01', 'Activa',     'Institucion'),
+(11, 'operaciones@inparques.gob.ve',       crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-02', 'Activa',     'Institucion'),
+(12, 'luca.bianchi@posta.it',              crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-20', 'Activa',     'Visitante'),
+(13, 'sophie.martin@mail.fr',              crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-22', 'Activa',     'Visitante'),
+(14, 'jose.perez@gmail.com',               crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-25', 'Activa',     'Visitante'),
+(15, 'hannah.muller@web.de',               crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-11-02', 'Activa',     'Visitante'),
+(16, 'ana.gonzalez@hotmail.com',           crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-11-04', 'Suspendida', 'Visitante'),
+(17, 'pedro.lander@baquianos.ve',          crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-03', 'Activa',     'Guia'),
+(18, 'elena.marcano@andes.ve',             crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-04', 'Activa',     'Guia'),
+(19, 'jesus.blanco@canaima.ve',            crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-14', 'Activa',     'Guia'),
+(20, 'hola@techodelaballena.ve',           crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-15', 'Activa',     'Comercio'),
+(21, 'rentas@bicisavila.ve',               crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-16', 'Activa',     'Comercio'),
+(22, 'servicios@sanitariosmukumbari.ve',   crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-17', 'Activa',     'Comercio'),
+(23, 'turismo@alcaldiacoro.gob.ve',        crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-19', 'Activa',     'Institucion'),
+(24, 'cultura@cormetur.gob.ve',            crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-21', 'Activa',     'Institucion');
 
-SELECT setval(pg_get_serial_sequence('usuario', 'id_usuario'), 11, true);
+SELECT setval(pg_get_serial_sequence('usuario', 'id_usuario'), 24, true);
 
-INSERT INTO VISITANTE (id_usuario, cedula_pasaporte, nombre_completo, pais_origen, idioma_principal, grupo_sanguineo, accesibilidad_motriz) VALUES
-(1, 'V-29451022', 'Valeria Valentina Rojas Pérez', 'Venezuela', 'Español', 'O+', 'Ninguna'),
-(2, 'P-ES883920', 'Mateo Silva Navarro',           'España',    'Español', 'A+', 'Silla de ruedas'),
-(3, 'V-27890123', 'Andrea Carolina Molina Díaz',   'Venezuela', 'Español', 'B+', 'Ninguna');
+INSERT INTO VISITANTE (id_usuario, tipo_doc, num_doc, nombres, apellidos, pais_origen, idioma_nativo, telefono_emergencia, grupo_sanguineo, necesidad_accesibilidad) VALUES
+(1,  'Cedula',    '29451022',  'Valeria Valentina', 'Rojas Pérez',      'Venezuela', 'Español',  '+58 414 2201100',  'O+',  'Ninguna'),
+(2,  'Pasaporte', 'XDB883920', 'Mateo',             'Silva Navarro',    'España',    'Español',  '+34 612 883 920',  'A+',  'Silla de ruedas'),
+(3,  'Cedula',    '27890123',  'Andrea Carolina',   'Molina Díaz',      'Venezuela', 'Español',  '+58 424 3305511',  'B+',  'Ninguna'),
+(12, 'Pasaporte', 'YA4471820', 'Luca',              'Bianchi',          'Italia',    'Italiano', '+39 333 4471820',  'A-',  'Ninguna'),
+(13, 'Pasaporte', '21FR77310', 'Sophie',            'Martin',           'Francia',   'Francés',  '+33 6 12 77 31 05','AB+', 'Ninguna'),
+(14, 'Cedula',    '18492014',  'José Gregorio',     'Pérez Rangel',     'Venezuela', 'Español',  '+58 412 5550198',  'O-',  'Baja visión'),
+(15, 'Pasaporte', 'C4F8H2K91', 'Hannah',            'Müller',           'Alemania',  'Alemán',   '+49 151 23456789', 'B-',  'Ninguna'),
+(16, 'Cedula',    '24567890',  'Ana Isabel',        'González Briceño', 'Venezuela', 'Español',  '+58 416 7012345',  'A+',  'Movilidad reducida');
 
-INSERT INTO GUIA (id_usuario, nro_rtn, codigo_licencia, anos_experiencia, tarifa_horaria_bs, zona_asignada) VALUES
-(4, 'RTN-00412', 'MPPTT-GUIA-8821',  8, 450.00, 'Casco Histórico de Caracas y Chacao'),
-(5, 'RTN-01890', 'MPPTT-GUIA-9104',  5, 380.00, 'Coro y Parque Nacional Médanos'),
-(6, 'RTN-02215', 'MPPTT-GUIA-9450', 11, 520.00, 'Mérida y Sistema Teleférico Mukumbarí');
+INSERT INTO GUIA (id_usuario, nombre_completo, nro_rtn, cod_licencia, acreditacion_oficial, anos_trayectoria, tarifa_horaria, zona_asignada) VALUES
+(4,  'Carlos Mendoza',      'RTN-00412', 'MPPTT-GUIA-8821', 'INATUR — Guía Nacional Certificado',     8,  60.00, 'Casco Histórico de Caracas y Chacao'),
+(5,  'Rosa Guanipa',        'RTN-01890', 'MPPTT-GUIA-9104', 'INATUR — Guía Regional de Falcón',       5,  55.00, 'Coro y Parque Nacional Médanos de Coro'),
+(6,  'Miguel Andrade',      'RTN-02215', 'MPPTT-GUIA-9450', 'INPARQUES — Baquiano Certificado',      11,  70.00, 'Mérida y Sistema Teleférico Mukumbarí'),
+(17, 'Pedro Lander',        'RTN-48912', 'MPPTT-GUIA-4891', 'INATUR — Licencia Vigente 2026',        12,  60.00, 'Distrito Capital: Casco Histórico y El Ávila'),
+(18, 'Elena Marcano Silva', 'RTN-31055', 'MPPTT-GUIA-3105', 'INPARQUES — Baquiano Certificado',       8,  75.00, 'Parque Nacional Sierra Nevada (Mérida)'),
+(19, 'Jesús Blanco',        'RTN-27740', 'MPPTT-GUIA-2774', 'INPARQUES — Guía de Parque Nacional',   15,  90.00, 'Canaima y Gran Sabana (Bolívar)');
 
-INSERT INTO COMERCIO_ALIADO (id_usuario, rif_comercio, razon_social, categoria_comercial, aforo_maximo, permiso_sanitario, horario_operativo, cuenta_bancaria) VALUES
-(7, 'J-40912834-1', 'Chocolatería Artesanal Cacao del Centro C.A.', 'Gastronomia', 45, 'MSDS-CCS-2026-441', 'Mar-Dom 08:30-19:00', '01020111220000123456'),
-(8, 'J-31554902-7', 'Posada y Operadora Médanos Dorados S.R.L.',    'Hospedaje',   60, 'MSDS-FAL-2026-119', 'Lun-Dom 07:00-22:00', '01340222110000654321'),
-(9, 'J-50112233-4', 'Taller y Galería Chacao Creativo C.A.',        'Artesania',   30, 'MSDS-MIR-2026-308', 'Mie-Dom 10:00-18:00', '01050333440000998877');
+INSERT INTO GUIA_IDIOMA (id_usuario, idioma) VALUES
+(4, 'Español'), (4, 'Inglés'),
+(5, 'Español'), (5, 'Inglés'),
+(6, 'Español'), (6, 'Inglés'), (6, 'Alemán'),
+(17, 'Español'), (17, 'Inglés'),
+(18, 'Español'), (18, 'Francés'), (18, 'Alemán'),
+(19, 'Español'), (19, 'Inglés'), (19, 'Pemón');
 
-INSERT INTO INSTITUCION (id_usuario, rif_institucional, denominacion_ente, nivel_territorial, funcionario_enlace, cargo_funcionario, gaceta_decreto) VALUES
-(10, 'G-20004512-9', 'Instituto del Patrimonio Cultural (IPC)',   'Nacional', 'Dra. Elena Márquez', 'Directora de Conservación', 'G.O. N° 35.299'),
-(11, 'G-20001890-4', 'Instituto Nacional de Parques (INPARQUES)', 'Nacional', 'Ing. Luis Delgado',  'Coordinador Regional',      'G.O. N° 2.290');
+INSERT INTO GUIA_ESPECIALIDAD (id_usuario, especialidad) VALUES
+(4, 'Historia republicana'), (4, 'Arquitectura colonial'),
+(5, 'Patrimonio mundial UNESCO'), (5, 'Ecoturismo de dunas'),
+(6, 'Alta montaña'), (6, 'Primeros auxilios WFR'),
+(17, 'Alta montaña'), (17, 'Casco histórico'), (17, 'Primeros auxilios WFR'),
+(18, 'Ecoturismo andino'), (18, 'Observación de aves'),
+(19, 'Expediciones a tepuyes'), (19, 'Fotografía de naturaleza');
+
+INSERT INTO COMERCIO_ALIADO (id_usuario, rif_comercio, razon_social, categoria_comercial, aforo_max, num_permiso_sanitario, hora_apertura, hora_cierre, cuenta_bancaria) VALUES
+(7,  'J-40912834-1', 'Chocolatería Artesanal Cacao del Centro C.A.', 'Gastronomia',         45, 'MSDS-CCS-2026-441', '08:30', '19:00', '01020111220000123456'),
+(8,  'J-31554902-7', 'Posada y Operadora Médanos Dorados S.R.L.',    'Hospedaje',           60, 'MSDS-FAL-2026-119', '07:00', '22:00', '01340222110000654321'),
+(9,  'J-50112233-4', 'Taller y Galería Chacao Creativo C.A.',        'Artesania',           30, 'MSDS-MIR-2026-308', '10:00', '18:00', '01050333440000998877'),
+(20, 'J-40819283-1', 'Café El Techo de la Ballena C.A.',             'Gastronomia',         45, 'MSDS-CCS-2025-089', '08:00', '20:00', '01910044550000112233'),
+(21, 'J-41255678-3', 'Bicis Ávila Alquiler de Equipos C.A.',         'Alquiler de equipos', 25, 'MSDS-CCS-2026-512', '07:00', '18:00', NULL),
+(22, 'J-42001234-5', 'Servicios Sanitarios Mukumbarí C.A.',          'Sanitario',           80, 'MSDS-MER-2026-077', '06:00', '21:00', '01020555660000445566');
+
+INSERT INTO INSTITUCION (id_usuario, rif_institucion, denominacion_oficial, nivel_competencia, funcionario_enlace, decreto_adscripcion) VALUES
+(10, 'G-20004512-9', 'Instituto del Patrimonio Cultural (IPC)',              'Nacional',  'Arq. Carlos Briceño',   'G.O. N° 35.299 — Ley de Protección del Patrimonio Cultural'),
+(11, 'G-20001890-4', 'Instituto Nacional de Parques (INPARQUES)',            'Nacional',  'Ing. Luis Delgado',     'G.O. N° 2.290 — Ley del Instituto Nacional de Parques'),
+(23, 'G-20005678-1', 'Dirección de Turismo de la Alcaldía de Miranda (Coro)', 'Municipal', 'Lcda. Mariela Colina',  'Decreto Municipal N° 112-2025'),
+(24, 'G-20009876-0', 'Corporación Merideña de Turismo (CORMETUR)',           'Estadal',   'Lic. Andrés Peña',      'Decreto Estadal N° 045-2024');
+
 
 INSERT INTO CREDENCIAL_ACCESO (id_usuario, token_hash_sha256, fecha_emision, fecha_expiracion, estado_credencial) VALUES
 (1, 'a3f5c8e910b2d476c1f09a8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c', '2026-10-01 08:00:00', '2026-10-31 23:59:59', 'Revocada'),

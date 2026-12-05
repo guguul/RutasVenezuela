@@ -108,16 +108,16 @@ SELECT
     ca.rif_comercio,
     ca.razon_social,
     ca.categoria_comercial,
-    ca.aforo_maximo,
-    ca.permiso_sanitario,
+    ca.aforo_max,
+    ca.num_permiso_sanitario,
+    TO_CHAR(ca.hora_apertura, 'HH24:MI') || ' - ' || TO_CHAR(ca.hora_cierre, 'HH24:MI') AS horario_atencion,
     COUNT(DISTINCT sc.id_servicio) AS total_servicios_ofertados,
     COALESCE(ROUND(AVG(sc.precio_referencial_bs), 2), 0.00) AS tarifa_promedio_bs,
     COUNT(DISTINCT ep.codigo_promocional) AS experiencias_promocionales_activas
 FROM COMERCIO_ALIADO ca
 LEFT JOIN SERVICIO_COMERCIAL sc ON sc.id_usuario_comercio = ca.id_usuario
 LEFT JOIN EXPERIENCIA_PROMOCIONAL ep ON ep.id_usuario_comercio = ca.id_usuario
-GROUP BY ca.id_usuario, ca.rif_comercio, ca.razon_social,
-         ca.categoria_comercial, ca.aforo_maximo, ca.permiso_sanitario
+GROUP BY ca.id_usuario
 ORDER BY total_servicios_ofertados DESC, ca.razon_social ASC;
 
 -- ============================================================================
@@ -197,20 +197,24 @@ WHERE sr.id_ruta = 1
   )
 ORDER BY sr.num_secuencia ASC;
 
--- CC-05 (Javier Bonilla — Módulo C): Directorio especializado de guías con ranking
+-- CC-05 (Javier Bonilla — Módulo C): Directorio de guías activos con idiomas y ranking
 SELECT
-    u.id_usuario,
+    g.id_usuario,
+    g.nombre_completo,
     g.nro_rtn,
-    g.codigo_licencia,
+    g.cod_licencia,
     g.zona_asignada,
-    g.anos_experiencia,
-    g.tarifa_horaria_bs,
+    g.anos_trayectoria,
+    g.tarifa_horaria,
+    STRING_AGG(DISTINCT gi.idioma, ', ' ORDER BY gi.idioma) AS idiomas,
     u.email,
-    u.telefono,
-    DENSE_RANK() OVER (ORDER BY g.anos_experiencia DESC, g.tarifa_horaria_bs ASC) AS ranking_guia
+    DENSE_RANK() OVER (ORDER BY g.anos_trayectoria DESC, g.tarifa_horaria ASC) AS ranking_guia
 FROM GUIA g
 JOIN USUARIO u ON u.id_usuario = g.id_usuario
-ORDER BY ranking_guia;
+LEFT JOIN GUIA_IDIOMA gi ON gi.id_usuario = g.id_usuario
+WHERE u.estado_cuenta = 'Activa'
+GROUP BY g.id_usuario, u.email
+ORDER BY ranking_guia, g.nombre_completo;
 
 -- CC-06 (Javier Bonilla — Módulo C): Auditoría de credenciales vigentes vía Función PL/pgSQL
 SELECT *
