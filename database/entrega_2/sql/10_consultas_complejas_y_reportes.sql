@@ -37,17 +37,18 @@ GROUP BY p.cod_terminal, p.nombre_parada, p.modalidad, p.estado_operativo,
          p.accesibilidad, p.tarifa_bs, v.nombre_via, v.tipo_infraestructura, v.tipo_condicion
 ORDER BY rutas_que_transbordan DESC, hitos_cercanos_500m DESC;
 
--- REP-02 (Javier Bonilla — Módulo C): Emisión, Vigencia y Tasa de Redención de Credenciales
+-- REP-02 (Javier Bonilla — Módulo C): Emisión y redención de pases digitales
+-- por tipo de reserva (hito o servicio) y estado del pase
 CREATE OR REPLACE VIEW vw_rep02_redencion_credenciales AS
 SELECT
-    u.tipo_usuario,
+    CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Servicio' END AS tipo_reserva,
     c.estado_credencial,
-    COUNT(*) AS total_credenciales,
-    SUM(CASE WHEN c.fecha_expiracion >= CURRENT_TIMESTAMP THEN 1 ELSE 0 END) AS vigentes_en_fecha
+    COUNT(*)                 AS total_credenciales,
+    SUM(c.nro_beneficiarios) AS total_beneficiarios,
+    SUM(c.monto_abonado)     AS monto_total_bs
 FROM CREDENCIAL_ACCESO c
-JOIN USUARIO u ON u.id_usuario = c.id_usuario
-GROUP BY u.tipo_usuario, c.estado_credencial
-ORDER BY u.tipo_usuario, c.estado_credencial;
+GROUP BY CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Servicio' END, c.estado_credencial
+ORDER BY tipo_reserva, c.estado_credencial;
 
 -- REP-03 (Marian Reverol — Módulo D): Rendimiento Comercial y Vigencia de Experiencias
 CREATE OR REPLACE VIEW vw_rep03_rendimiento_experiencias AS
@@ -225,11 +226,9 @@ ORDER BY ranking_guia, g.nombre_completo;
 SELECT * FROM fn_servicios_en_ruta(1, 'Gastronomia');
 SELECT * FROM fn_servicios_en_ruta(2, NULL, 2);
 
--- CC-06 (Javier Bonilla — Módulo C): Auditoría de credenciales vigentes vía Función PL/pgSQL
-SELECT *
-  FROM fn_verificar_credencial_vigente(
-      'd9e8f7a654b3c210e9f8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a3f2e'
-  );
+-- CC-06 (Javier Bonilla — Módulo C): Verificación en tiempo real de la autenticidad de
+-- un pase digital a partir de su código de verificación (fn_verificar_credencial)
+SELECT * FROM fn_verificar_credencial('RV-6D1A9F27');
 
 -- CC-07 (Marian Reverol — Módulo D): Catálogo de servicios elegibles en experiencias activas
 SELECT

@@ -92,14 +92,14 @@ BEGIN
         RAISE NOTICE '[OK Javier RL-C05] Disyunción 7A verificada: %', SQLERRM;
     END;
 
-    -- Caso Negativo RL-C01: Intentar reactivar credencial 'Revocada'
+    -- Caso Negativo RL-C01: un pase canjeado es definitivo y no vuelve a 'Emitida'
     BEGIN
         UPDATE CREDENCIAL_ACCESO
-           SET estado_credencial = 'Activa'
-         WHERE id_usuario = 1 AND estado_credencial = 'Revocada';
+           SET estado_credencial = 'Emitida', fecha_hora_canje = NULL
+         WHERE codigo_verificacion = 'RV-3F9A1C07';
         RAISE EXCEPTION 'ERROR: RL-C01 no se disparó como se esperaba.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
-        RAISE NOTICE '[OK Javier RL-C01] Inmutabilidad de credencial verificada: %', SQLERRM;
+        RAISE NOTICE '[OK Javier RL-C01] Pase canjeado no vuelve a emitirse: %', SQLERRM;
     END;
 
     -- Caso Negativo RL-C06: contraseña débil (menos de 8 caracteres, sin números)
@@ -234,14 +234,129 @@ BEGIN
 END
 $$;
 
+-- Pruebas del pase digital (CREDENCIAL_ACCESO): emisión, verificación (CC-06),
+-- cancelación y reglas RL-C01, RL-C03, RL-C09 y RL-C10.
+DO $$
+DECLARE
+    v_codigo   VARCHAR(11);
+    v_otro     VARCHAR(11);
+    v_comercio BIGINT;
+    v_vigente  BOOLEAN;
+    v_estado   VARCHAR(10);
+    v_manana   TIMESTAMP := (CURRENT_DATE + 1) + TIME '09:00';
+BEGIN
+    -- Pase a un servicio sin indicar validador: lo valida el comercio que lo ofrece
+    CALL sp_emitir_credencial(3, v_manana, 162.00, 1, NULL, 'SRV-0009', NULL, NULL, v_codigo);
+    SELECT c.id_usuario_comercio INTO v_comercio
+      FROM CREDENCIAL_ACCESO c WHERE c.codigo_verificacion = v_codigo;
+    IF v_codigo !~ '^RV-[0-9A-F]{8}$' OR v_comercio IS DISTINCT FROM 20 THEN
+        RAISE EXCEPTION 'ERROR: pase % mal emitido (validador %).', v_codigo, v_comercio
+            USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier PASE] Pase % emitido; lo valida el comercio % que ofrece el servicio', v_codigo, v_comercio;
+
+    -- CC-06: el pase es auténtico y está vigente (el código se acepta en minúsculas);
+    -- un código que nunca se emitió no devuelve filas
+    SELECT f.vigente INTO v_vigente FROM fn_verificar_credencial(LOWER(v_codigo)) f;
+    IF v_vigente IS DISTINCT FROM TRUE
+       OR EXISTS (SELECT 1 FROM fn_verificar_credencial('RV-ZZZZZZZZ')) THEN
+        RAISE EXCEPTION 'ERROR: CC-06 no verificó bien el pase % (vigente=%).', v_codigo, v_vigente
+            USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier CC-06] Pase vigente verificado; un código falso no devuelve datos';
+
+    -- RL-C01: se cancela antes de la visita y no se cancela dos veces
+    CALL sp_cancelar_credencial(v_codigo);
+    SELECT c.estado_credencial INTO v_estado
+      FROM CREDENCIAL_ACCESO c WHERE c.codigo_verificacion = v_codigo;
+    IF v_estado IS DISTINCT FROM 'Cancelada' THEN
+        RAISE EXCEPTION 'ERROR: el pase % quedó "%" en vez de "Cancelada".', v_codigo, v_estado
+            USING ERRCODE = 'assert_failure';
+    END IF;
+    BEGIN
+        CALL sp_cancelar_credencial(v_codigo);
+        RAISE EXCEPTION 'ERROR: se canceló dos veces el mismo pase.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C01] Pase cancelado; no se cancela otra vez: %', SQLERRM;
+    END;
+
+    -- RL-C01: lo comprado en un pase no se modifica
+    BEGIN
+        UPDATE CREDENCIAL_ACCESO SET monto_abonado = 0 WHERE codigo_verificacion = 'RV-6D1A9F27';
+        RAISE EXCEPTION 'ERROR: se modificó el monto de un pase emitido.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C01] Datos del pase inmutables: %', SQLERRM;
+    END;
+
+    -- RL-C09: reserva un hito o un servicio, no ambos
+    BEGIN
+        CALL sp_emitir_credencial(3, v_manana, 150.00, 1, 5, 'SRV-0009', NULL, NULL, v_otro);
+        RAISE EXCEPTION 'ERROR: se emitió un pase con hito y servicio a la vez.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN check_violation THEN
+        RAISE NOTICE '[OK Javier RL-C09] Pase con hito y servicio a la vez rechazado';
+    END;
+
+    -- RL-C09: lo valida un comercio o un guía, no ambos
+    BEGIN
+        CALL sp_emitir_credencial(3, v_manana, 150.00, 1, 5, NULL, 9, 4, v_otro);
+        RAISE EXCEPTION 'ERROR: se emitió un pase con dos validadores.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN check_violation THEN
+        RAISE NOTICE '[OK Javier RL-C09] Pase con comercio y guía como validadores rechazado';
+    END;
+
+    -- RL-C09: un servicio solo lo valida el comercio que lo ofrece
+    BEGIN
+        CALL sp_emitir_credencial(3, v_manana, 162.00, 1, NULL, 'SRV-0009', 7, NULL, v_otro);
+        RAISE EXCEPTION 'ERROR: otro comercio quedó como validador del servicio.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN foreign_key_violation THEN
+        RAISE NOTICE '[OK Javier RL-C09] Servicio validado por un comercio que no lo ofrece rechazado';
+    END;
+
+    -- RL-C10: visitante suspendido (id 16)
+    BEGIN
+        CALL sp_emitir_credencial(16, v_manana, 150.00, 1, 5, NULL, NULL, 4, v_otro);
+        RAISE EXCEPTION 'ERROR: se emitió un pase a un visitante suspendido.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C10] %', SQLERRM;
+    END;
+
+    -- RL-C10: hito de libre acceso (id 1, Panteón Nacional)
+    BEGIN
+        CALL sp_emitir_credencial(3, v_manana, 0.00, 1, 1, NULL, NULL, 4, v_otro);
+        RAISE EXCEPTION 'ERROR: se emitió un pase para un hito de libre acceso.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C10] %', SQLERRM;
+    END;
+
+    -- RL-C10: hito de pago pero clausurado (id 11, Quinta de Anauco)
+    BEGIN
+        CALL sp_emitir_credencial(3, v_manana, 150.00, 1, 11, NULL, NULL, 4, v_otro);
+        RAISE EXCEPTION 'ERROR: se emitió un pase para un hito clausurado.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C10] %', SQLERRM;
+    END;
+
+    -- RL-C03: la visita no puede ser anterior a la emisión
+    BEGIN
+        CALL sp_emitir_credencial(3, LOCALTIMESTAMP - INTERVAL '1 day', 162.00, 1, NULL, 'SRV-0009', NULL, NULL, v_otro);
+        RAISE EXCEPTION 'ERROR: se emitió un pase con la visita en el pasado.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN check_violation THEN
+        RAISE NOTICE '[OK Javier RL-C03] Pase con visita anterior a la emisión rechazado';
+    END;
+
+    DELETE FROM CREDENCIAL_ACCESO WHERE codigo_verificacion = v_codigo;
+END
+$$;
+
 -- Prueba transaccional de Stored Procedures de Javier Bonilla (con ROLLBACK)
 BEGIN;
     CALL sp_registrar_visitante(
         'prueba.visitante@ucab.edu.ve', 'ClavePrueba#1', 'Cedula', '30111222',
         'Usuario', 'Prueba EER', 'Venezuela', 'Español', '+58 414 0001122', 'O+', 'Ninguna', NULL
     );
+    -- Pase para 2 personas al hito 10 dentro de 3 días, validado por el comercio 7
     CALL sp_emitir_credencial(
-        1, 'f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9'
+        1, (CURRENT_DATE + 3) + TIME '10:00', 400.00, 2, 10, NULL, 7, NULL, NULL
     );
 ROLLBACK;
 

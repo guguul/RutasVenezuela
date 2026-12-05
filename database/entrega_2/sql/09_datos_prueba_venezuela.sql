@@ -281,13 +281,6 @@ INSERT INTO INSTITUCION (id_usuario, rif_institucion, denominacion_oficial, nive
 (24, 'G-20009876-0', 'Corporación Merideña de Turismo (CORMETUR)',           'Estadal',   'Lic. Andrés Peña',      'Decreto Estadal N° 045-2024');
 
 
-INSERT INTO CREDENCIAL_ACCESO (id_usuario, token_hash_sha256, fecha_emision, fecha_expiracion, estado_credencial) VALUES
-(1, 'a3f5c8e910b2d476c1f09a8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c', '2026-10-01 08:00:00', '2026-10-31 23:59:59', 'Revocada'),
-(1, 'd9e8f7a654b3c210e9f8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a3f2e', '2026-11-01 08:00:00', '2027-03-31 23:59:59', 'Activa'),
-(2, 'b4e6d9f021c3e587d2a10b9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d', '2026-11-05 09:30:00', '2027-03-31 23:59:59', 'Activa'),
-(3, 'e1f2a3b456c7d890e1f2a3b456c7d890e1f2a3b456c7d890e1f2a3b456c7d890', '2026-11-10 11:00:00', '2027-04-30 23:59:59', 'Activa'),
-(4, 'c5f7e0a132d4f698e3b21c0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e', '2026-10-15 10:00:00', '2026-11-15 10:00:00', 'Vencida');
-
 -- Servicios (entidad SERVICIO): cada uno lo ofrece un único comercio (OFRECE).
 INSERT INTO SERVICIO_COMERCIAL (codigo_servicio, id_usuario_comercio, nombre_servicio, tipologia_servicio, descripcion_servicio, precio_referencial_bs, descuento_pct_con_pase) VALUES
 ('SRV-0001', 7,  'Degustación de Cacao Criollo de Chuao',         'Gastronomia',             'Cata guiada de 4 tabletas artesanales y bebida caliente.',        320.00, 15.00),
@@ -308,6 +301,27 @@ INSERT INTO SERVICIO_COMERCIAL (codigo_servicio, id_usuario_comercio, nombre_ser
 ('SRV-0016', 22, 'Puesto de Hidratación y Primeros Auxilios',      'Sanitario',               'Agua, sales de rehidratación y atención básica por la altura.',   120.00, 10.00);
 
 SELECT setval('seq_codigo_servicio', 16, true);
+
+-- Credenciales de acceso (pases digitales). Cada pase reserva un hito de pago
+-- o un servicio y lo valida un guía o un comercio; si es un servicio, lo valida
+-- el comercio que lo ofrece. Los visitantes 1, 2 y 3 tienen pases porque el
+-- Módulo D (RL-D05) solo certifica reseñas de quien tiene credencial.
+-- monto_abonado de un servicio = precio con el descuento por pase.
+INSERT INTO CREDENCIAL_ACCESO (codigo_verificacion, id_usuario, fecha_emision, fecha_hora_visita, monto_abonado, nro_beneficiarios, estado_credencial, fecha_hora_canje, id_hito, codigo_servicio, id_usuario_comercio, id_usuario_guia) VALUES
+('RV-3F9A1C07', 1,  '2026-11-04 19:20:00', '2026-11-11 09:00:00', 1200.00, 2, 'Canjeada',  '2026-11-11 09:05:00', 8,    NULL,       NULL, 6),
+('RV-8B2D4E19', 2,  '2026-11-09 10:00:00', '2026-11-14 15:00:00',  510.00, 1, 'Canjeada',  '2026-11-14 15:10:00', NULL, 'SRV-0006', 8,    NULL),
+('RV-C47E0A52', 3,  '2026-11-15 08:45:00', '2026-11-20 18:00:00',  150.00, 1, 'Canjeada',  '2026-11-20 17:55:00', 5,    NULL,       NULL, 4),
+('RV-1D6F8B33', 1,  '2026-11-18 21:10:00', '2026-11-22 11:00:00',  272.00, 1, 'Vencida',   NULL,                  NULL, 'SRV-0001', 7,    NULL),
+('RV-5E0C2D88', 12, '2026-11-20 12:00:00', '2026-11-28 10:00:00',  400.00, 2, 'Cancelada', NULL,                  10,   NULL,       7,    NULL),
+('RV-9A7B3E41', 13, '2026-11-26 17:30:00', '2026-11-29 08:00:00',  212.50, 1, 'Canjeada',  '2026-11-29 08:10:00', NULL, 'SRV-0011', 21,   NULL),
+('RV-2C8E6F05', 14, '2026-11-24 09:15:00', '2026-11-25 10:00:00',   40.00, 1, 'Canjeada',  '2026-11-25 10:20:00', NULL, 'SRV-0015', 22,   NULL),
+('RV-6D1A9F27', 2,  '2026-11-30 14:00:00', '2026-12-09 08:30:00', 1200.00, 2, 'Emitida',   NULL,                  8,    NULL,       NULL, 18),
+('RV-4B5C7D90', 15, '2026-12-01 10:30:00', '2026-12-07 14:00:00', 1305.00, 2, 'Emitida',   NULL,                  NULL, 'SRV-0005', 8,    NULL),
+('RV-E3F0B6A4', 3,  '2026-12-02 18:40:00', '2026-12-07 09:00:00',  162.00, 1, 'Emitida',   NULL,                  NULL, 'SRV-0009', 20,   NULL),
+('RV-7C2E9D15', 12, '2026-12-03 11:25:00', '2026-12-11 19:00:00',  300.00, 2, 'Emitida',   NULL,                  5,    NULL,       9,    NULL),
+('RV-0A9F4C63', 13, '2026-12-03 16:05:00', '2026-12-12 10:00:00',  200.00, 1, 'Emitida',   NULL,                  10,   NULL,       7,    NULL),
+('RV-B8D2E7F1', 1,  '2026-12-04 07:50:00', '2026-12-13 07:30:00',  270.00, 1, 'Emitida',   NULL,                  NULL, 'SRV-0013', 21,   NULL),
+('RV-D5A3C9E8', 14, '2026-12-04 20:15:00', '2026-12-06 12:30:00',  495.00, 1, 'Emitida',   NULL,                  NULL, 'SRV-0002', 7,    NULL);
 
 -- ============================================================================
 -- BLOQUE 4: MÓDULO D — EXPERIENCIAS, INCIDENCIAS, PRÓRROGAS Y RESEÑAS (Marian)

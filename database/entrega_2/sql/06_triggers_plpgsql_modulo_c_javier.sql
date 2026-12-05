@@ -6,52 +6,19 @@
 --   1. Funciones de negocio:
 --      * fn_hash_clave (RL-C06 política de contraseñas, hash bcrypt)
 --      * fn_autenticar_actor (inicio de sesión por identificador + contraseña)
---      * fn_verificar_credencial_vigente (soporta CC-06)
+--      * fn_servicios_en_ruta (CC-09, servicios a lo largo de una ruta)
+--      * fn_verificar_credencial (CC-06, autenticidad de un pase digital)
 --   2. Procedimientos Almacenados transaccionales (CRUD-05 y CRUD-06):
 --      * sp_registrar_visitante / guia / comercio / institucion (alta atómica 7A)
 --      * sp_cambiar_clave y sp_cambiar_estado_cuenta (gestión de cuentas)
---      * sp_emitir_credencial (emisión única RL-C01)
---      * sp_revocar_credencial (revocación segura)
+--      * sp_emitir_credencial (emite el pase y genera su código)
+--      * sp_cancelar_credencial (cancela un pase antes de la visita)
 --   3. Triggers PL/pgSQL:
 --      * RL-C05 / RE-20 (disyunción y totalidad 7A en USUARIO)
 --      * RL-C07 (todo guía domina al menos un idioma, verificación diferida)
---      * RL-C01 / RE-16 (inmutabilidad y transición de credenciales)
+--      * RL-C10 (condiciones para emitir un pase)
+--      * RL-C01 (ciclo de vida del pase y datos inmutables)
 -- ============================================================================
-
--- ----------------------------------------------------------------------------
--- FUNCIÓN DE NEGOCIO (CC-06): fn_verificar_credencial_vigente
--- Valida en tiempo real la autenticidad de un token SHA-256.
--- Autor: Javier Bonilla (Módulo C)
--- ----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION fn_verificar_credencial_vigente(
-    p_token_sha256 VARCHAR(64)
-)
-RETURNS TABLE (
-    id_credencial    BIGINT,
-    id_usuario       BIGINT,
-    email            VARCHAR(120),
-    tipo_usuario     VARCHAR(20),
-    es_valida        BOOLEAN,
-    estado_actual    VARCHAR(20),
-    fecha_expiracion TIMESTAMP
-)
-LANGUAGE plpgsql
-STABLE
-AS $$
-BEGIN
-    RETURN QUERY
-    SELECT c.id_credencial,
-           u.id_usuario,
-           u.email,
-           u.tipo_usuario,
-           (c.estado_credencial = 'Activa' AND c.fecha_expiracion > CURRENT_TIMESTAMP) AS es_valida,
-           c.estado_credencial,
-           c.fecha_expiracion
-      FROM CREDENCIAL_ACCESO c
-      JOIN USUARIO u ON u.id_usuario = c.id_usuario
-     WHERE c.token_hash_sha256 = p_token_sha256;
-END;
-$$;
 
 -- ----------------------------------------------------------------------------
 -- PROCEDIMIENTOS DE ALTA ATÓMICA DE ACTORES (CRUD-05) — Opción 7A de Navathe
@@ -568,26 +535,95 @@ END;
 $$;
 
 -- ----------------------------------------------------------------------------
--- RL-C01 / RE-16 & Seguridad de Credenciales: Transición irreversible
+-- CREDENCIAL DE ACCESO: pase digital (CRUD-06 y consulta 7 del enunciado)
 -- Autor: Javier Bonilla (Módulo C)
 -- ----------------------------------------------------------------------------
+
+-- RL-C10: Solo se emite un pase a un visitante con la cuenta activa, para un
+-- hito de pago que esté operativo, y con un validador (comercio o guía) activo.
+-- Los hitos de libre acceso no necesitan pase.
+CREATE OR REPLACE FUNCTION fn_validar_emision_credencial()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_libre_acceso BOOLEAN;
+    v_estado_op    VARCHAR(25);
+    v_validador    BIGINT := COALESCE(NEW.id_usuario_comercio, NEW.id_usuario_guia);
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM USUARIO
+         WHERE id_usuario = NEW.id_usuario AND estado_cuenta = 'Activa'
+    ) THEN
+        RAISE EXCEPTION 'RL-C10: El visitante id=% no existe o no tiene la cuenta activa.', NEW.id_usuario
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF NEW.id_hito IS NOT NULL THEN
+        SELECT es_libre_acceso, estado_op INTO v_libre_acceso, v_estado_op
+          FROM HITO
+         WHERE id_hito = NEW.id_hito;
+
+        IF v_libre_acceso THEN
+            RAISE EXCEPTION 'RL-C10: El hito id=% es de libre acceso y no requiere pase.', NEW.id_hito
+                USING ERRCODE = 'P0001';
+        END IF;
+
+        IF v_estado_op <> 'Operativo' THEN
+            RAISE EXCEPTION 'RL-C10: El hito id=% no está operativo (estado "%").', NEW.id_hito, v_estado_op
+                USING ERRCODE = 'P0001';
+        END IF;
+    END IF;
+
+    -- Si falta el validador, lo rechaza el CHECK de RL-C09.
+    IF v_validador IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM USUARIO
+         WHERE id_usuario = v_validador AND estado_cuenta = 'Activa'
+    ) THEN
+        RAISE EXCEPTION 'RL-C10: El validador id=% no existe o no tiene la cuenta activa.', v_validador
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_rlc10_emision_credencial
+    BEFORE INSERT ON CREDENCIAL_ACCESO
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_validar_emision_credencial();
+
+-- RL-C01: Ciclo de vida del pase. Nace "Emitida" y pasa una sola vez a
+-- "Canjeada", "Cancelada" o "Vencida", que son estados finales. Lo que se
+-- compró (visitante, reserva, validador, visita, monto y beneficiarios) no se
+-- modifica: si cambia algo, se cancela y se emite otro pase.
 CREATE OR REPLACE FUNCTION fn_validar_transicion_credencial()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    IF TG_OP = 'UPDATE' THEN
-        IF OLD.estado_credencial IN ('Revocada', 'Vencida')
-           AND NEW.estado_credencial = 'Activa' THEN
-            RAISE EXCEPTION 'RL-C01: Una credencial en estado "%" no puede reactivarse; emita un nuevo token SHA-256.',
-                OLD.estado_credencial
-                USING ERRCODE = 'P0001';
-        END IF;
+    IF (NEW.codigo_verificacion, NEW.id_usuario, NEW.fecha_emision, NEW.fecha_hora_visita,
+        NEW.monto_abonado, NEW.nro_beneficiarios, NEW.id_hito, NEW.codigo_servicio,
+        NEW.id_usuario_comercio, NEW.id_usuario_guia)
+       IS DISTINCT FROM
+       (OLD.codigo_verificacion, OLD.id_usuario, OLD.fecha_emision, OLD.fecha_hora_visita,
+        OLD.monto_abonado, OLD.nro_beneficiarios, OLD.id_hito, OLD.codigo_servicio,
+        OLD.id_usuario_comercio, OLD.id_usuario_guia) THEN
+        RAISE EXCEPTION 'RL-C01: Los datos de un pase emitido no se modifican; cancélelo y emita uno nuevo.'
+            USING ERRCODE = 'P0001';
+    END IF;
 
-        IF OLD.token_hash_sha256 <> NEW.token_hash_sha256 THEN
-            RAISE EXCEPTION 'Seguridad Criptográfica: El hash SHA-256 de una credencial emitida es inmutable.'
-                USING ERRCODE = 'P0001';
-        END IF;
+    IF NEW.estado_credencial <> OLD.estado_credencial
+       AND OLD.estado_credencial <> 'Emitida' THEN
+        RAISE EXCEPTION 'RL-C01: El pase % está "%" (estado final) y no puede pasar a "%".',
+            OLD.codigo_verificacion, OLD.estado_credencial, NEW.estado_credencial
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF NEW.fecha_hora_canje IS DISTINCT FROM OLD.fecha_hora_canje
+       AND NOT (OLD.estado_credencial = 'Emitida' AND NEW.estado_credencial = 'Canjeada') THEN
+        RAISE EXCEPTION 'RL-C01: La fecha de canje solo se registra al canjear el pase.'
+            USING ERRCODE = 'P0001';
     END IF;
 
     RETURN NEW;
@@ -599,59 +635,132 @@ CREATE TRIGGER trg_rlc01_transicion_credencial
     FOR EACH ROW
     EXECUTE FUNCTION fn_validar_transicion_credencial();
 
--- ----------------------------------------------------------------------------
--- PROCEDIMIENTOS ALMACENADOS DE CREDENCIALES (CRUD-06):
---   * sp_emitir_credencial
---   * sp_revocar_credencial
--- Autor: Javier Bonilla (Módulo C)
--- ----------------------------------------------------------------------------
+-- Emite un pase y devuelve su código de verificación en p_codigo.
+-- Reserva un hito (p_id_hito) o un servicio (p_codigo_servicio). Si es un
+-- servicio y no se indica validador, lo valida el comercio que lo ofrece.
+-- El código es 'RV-' más 8 caracteres hexadecimales aleatorios (pgcrypto).
 CREATE OR REPLACE PROCEDURE sp_emitir_credencial(
-    p_id_usuario      BIGINT,
-    p_token_sha256    VARCHAR(64),
-    p_fecha_emision   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    p_fecha_expira    TIMESTAMP DEFAULT (CURRENT_TIMESTAMP + INTERVAL '30 days')
-)
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    UPDATE CREDENCIAL_ACCESO
-       SET estado_credencial = 'Revocada'
-     WHERE id_usuario = p_id_usuario
-       AND estado_credencial = 'Activa';
-
-    INSERT INTO CREDENCIAL_ACCESO (
-        id_usuario, token_hash_sha256, fecha_emision, fecha_expiracion, estado_credencial
-    ) VALUES (
-        p_id_usuario, p_token_sha256, p_fecha_emision, p_fecha_expira, 'Activa'
-    );
-END;
-$$;
-
-CREATE OR REPLACE PROCEDURE sp_revocar_credencial(
-    p_id_credencial BIGINT
+    p_id_visitante          BIGINT,
+    p_fecha_hora_visita     TIMESTAMP,
+    p_monto_abonado         NUMERIC(12,2),
+    p_nro_beneficiarios     INTEGER     DEFAULT 1,
+    p_id_hito               BIGINT      DEFAULT NULL,
+    p_codigo_servicio       VARCHAR(8)  DEFAULT NULL,
+    p_id_comercio_validador BIGINT      DEFAULT NULL,
+    p_id_guia_validador     BIGINT      DEFAULT NULL,
+    INOUT p_codigo          VARCHAR(11) DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
 DECLARE
-    v_estado VARCHAR(20);
+    v_servicio VARCHAR(8) := UPPER(TRIM(p_codigo_servicio));
+    v_comercio BIGINT     := p_id_comercio_validador;
 BEGIN
-    SELECT estado_credencial INTO v_estado
-      FROM CREDENCIAL_ACCESO
-     WHERE id_credencial = p_id_credencial
+    IF v_servicio IS NOT NULL AND v_comercio IS NULL AND p_id_guia_validador IS NULL THEN
+        SELECT sc.id_usuario_comercio INTO v_comercio
+          FROM SERVICIO_COMERCIAL sc
+         WHERE sc.codigo_servicio = v_servicio;
+    END IF;
+
+    LOOP
+        p_codigo := 'RV-' || UPPER(encode(gen_random_bytes(4), 'hex'));
+        EXIT WHEN NOT EXISTS (
+            SELECT 1 FROM CREDENCIAL_ACCESO c WHERE c.codigo_verificacion = p_codigo
+        );
+    END LOOP;
+
+    INSERT INTO CREDENCIAL_ACCESO (
+        codigo_verificacion, id_usuario, fecha_hora_visita, monto_abonado, nro_beneficiarios,
+        estado_credencial, id_hito, codigo_servicio, id_usuario_comercio, id_usuario_guia
+    ) VALUES (
+        p_codigo, p_id_visitante, p_fecha_hora_visita, p_monto_abonado, p_nro_beneficiarios,
+        'Emitida', p_id_hito, v_servicio, v_comercio, p_id_guia_validador
+    );
+END;
+$$;
+
+-- Cancela un pase que sigue "Emitida" antes de su hora de visita (RL-C01).
+CREATE OR REPLACE PROCEDURE sp_cancelar_credencial(
+    p_codigo VARCHAR(11)
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_codigo VARCHAR(11) := UPPER(TRIM(p_codigo));
+    v_estado VARCHAR(10);
+    v_visita TIMESTAMP;
+BEGIN
+    SELECT c.estado_credencial, c.fecha_hora_visita INTO v_estado, v_visita
+      FROM CREDENCIAL_ACCESO c
+     WHERE c.codigo_verificacion = v_codigo
        FOR UPDATE;
 
-    IF v_estado IS NULL THEN
-        RAISE EXCEPTION 'Credencial id=% no encontrada.', p_id_credencial
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No existe el pase %.', v_codigo
             USING ERRCODE = 'P0001';
     END IF;
 
-    IF v_estado <> 'Activa' THEN
-        RAISE EXCEPTION 'Solo puede revocarse una credencial "Activa" (estado actual="%").', v_estado
+    IF v_estado <> 'Emitida' THEN
+        RAISE EXCEPTION 'RL-C01: Solo se cancela un pase "Emitida" (el pase % está "%").', v_codigo, v_estado
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF v_visita <= LOCALTIMESTAMP THEN
+        RAISE EXCEPTION 'RL-C01: El pase % ya llegó a su hora de visita y no puede cancelarse.', v_codigo
             USING ERRCODE = 'P0001';
     END IF;
 
     UPDATE CREDENCIAL_ACCESO
-       SET estado_credencial = 'Revocada'
-     WHERE id_credencial = p_id_credencial;
+       SET estado_credencial = 'Cancelada'
+     WHERE codigo_verificacion = v_codigo;
+END;
+$$;
+
+-- Consulta 7 del enunciado (CC-06): verifica en tiempo real la autenticidad
+-- de un pase a partir de su código. Devuelve el titular, lo reservado y quién
+-- lo valida; "vigente" indica si todavía puede usarse. Un código inexistente
+-- no devuelve filas. SECURITY DEFINER: el comercio o el guía que valida ve el
+-- nombre y el documento del titular sin tener acceso a la tabla VISITANTE.
+CREATE OR REPLACE FUNCTION fn_verificar_credencial(
+    p_codigo VARCHAR
+)
+RETURNS TABLE (
+    codigo_verificacion VARCHAR(11),
+    visitante           VARCHAR(121),
+    documento           TEXT,
+    tipo_reserva        TEXT,
+    reserva             VARCHAR(120),
+    validador           VARCHAR(150),
+    fecha_hora_visita   TIMESTAMP,
+    nro_beneficiarios   SMALLINT,
+    monto_abonado       NUMERIC(12,2),
+    estado_credencial   VARCHAR(10),
+    vigente             BOOLEAN
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    RETURN QUERY
+    SELECT c.codigo_verificacion,
+           v.nombre_completo,
+           v.tipo_doc || ' ' || v.num_doc,
+           CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Servicio' END,
+           COALESCE(h.nombre, sc.nombre_servicio)::VARCHAR(120),
+           COALESCE(ca.razon_social, g.nombre_completo)::VARCHAR(150),
+           c.fecha_hora_visita,
+           c.nro_beneficiarios,
+           c.monto_abonado,
+           c.estado_credencial,
+           (c.estado_credencial = 'Emitida' AND c.fecha_hora_visita::DATE >= CURRENT_DATE)
+      FROM CREDENCIAL_ACCESO c
+      JOIN VISITANTE v                ON v.id_usuario = c.id_usuario
+      LEFT JOIN HITO h                ON h.id_hito = c.id_hito
+      LEFT JOIN SERVICIO_COMERCIAL sc ON sc.codigo_servicio = c.codigo_servicio
+      LEFT JOIN COMERCIO_ALIADO ca    ON ca.id_usuario = c.id_usuario_comercio
+      LEFT JOIN GUIA g                ON g.id_usuario = c.id_usuario_guia
+     WHERE c.codigo_verificacion = UPPER(TRIM(p_codigo));
 END;
 $$;

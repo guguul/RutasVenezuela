@@ -103,7 +103,7 @@ TO rol_institucion;
 GRANT EXECUTE ON FUNCTION
     fn_calcular_distancia_3d_m(NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC),
     fn_recomendar_rutas_accesibles(VARCHAR, VARCHAR, INTEGER),
-    fn_verificar_credencial_vigente(VARCHAR),
+    fn_verificar_credencial(VARCHAR),
     fn_resumen_reputacion_destino(VARCHAR, BIGINT),
     fn_servicios_en_ruta(BIGINT, VARCHAR, INTEGER)
 TO rol_institucion;
@@ -125,7 +125,7 @@ TO rol_guia;
 GRANT EXECUTE ON FUNCTION
     fn_calcular_distancia_3d_m(NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC),
     fn_recomendar_rutas_accesibles(VARCHAR, VARCHAR, INTEGER),
-    fn_verificar_credencial_vigente(VARCHAR),
+    fn_verificar_credencial(VARCHAR),
     fn_resumen_reputacion_destino(VARCHAR, BIGINT),
     fn_servicios_en_ruta(BIGINT, VARCHAR, INTEGER)
 TO rol_guia;
@@ -139,7 +139,7 @@ GRANT USAGE, SELECT ON SEQUENCE
     seq_codigo_servicio
 TO rol_comercio;
 GRANT EXECUTE ON FUNCTION
-    fn_verificar_credencial_vigente(VARCHAR),
+    fn_verificar_credencial(VARCHAR),
     fn_resumen_reputacion_destino(VARCHAR, BIGINT),
     fn_servicios_en_ruta(BIGINT, VARCHAR, INTEGER)
 TO rol_comercio;
@@ -160,7 +160,7 @@ TO rol_visitante;
 GRANT EXECUTE ON FUNCTION
     fn_calcular_distancia_3d_m(NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC),
     fn_recomendar_rutas_accesibles(VARCHAR, VARCHAR, INTEGER),
-    fn_verificar_credencial_vigente(VARCHAR),
+    fn_verificar_credencial(VARCHAR),
     fn_resumen_reputacion_destino(VARCHAR, BIGINT),
     fn_servicios_en_ruta(BIGINT, VARCHAR, INTEGER)
 TO rol_visitante;
@@ -179,7 +179,9 @@ CREATE INDEX idx_parada_via_estado ON PARADA_TRANSPORTE (id_via, estado_operativ
 
 -- Módulo C (Javier Bonilla)
 CREATE INDEX idx_guia_zona_tarifa ON GUIA (zona_asignada, tarifa_horaria);
-CREATE INDEX idx_credencial_usuario_est ON CREDENCIAL_ACCESO (id_usuario, estado_credencial, fecha_expiracion);
+-- Pases de un visitante y pases pendientes por fecha de visita (vencimiento y REP-02).
+CREATE INDEX idx_credencial_visitante ON CREDENCIAL_ACCESO (id_usuario, estado_credencial);
+CREATE INDEX idx_credencial_visita ON CREDENCIAL_ACCESO (estado_credencial, fecha_hora_visita);
 -- Los servicios de un comercio ya usan el índice de uq_servicio_nombre_por_comercio.
 CREATE INDEX idx_servicio_tipologia ON SERVICIO_COMERCIAL (tipologia_servicio, precio_referencial_bs);
 CREATE INDEX idx_comercio_parroquia ON COMERCIO_ALIADO (cod_estado, nombre_mun, nombre_par);
