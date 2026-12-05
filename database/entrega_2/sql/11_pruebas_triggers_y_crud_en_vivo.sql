@@ -197,6 +197,43 @@ BEGIN
 END
 $$;
 
+-- Pruebas de CC-09: servicios de una tipología a lo largo de una ruta
+-- Ruta 1: el café está en Altagracia (escala 1, minuto 0) y la chocolatería en
+-- Catedral (escala 3, minuto 40 = 30 + 10 de las escalas anteriores).
+DO $$
+DECLARE
+    v_cnt     INTEGER;
+    v_minutos INTEGER;
+BEGIN
+    SELECT COUNT(*) INTO v_cnt FROM fn_servicios_en_ruta(1, 'Gastronomia');
+    IF v_cnt <> 5 THEN
+        RAISE EXCEPTION 'ERROR: CC-09 debía hallar 5 servicios de Gastronomia en la ruta 1 y halló %.', v_cnt
+            USING ERRCODE = 'assert_failure';
+    END IF;
+    SELECT minutos_desde_inicio INTO v_minutos FROM fn_servicios_en_ruta(1, 'Gastronomia') WHERE codigo_servicio = 'SRV-0001';
+    IF v_minutos IS DISTINCT FROM 40 THEN
+        RAISE EXCEPTION 'ERROR: CC-09 calculó % minutos hasta la chocolatería (se esperaban 40).', v_minutos
+            USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier CC-09] 5 servicios de Gastronomia en la ruta 1; la chocolatería queda a % min del inicio', v_minutos;
+
+    SELECT COUNT(*), MIN(minutos_desde_posicion) INTO v_cnt, v_minutos
+      FROM fn_servicios_en_ruta(1, 'Gastronomia', 2);
+    IF v_cnt <> 3 OR v_minutos IS DISTINCT FROM 10 THEN
+        RAISE EXCEPTION 'ERROR: desde la escala 2 se esperaban 3 servicios a 10 min y hubo % a % min.', v_cnt, v_minutos
+            USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier CC-09] Desde la escala 2 quedan % servicios por delante, el primero a % min', v_cnt, v_minutos;
+
+    BEGIN
+        PERFORM * FROM fn_servicios_en_ruta(999, 'Gastronomia');
+        RAISE EXCEPTION 'ERROR: CC-09 aceptó una ruta inexistente.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier CC-09] Ruta inexistente rechazada: %', SQLERRM;
+    END;
+END
+$$;
+
 -- Prueba transaccional de Stored Procedures de Javier Bonilla (con ROLLBACK)
 BEGIN;
     CALL sp_registrar_visitante(

@@ -7,7 +7,7 @@
 --   consumidas por la capa Controlador MVC para renderizado Web HTML/PDF y CSV.
 -- AUTORÍA POR MÓDULO:
 --   * CC-01, CC-02, CC-03, CC-04 y REP-01 : Gabriel (Módulos A y B)
---   * CC-05, CC-06, REP-02 y REP-05       : Javier Bonilla (Módulo C)
+--   * CC-05, CC-06, CC-09, REP-02 y REP-05: Javier Bonilla (Módulo C)
 --   * CC-07, CC-08, REP-03 y REP-04       : Marian Reverol (Módulo D)
 -- ============================================================================
 
@@ -219,6 +219,11 @@ LEFT JOIN GUIA_IDIOMA gi ON gi.id_usuario = g.id_usuario
 WHERE u.estado_cuenta = 'Activa'
 GROUP BY g.id_usuario, u.email
 ORDER BY ranking_guia, g.nombre_completo;
+
+-- CC-09 (Javier Bonilla — Módulo C): Servicios de una tipología a lo largo de una ruta, con
+-- el tiempo estimado de llegada desde el inicio y desde la posición actual (fn_servicios_en_ruta)
+SELECT * FROM fn_servicios_en_ruta(1, 'Gastronomia');
+SELECT * FROM fn_servicios_en_ruta(2, NULL, 2);
 
 -- CC-06 (Javier Bonilla — Módulo C): Auditoría de credenciales vigentes vía Función PL/pgSQL
 SELECT *

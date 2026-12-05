@@ -145,6 +145,9 @@ CREATE OR REPLACE PROCEDURE sp_registrar_comercio(
     p_num_permiso_sanitario VARCHAR(30),
     p_hora_apertura         TIME,
     p_hora_cierre           TIME,
+    p_cod_estado            VARCHAR(4),
+    p_nombre_mun            VARCHAR(80),
+    p_nombre_par            VARCHAR(80),
     p_cuenta_bancaria       VARCHAR(20) DEFAULT NULL,
     INOUT p_id_usuario      BIGINT      DEFAULT NULL
 )
@@ -157,10 +160,12 @@ BEGIN
 
     INSERT INTO COMERCIO_ALIADO (
         id_usuario, rif_comercio, razon_social, categoria_comercial, aforo_max,
-        num_permiso_sanitario, hora_apertura, hora_cierre, cuenta_bancaria
+        num_permiso_sanitario, hora_apertura, hora_cierre, cuenta_bancaria,
+        cod_estado, nombre_mun, nombre_par
     ) VALUES (
         p_id_usuario, UPPER(TRIM(p_rif_comercio)), TRIM(p_razon_social), p_categoria_comercial, p_aforo_max,
-        p_num_permiso_sanitario, p_hora_apertura, p_hora_cierre, NULLIF(TRIM(p_cuenta_bancaria), '')
+        p_num_permiso_sanitario, p_hora_apertura, p_hora_cierre, NULLIF(TRIM(p_cuenta_bancaria), ''),
+        p_cod_estado, p_nombre_mun, p_nombre_par
     );
 END;
 $$;
@@ -474,6 +479,93 @@ CREATE CONSTRAINT TRIGGER trg_rlc07_guia_idioma_baja
     AFTER DELETE OR UPDATE OF id_usuario ON GUIA_IDIOMA
     DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION fn_validar_guia_con_idioma();
+
+-- ----------------------------------------------------------------------------
+-- CC-09: Servicios de una tipología disponibles a lo largo de una ruta
+-- (consulta 3 del enunciado). Un servicio está "en la ruta" cuando su comercio
+-- se localiza (SE_LOCALIZA_EN) en la parroquia de un hito de la secuencia.
+-- El tiempo estimado de llegada a una escala es la suma de tiempo_escala de
+-- las escalas anteriores; desde la posición actual se resta lo ya recorrido.
+-- SECURITY DEFINER: los roles de negocio no leen USUARIO, y solo se muestran
+-- comercios con cuenta activa.
+-- Autor: Javier Bonilla (Módulo C)
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION fn_servicios_en_ruta(
+    p_id_ruta         BIGINT,
+    p_tipologia       VARCHAR DEFAULT NULL,
+    p_desde_secuencia INTEGER DEFAULT 1
+)
+RETURNS TABLE (
+    codigo_servicio        VARCHAR,
+    nombre_servicio        VARCHAR,
+    tipologia_servicio     VARCHAR,
+    razon_social           VARCHAR,
+    parroquia              TEXT,
+    num_secuencia          INTEGER,
+    hito_cercano           VARCHAR,
+    minutos_desde_inicio   INTEGER,
+    minutos_desde_posicion INTEGER,
+    horario_atencion       TEXT,
+    precio_referencial_bs  NUMERIC
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_minutos_posicion INTEGER;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM RUTA r WHERE r.id_ruta = p_id_ruta) THEN
+        RAISE EXCEPTION 'CC-09: La ruta id=% no existe.', p_id_ruta
+            USING ERRCODE = 'P0001';
+    END IF;
+    IF p_desde_secuencia IS NULL OR p_desde_secuencia < 1 THEN
+        RAISE EXCEPTION 'CC-09: La posición actual debe ser una escala de la ruta (1 o más).'
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT COALESCE(SUM(sr.tiempo_escala), 0)::INTEGER
+      INTO v_minutos_posicion
+      FROM SECUENCIA_RUTA sr
+     WHERE sr.id_ruta = p_id_ruta
+       AND sr.num_secuencia < p_desde_secuencia;
+
+    RETURN QUERY
+    WITH escalas AS (
+        SELECT sr.num_secuencia AS escala,
+               sr.id_hito,
+               (COALESCE(SUM(sr.tiempo_escala) OVER (
+                    ORDER BY sr.num_secuencia
+                    ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0))::INTEGER AS min_acumulados
+          FROM SECUENCIA_RUTA sr
+         WHERE sr.id_ruta = p_id_ruta
+    ),
+    primera_escala AS (
+        -- Si el comercio coincide con varias escalas, cuenta la primera.
+        SELECT DISTINCT ON (sc.codigo_servicio)
+               sc.codigo_servicio AS codigo, sc.nombre_servicio AS nombre, sc.tipologia_servicio AS tipologia,
+               ca.razon_social AS comercio,
+               ca.nombre_par || ' (' || ca.nombre_mun || ', ' || ca.cod_estado || ')' AS ubicacion,
+               e.escala, h.nombre AS hito, e.min_acumulados,
+               TO_CHAR(ca.hora_apertura, 'HH24:MI') || ' - ' || TO_CHAR(ca.hora_cierre, 'HH24:MI') AS horario,
+               sc.precio_referencial_bs AS precio
+          FROM escalas e
+          JOIN HITO h ON h.id_hito = e.id_hito
+          JOIN COMERCIO_ALIADO ca
+            ON (ca.cod_estado, ca.nombre_mun, ca.nombre_par) = (h.cod_estado, h.nombre_mun, h.nombre_par)
+          JOIN USUARIO u ON u.id_usuario = ca.id_usuario AND u.estado_cuenta = 'Activa'
+          JOIN SERVICIO_COMERCIAL sc ON sc.id_usuario_comercio = ca.id_usuario
+         WHERE e.escala >= p_desde_secuencia
+           AND (p_tipologia IS NULL OR sc.tipologia_servicio = p_tipologia)
+         ORDER BY sc.codigo_servicio, e.escala
+    )
+    SELECT pe.codigo, pe.nombre, pe.tipologia, pe.comercio, pe.ubicacion, pe.escala, pe.hito,
+           pe.min_acumulados, pe.min_acumulados - v_minutos_posicion, pe.horario, pe.precio
+      FROM primera_escala pe
+     ORDER BY pe.min_acumulados, pe.precio;
+END;
+$$;
 
 -- ----------------------------------------------------------------------------
 -- RL-C01 / RE-16 & Seguridad de Credenciales: Transición irreversible

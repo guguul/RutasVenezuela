@@ -264,13 +264,15 @@ INSERT INTO GUIA_ESPECIALIDAD (id_usuario, especialidad) VALUES
 (18, 'Ecoturismo andino'), (18, 'Observación de aves'),
 (19, 'Expediciones a tepuyes'), (19, 'Fotografía de naturaleza');
 
-INSERT INTO COMERCIO_ALIADO (id_usuario, rif_comercio, razon_social, categoria_comercial, aforo_max, num_permiso_sanitario, hora_apertura, hora_cierre, cuenta_bancaria) VALUES
-(7,  'J-40912834-1', 'Chocolatería Artesanal Cacao del Centro C.A.', 'Gastronomia',         45, 'MSDS-CCS-2026-441', '08:30', '19:00', '01020111220000123456'),
-(8,  'J-31554902-7', 'Posada y Operadora Médanos Dorados S.R.L.',    'Hospedaje',           60, 'MSDS-FAL-2026-119', '07:00', '22:00', '01340222110000654321'),
-(9,  'J-50112233-4', 'Taller y Galería Chacao Creativo C.A.',        'Artesania',           30, 'MSDS-MIR-2026-308', '10:00', '18:00', '01050333440000998877'),
-(20, 'J-40819283-1', 'Café El Techo de la Ballena C.A.',             'Gastronomia',         45, 'MSDS-CCS-2025-089', '08:00', '20:00', '01910044550000112233'),
-(21, 'J-41255678-3', 'Bicis Ávila Alquiler de Equipos C.A.',         'Alquiler de equipos', 25, 'MSDS-CCS-2026-512', '07:00', '18:00', NULL),
-(22, 'J-42001234-5', 'Servicios Sanitarios Mukumbarí C.A.',          'Sanitario',           80, 'MSDS-MER-2026-077', '06:00', '21:00', '01020555660000445566');
+-- Cada comercio queda en la parroquia de alguno de los hitos de las rutas
+-- (SE_LOCALIZA_EN), para que la consulta CC-09 encuentre sus servicios.
+INSERT INTO COMERCIO_ALIADO (id_usuario, rif_comercio, razon_social, categoria_comercial, aforo_max, num_permiso_sanitario, hora_apertura, hora_cierre, cuenta_bancaria, cod_estado, nombre_mun, nombre_par) VALUES
+(7,  'J-40912834-1', 'Chocolatería Artesanal Cacao del Centro C.A.', 'Gastronomia',         45, 'MSDS-CCS-2026-441', '08:30', '19:00', '01020111220000123456', 'DC', 'Libertador', 'Catedral'),
+(8,  'J-31554902-7', 'Posada y Operadora Médanos Dorados S.R.L.',    'Hospedaje',           60, 'MSDS-FAL-2026-119', '07:00', '22:00', '01340222110000654321', 'FA', 'Miranda',    'Santa Ana'),
+(9,  'J-50112233-4', 'Taller y Galería Chacao Creativo C.A.',        'Artesania',           30, 'MSDS-MIR-2026-308', '10:00', '18:00', '01050333440000998877', 'MI', 'Chacao',     'Chacao'),
+(20, 'J-40819283-1', 'Café El Techo de la Ballena C.A.',             'Gastronomia',         45, 'MSDS-CCS-2025-089', '08:00', '20:00', '01910044550000112233', 'DC', 'Libertador', 'Altagracia'),
+(21, 'J-41255678-3', 'Bicis Ávila Alquiler de Equipos C.A.',         'Alquiler de equipos', 25, 'MSDS-CCS-2026-512', '07:00', '18:00', NULL,                   'MI', 'Chacao',     'Chacao'),
+(22, 'J-42001234-5', 'Servicios Sanitarios Mukumbarí C.A.',          'Sanitario',           80, 'MSDS-MER-2026-077', '06:00', '21:00', '01020555660000445566', 'ME', 'Libertador', 'Milla');
 
 INSERT INTO INSTITUCION (id_usuario, rif_institucion, denominacion_oficial, nivel_competencia, funcionario_enlace, decreto_adscripcion) VALUES
 (10, 'G-20004512-9', 'Instituto del Patrimonio Cultural (IPC)',              'Nacional',  'Arq. Carlos Briceño',   'G.O. N° 35.299 — Ley de Protección del Patrimonio Cultural'),

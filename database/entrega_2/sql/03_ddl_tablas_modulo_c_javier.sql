@@ -115,6 +115,9 @@ CREATE TABLE GUIA_ESPECIALIDAD (
 -- ----------------------------------------------------------------------------
 -- COMERCIO_ALIADO (subclase — Opción 7A)
 -- Se identifica con un RIF jurídico; la razón social es única.
+-- SE_LOCALIZA_EN (1,1): cada comercio está en exactamente una parroquia, por
+-- eso la clave de PARROQUIA (cod_estado, nombre_mun, nombre_par) es una clave
+-- foránea obligatoria.
 -- ----------------------------------------------------------------------------
 CREATE TABLE COMERCIO_ALIADO (
     id_usuario            BIGINT       NOT NULL,
@@ -126,11 +129,18 @@ CREATE TABLE COMERCIO_ALIADO (
     hora_apertura         TIME         NOT NULL,
     hora_cierre           TIME         NOT NULL,
     cuenta_bancaria       VARCHAR(20),
+    cod_estado            VARCHAR(4)   NOT NULL,
+    nombre_mun            VARCHAR(80)  NOT NULL,
+    nombre_par            VARCHAR(80)  NOT NULL,
     CONSTRAINT pk_comercio_aliado PRIMARY KEY (id_usuario),
     CONSTRAINT uq_comercio_rif UNIQUE (rif_comercio),
     CONSTRAINT uq_comercio_razon_social UNIQUE (razon_social),
     CONSTRAINT fk_comercio_usuario FOREIGN KEY (id_usuario)
         REFERENCES USUARIO (id_usuario) ON DELETE CASCADE,
+    CONSTRAINT fk_comercio_parroquia FOREIGN KEY (cod_estado, nombre_mun, nombre_par)
+        REFERENCES PARROQUIA (cod_estado, nombre_mun, nombre_par)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
     CONSTRAINT chk_comercio_rif CHECK (rif_comercio ~ '^J-[0-9]{8}-[0-9]$'),
     CONSTRAINT chk_comercio_categoria CHECK (categoria_comercial IN (
         'Gastronomia', 'Hospedaje', 'Sanitario', 'Alquiler de equipos', 'Artesania', 'Operador receptivo'
