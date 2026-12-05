@@ -14,6 +14,7 @@
 --      * sp_revocar_credencial (revocación segura)
 --   3. Triggers PL/pgSQL:
 --      * RL-C05 / RE-20 (disyunción y totalidad 7A en USUARIO)
+--      * RL-C07 (todo guía domina al menos un idioma, verificación diferida)
 --      * RL-C01 / RE-16 (inmutabilidad y transición de credenciales)
 -- ============================================================================
 
@@ -434,6 +435,45 @@ CREATE CONSTRAINT TRIGGER trg_rlc05_totalidad_com_del
 CREATE CONSTRAINT TRIGGER trg_rlc05_totalidad_inst_del
     AFTER DELETE ON INSTITUCION DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION fn_validar_jerarquia_usuario_7a();
+
+-- ----------------------------------------------------------------------------
+-- RL-C07: Todo guía domina al menos un idioma (participación total del
+-- atributo multivaluado idiomas_dominados). Se verifica al COMMIT con
+-- CONSTRAINT TRIGGER diferido, para permitir insertar el guía y luego sus
+-- idiomas dentro de la misma transacción.
+-- Autor: Javier Bonilla (Módulo C)
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION fn_validar_guia_con_idioma()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_id_usuario BIGINT;
+BEGIN
+    v_id_usuario := CASE WHEN TG_TABLE_NAME = 'guia' THEN NEW.id_usuario ELSE OLD.id_usuario END;
+
+    -- Si el guía fue eliminado por completo no queda nada que validar
+    IF NOT EXISTS (SELECT 1 FROM GUIA WHERE id_usuario = v_id_usuario) THEN
+        RETURN NULL;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM GUIA_IDIOMA WHERE id_usuario = v_id_usuario) THEN
+        RAISE EXCEPTION 'RL-C07: El guía id=% debe dominar al menos un idioma (GUIA_IDIOMA).', v_id_usuario
+            USING ERRCODE = 'P0001';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER trg_rlc07_guia_idioma_alta
+    AFTER INSERT ON GUIA
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION fn_validar_guia_con_idioma();
+
+CREATE CONSTRAINT TRIGGER trg_rlc07_guia_idioma_baja
+    AFTER DELETE OR UPDATE OF id_usuario ON GUIA_IDIOMA
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION fn_validar_guia_con_idioma();
 
 -- ----------------------------------------------------------------------------
 -- RL-C01 / RE-16 & Seguridad de Credenciales: Transición irreversible
