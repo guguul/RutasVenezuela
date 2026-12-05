@@ -2,7 +2,7 @@
  * CAPA MODELO (MVC) — Módulo C: Actores 7A, Credenciales Digitales y Servicios
  * Responsable / Autor: Javier Bonilla (INFO-02012 — UCAB)
  */
-const { pool, withTransaction } = require('../config/db');
+const { pool, withTransaction, queryWithRole } = require('../config/db');
 
 const ACTOR_SORT_WHITELIST = {
   id_usuario: 'u.id_usuario',
@@ -183,13 +183,13 @@ async function eliminarServicio(id_servicio, pgRole = 'rol_comercio') {
   }, pgRole);
 }
 
-async function obtenerReporteREP02() {
-  const { rows } = await pool.query(`SELECT * FROM vw_rep02_redencion_credenciales`);
+async function obtenerReporteREP02(pgRole = null) {
+  const { rows } = await queryWithRole(`SELECT * FROM vw_rep02_redencion_credenciales`, [], pgRole);
   return rows;
 }
 
-async function obtenerReporteREP05() {
-  const { rows } = await pool.query(`SELECT * FROM vw_rep05_monitoreo_comercios_y_servicios`);
+async function obtenerReporteREP05(pgRole = null) {
+  const { rows } = await queryWithRole(`SELECT * FROM vw_rep05_monitoreo_comercios_y_servicios`, [], pgRole);
   return rows;
 }
 

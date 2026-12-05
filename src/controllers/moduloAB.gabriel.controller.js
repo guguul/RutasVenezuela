@@ -121,7 +121,8 @@ exports.getParadasOperativasCC04 = handleAsync(async (req, res) => {
 });
 
 exports.getReporteREP01 = handleAsync(async (req, res) => {
-  const data = await model.obtenerReporteREP01();
+  const pgRole = req.headers['x-pg-role'] || null;
+  const data = await model.obtenerReporteREP01(pgRole);
   if (req.query.format === 'csv') return sendCsv(res, 'REP01_matriz_intermodalidad.csv', data);
   res.json({ ok: true, data });
 });

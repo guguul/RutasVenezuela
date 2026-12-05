@@ -6,6 +6,7 @@
  */
 window.ModuloABView = {
   state: { page: 1, limit: 5, sortBy: 'id_hito', sortDir: 'ASC', q: '', cod_estado: '', estado_op: '' },
+  rutaState: { page: 1, limit: 5, sortBy: 'id_ruta', sortDir: 'ASC', q: '', dificultad: '', tipo_ruta: '' },
   subtab: 'hitos',
 
   async mount(container) {
@@ -292,6 +293,20 @@ window.ModuloABView = {
       <div class="card">
         <h2>CRUD-03 (Gabriel): Catálogo de Rutas (Opción 7A Navathe) y Motor PMR (CC-02)</h2>
         <div class="toolbar">
+          <input id="abRutaQ" type="text" placeholder="Buscar ruta por nombre..." value="${this.rutaState.q}" />
+          <select id="abRutaDif">
+            <option value="">Todas las Dificultades</option>
+            <option value="Accesible">Accesible (PMR)</option>
+            <option value="Baja">Baja</option>
+            <option value="Media">Media</option>
+            <option value="Alta">Alta</option>
+          </select>
+          <select id="abRutaTipo">
+            <option value="">Todos los Subtipos 7A</option>
+            <option value="Fija">Fija</option>
+            <option value="Dinamica">Dinámica</option>
+          </select>
+          <button id="abBtnBuscarRuta" class="btn-primary">Filtrar</button>
           <button id="abBtnPMR" class="btn-outline">Ejecutar fn_recomendar_rutas_accesibles('DC','Libertador',150)</button>
         </div>
         <div id="abRutasTable"></div>
@@ -325,6 +340,14 @@ window.ModuloABView = {
       </div>
     `;
 
+    document.getElementById('abBtnBuscarRuta').onclick = () => {
+      this.rutaState.page = 1;
+      this.rutaState.q = document.getElementById('abRutaQ').value;
+      this.rutaState.dificultad = document.getElementById('abRutaDif').value;
+      this.rutaState.tipo_ruta = document.getElementById('abRutaTipo').value;
+      this.loadRutas();
+    };
+
     document.getElementById('abBtnPMR').onclick = async () => {
       try {
         const res = await ApiClient.request('/api/modulo-ab/rutas/accesibles-cc02?cod_estado=DC&nombre_mun=Libertador&duracion_max=150');
@@ -350,12 +373,24 @@ window.ModuloABView = {
   },
 
   async loadRutas() {
+    const qs = new URLSearchParams(this.rutaState).toString();
     const wrap = document.getElementById('abRutasTable');
     try {
-      const res = await ApiClient.request('/api/modulo-ab/rutas');
+      const res = await ApiClient.request(`/api/modulo-ab/rutas?${qs}`);
+      const arrow = (col) => (this.rutaState.sortBy === col ? (this.rutaState.sortDir === 'ASC' ? ' ▲' : ' ▼') : '');
       wrap.innerHTML = `
         <table>
-          <thead><tr><th>ID</th><th>Ruta</th><th>Tipo 7A</th><th>Dificultad</th><th>Inicio</th><th>Detalle / Secuencia</th></tr></thead>
+          <thead>
+            <tr>
+              <th data-sort="id_ruta">ID${arrow('id_ruta')}</th>
+              <th data-sort="nombre_ruta">Ruta${arrow('nombre_ruta')}</th>
+              <th>Tipo 7A</th>
+              <th data-sort="dificultad">Dificultad${arrow('dificultad')}</th>
+              <th data-sort="duracion_est_min">Duración${arrow('duracion_est_min')}</th>
+              <th>Inicio</th>
+              <th>Detalle / Secuencia</th>
+            </tr>
+          </thead>
           <tbody>
             ${(res.data || []).map((r) => `
               <tr>
@@ -363,6 +398,7 @@ window.ModuloABView = {
                 <td><strong>${r.nombre_ruta}</strong></td>
                 <td>${r.tipo_ruta}</td>
                 <td>${r.dificultad}</td>
+                <td>${r.duracion_est_min} min</td>
                 <td>${r.cod_estado_inicio} / ${r.nombre_mun_inicio}</td>
                 <td>
                   <button class="btn-outline" style="padding:3px 7px;font-size:0.75rem;" onclick="ModuloABView.verSecuencia(${r.id_ruta})">Ver Secuencia XOR</button>
@@ -371,7 +407,24 @@ window.ModuloABView = {
               </tr>`).join('')}
           </tbody>
         </table>
+        <div class="pagination">
+          <span>Página ${res.page} (${res.total} rutas)</span>
+          <div>
+            <button id="abRutaPrev" class="btn-outline" ${res.page <= 1 ? 'disabled' : ''}>Anterior</button>
+            <button id="abRutaNext" class="btn-outline" ${res.page * res.limit >= res.total ? 'disabled' : ''}>Siguiente</button>
+          </div>
+        </div>
       `;
+      wrap.querySelectorAll('th[data-sort]').forEach((th) => {
+        th.onclick = () => {
+          const col = th.dataset.sort;
+          this.rutaState.sortDir = (this.rutaState.sortBy === col && this.rutaState.sortDir === 'ASC') ? 'DESC' : 'ASC';
+          this.rutaState.sortBy = col;
+          this.loadRutas();
+        };
+      });
+      document.getElementById('abRutaPrev').onclick = () => { if (this.rutaState.page > 1) { this.rutaState.page--; this.loadRutas(); } };
+      document.getElementById('abRutaNext').onclick = () => { if (res.page * res.limit < res.total) { this.rutaState.page++; this.loadRutas(); } };
     } catch (err) { wrap.innerHTML = `<p style="color:#b91c1c;">${err.message}</p>`; }
   },
 

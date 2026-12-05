@@ -184,15 +184,16 @@ window.ModuloDView = {
     try {
       const res = await ApiClient.request(`/api/modulo-d/incidencias?${qs}`);
       const rows = res.data || [];
+      const arrow = (col) => (this.state.sortBy === col ? (this.state.sortDir === 'ASC' ? ' ▲' : ' ▼') : '');
       wrap.innerHTML = `
         <table>
           <thead>
             <tr>
-              <th data-sort="num_reporte">N° Reporte</th>
+              <th data-sort="num_reporte">N° Reporte${arrow('num_reporte')}</th>
               <th>Afectado (XOR)</th>
-              <th data-sort="nivel_severidad">Severidad</th>
-              <th data-sort="estado_incidencia">Estado</th>
-              <th data-sort="fecha_est_resolucion">Resolución Est.</th>
+              <th data-sort="nivel_severidad">Severidad${arrow('nivel_severidad')}</th>
+              <th data-sort="estado_incidencia">Estado${arrow('estado_incidencia')}</th>
+              <th data-sort="fecha_est_resolucion">Resolución Est.${arrow('fecha_est_resolucion')}</th>
               <th>Prórrogas / Acción</th>
             </tr>
           </thead>
@@ -213,6 +214,13 @@ window.ModuloDView = {
               </tr>`).join('')}
           </tbody>
         </table>
+        <div class="pagination">
+          <span>Página ${res.page} (${res.total} incidencias)</span>
+          <div>
+            <button id="dPrev" class="btn-outline" ${res.page <= 1 ? 'disabled' : ''}>Anterior</button>
+            <button id="dNext" class="btn-outline" ${res.page * res.limit >= res.total ? 'disabled' : ''}>Siguiente</button>
+          </div>
+        </div>
       `;
       wrap.querySelectorAll('th[data-sort]').forEach((th) => {
         th.onclick = () => {
@@ -222,6 +230,8 @@ window.ModuloDView = {
           this.loadIncidencias();
         };
       });
+      document.getElementById('dPrev').onclick = () => { if (this.state.page > 1) { this.state.page--; this.loadIncidencias(); } };
+      document.getElementById('dNext').onclick = () => { if (res.page * res.limit < res.total) { this.state.page++; this.loadIncidencias(); } };
     } catch (err) { wrap.innerHTML = `<p style="color:#b91c1c;">${err.message}</p>`; }
   },
 

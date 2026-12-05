@@ -2,7 +2,7 @@
  * CAPA MODELO (MVC) — Módulos A y B: Territorio, Hitos, RA, Rutas, Paradas y Vías
  * Responsable / Autor: Gabriel (INFO-02012 — UCAB)
  */
-const { pool, withTransaction } = require('../config/db');
+const { pool, withTransaction, queryWithRole } = require('../config/db');
 
 const HITO_SORT_WHITELIST = {
   id_hito: 'h.id_hito',
@@ -313,8 +313,8 @@ async function consultarParadasOperativasCC04(id_ruta) {
   return rows;
 }
 
-async function obtenerReporteREP01() {
-  const { rows } = await pool.query(`SELECT * FROM vw_rep01_matriz_intermodalidad`);
+async function obtenerReporteREP01(pgRole = null) {
+  const { rows } = await queryWithRole(`SELECT * FROM vw_rep01_matriz_intermodalidad`, [], pgRole);
   return rows;
 }
 

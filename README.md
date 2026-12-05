@@ -49,3 +49,7 @@ RutasVenezuela/
    npm start
    ```
    Abrir `http://localhost:3000` en el navegador.
+
+## Guía Completa de Instalación, Navegación por Integrante y Defensa
+* Ver guía paso a paso en Markdown: [GUIA_EQUIPO_EJECUCION_Y_DEFENSA.md](./GUIA_EQUIPO_EJECUCION_Y_DEFENSA.md)
+* Ver guía formal en Word: `docs/entrega_2/Guia_Paso_a_Paso_Instalacion_y_Defensa_Equipo.docx`

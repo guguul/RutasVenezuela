@@ -79,13 +79,15 @@ exports.getResumenReputacion = handleAsync(async (req, res) => {
 });
 
 exports.getReporteREP03 = handleAsync(async (req, res) => {
-  const data = await model.obtenerReporteREP03();
+  const pgRole = req.headers['x-pg-role'] || null;
+  const data = await model.obtenerReporteREP03(pgRole);
   if (req.query.format === 'csv') return sendCsv(res, 'REP03_rendimiento_experiencias.csv', data);
   res.json({ ok: true, data });
 });
 
 exports.getReporteREP04 = handleAsync(async (req, res) => {
-  const data = await model.obtenerReporteREP04();
+  const pgRole = req.headers['x-pg-role'] || null;
+  const data = await model.obtenerReporteREP04(pgRole);
   if (req.query.format === 'csv') return sendCsv(res, 'REP04_semaforo_incidencias.csv', data);
   res.json({ ok: true, data });
 });

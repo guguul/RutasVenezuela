@@ -18,25 +18,24 @@ const pool = new Pool({
   connectionTimeoutMillis: 3000
 });
 
+const ALLOWED_ROLES = new Set([
+  'rol_admin_bd',
+  'rol_institucion',
+  'rol_guia',
+  'rol_comercio',
+  'rol_visitante'
+]);
+
 /**
  * Ejecuta una función transaccional opcionalmente bajo un rol RBAC específico
  * mediante SET LOCAL ROLE dentro de la transacción.
  */
-async function withTransaction(callback, pgRole = null) {
+async function withTransaction(callback, pgRole = null, readOnly = false) {
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
-    if (pgRole) {
-      const allowedRoles = new Set([
-        'rol_admin_bd',
-        'rol_institucion',
-        'rol_guia',
-        'rol_comercio',
-        'rol_visitante'
-      ]);
-      if (allowedRoles.has(pgRole)) {
-        await client.query(`SET LOCAL ROLE ${pgRole}`);
-      }
+    await client.query(readOnly ? 'BEGIN READ ONLY' : 'BEGIN');
+    if (pgRole && ALLOWED_ROLES.has(pgRole)) {
+      await client.query(`SET LOCAL ROLE ${pgRole}`);
     }
     const result = await callback(client);
     await client.query('COMMIT');
@@ -47,6 +46,13 @@ async function withTransaction(callback, pgRole = null) {
   } finally {
     client.release();
   }
+}
+
+/**
+ * Ejecuta consultas SELECT aplicando el rol RBAC seleccionado en la sesión Web.
+ */
+async function queryWithRole(sql, params = [], pgRole = null) {
+  return withTransaction((client) => client.query(sql, params), pgRole, true);
 }
 
 /**
@@ -77,5 +83,6 @@ function mapPgError(err) {
 module.exports = {
   pool,
   withTransaction,
+  queryWithRole,
   mapPgError
 };

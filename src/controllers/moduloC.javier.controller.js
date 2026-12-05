@@ -80,13 +80,15 @@ exports.deleteServicio = handleAsync(async (req, res) => {
 });
 
 exports.getReporteREP02 = handleAsync(async (req, res) => {
-  const data = await model.obtenerReporteREP02();
+  const pgRole = req.headers['x-pg-role'] || null;
+  const data = await model.obtenerReporteREP02(pgRole);
   if (req.query.format === 'csv') return sendCsv(res, 'REP02_redencion_credenciales.csv', data);
   res.json({ ok: true, data });
 });
 
 exports.getReporteREP05 = handleAsync(async (req, res) => {
-  const data = await model.obtenerReporteREP05();
+  const pgRole = req.headers['x-pg-role'] || null;
+  const data = await model.obtenerReporteREP05(pgRole);
   if (req.query.format === 'csv') return sendCsv(res, 'REP05_monitoreo_comercios.csv', data);
   res.json({ ok: true, data });
 });

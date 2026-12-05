@@ -2,7 +2,7 @@
  * CAPA MODELO (MVC) — Módulo D: Experiencias, Incidencias, Prórrogas y Evaluaciones
  * Responsable / Autor: Marian Reverol (INFO-02012 — UCAB)
  */
-const { pool, withTransaction } = require('../config/db');
+const { pool, withTransaction, queryWithRole } = require('../config/db');
 
 const INCIDENCIA_SORT_WHITELIST = {
   num_reporte: 'i.num_reporte',
@@ -211,13 +211,13 @@ async function obtenerResumenReputacion(tipo_objeto, id_objeto) {
   return rows[0] || null;
 }
 
-async function obtenerReporteREP03() {
-  const { rows } = await pool.query(`SELECT * FROM vw_rep03_rendimiento_experiencias`);
+async function obtenerReporteREP03(pgRole = null) {
+  const { rows } = await queryWithRole(`SELECT * FROM vw_rep03_rendimiento_experiencias`, [], pgRole);
   return rows;
 }
 
-async function obtenerReporteREP04() {
-  const { rows } = await pool.query(`SELECT * FROM vw_rep04_semaforo_incidencias`);
+async function obtenerReporteREP04(pgRole = null) {
+  const { rows } = await queryWithRole(`SELECT * FROM vw_rep04_semaforo_incidencias`, [], pgRole);
   return rows;
 }
 
