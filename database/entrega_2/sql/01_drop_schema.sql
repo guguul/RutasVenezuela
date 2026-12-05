@@ -27,6 +27,8 @@ DROP TABLE IF EXISTS SERVICIO_COMERCIAL CASCADE;
 DROP TABLE IF EXISTS CREDENCIAL_ACCESO CASCADE;
 DROP TABLE IF EXISTS INSTITUCION CASCADE;
 DROP TABLE IF EXISTS COMERCIO_ALIADO CASCADE;
+DROP TABLE IF EXISTS GUIA_ESPECIALIDAD CASCADE;
+DROP TABLE IF EXISTS GUIA_IDIOMA CASCADE;
 DROP TABLE IF EXISTS GUIA CASCADE;
 DROP TABLE IF EXISTS VISITANTE CASCADE;
 DROP TABLE IF EXISTS USUARIO CASCADE;
@@ -71,16 +73,28 @@ DROP PROCEDURE IF EXISTS sp_registrar_hito_con_horario(VARCHAR, TEXT, NUMERIC, N
 DROP PROCEDURE IF EXISTS sp_crear_ruta_fija_inicial(VARCHAR, TEXT, VARCHAR, INTEGER, NUMERIC, NUMERIC, VARCHAR, VARCHAR, TIME, VARCHAR, INTEGER, BIGINT, VARCHAR) CASCADE;
 DROP PROCEDURE IF EXISTS sp_crear_ruta_dinamica_inicial(VARCHAR, TEXT, VARCHAR, INTEGER, NUMERIC, NUMERIC, VARCHAR, VARCHAR, VARCHAR, VARCHAR, BIGINT, VARCHAR) CASCADE;
 
--- Módulo C (Javier Bonilla)
-DROP FUNCTION IF EXISTS fn_validar_jerarquia_usuario_7a() CASCADE;
-DROP FUNCTION IF EXISTS fn_validar_transicion_credencial() CASCADE;
-DROP FUNCTION IF EXISTS fn_verificar_credencial_vigente(VARCHAR) CASCADE;
-DROP PROCEDURE IF EXISTS sp_registrar_visitante(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR) CASCADE;
-DROP PROCEDURE IF EXISTS sp_registrar_guia(VARCHAR, VARCHAR, VARCHAR, VARCHAR, SMALLINT, NUMERIC, VARCHAR) CASCADE;
-DROP PROCEDURE IF EXISTS sp_registrar_comercio(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, INTEGER, VARCHAR, VARCHAR, VARCHAR) CASCADE;
-DROP PROCEDURE IF EXISTS sp_registrar_institucion(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR) CASCADE;
-DROP PROCEDURE IF EXISTS sp_emitir_credencial(BIGINT, VARCHAR, TIMESTAMP, TIMESTAMP) CASCADE;
-DROP PROCEDURE IF EXISTS sp_revocar_credencial(BIGINT) CASCADE;
+-- Módulo C (Javier Bonilla): se eliminan por nombre todas las versiones
+-- (cualquier lista de parámetros) de las funciones y procedimientos del módulo.
+DO $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN
+        SELECT p.oid::regprocedure AS firma
+          FROM pg_proc p
+          JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public'
+           AND p.proname IN (
+               'fn_validar_jerarquia_usuario_7a', 'fn_validar_transicion_credencial',
+               'fn_verificar_credencial_vigente', 'sp_registrar_visitante', 'sp_registrar_guia',
+               'sp_registrar_comercio', 'sp_registrar_institucion', 'sp_emitir_credencial',
+               'sp_revocar_credencial'
+           )
+    LOOP
+        EXECUTE format('DROP ROUTINE IF EXISTS %s CASCADE', r.firma);
+    END LOOP;
+END
+$$;
 
 -- Módulo D (Marian Reverol)
 DROP FUNCTION IF EXISTS fn_validar_prorroga_progresiva() CASCADE;

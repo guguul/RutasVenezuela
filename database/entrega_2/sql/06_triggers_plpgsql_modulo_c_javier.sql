@@ -6,7 +6,7 @@
 --   1. Funciones de negocio:
 --      * fn_verificar_credencial_vigente (soporta CC-06)
 --   2. Procedimientos Almacenados transaccionales (CRUD-05 y CRUD-06):
---      * sp_registrar_visitante (alta atómica Opción 7A)
+--      * sp_registrar_visitante / guia / comercio / institucion (alta atómica 7A)
 --      * sp_emitir_credencial (emisión única RL-C01)
 --      * sp_revocar_credencial (revocación segura)
 --   3. Triggers PL/pgSQL:
@@ -50,127 +50,140 @@ END;
 $$;
 
 -- ----------------------------------------------------------------------------
--- PROCEDIMIENTO ALMACENADO (CRUD-05): sp_registrar_visitante
--- Registra atómicamente un USUARIO y su subtipo VISITANTE (Opción 7A Navathe).
+-- PROCEDIMIENTOS DE ALTA ATÓMICA DE ACTORES (CRUD-05) — Opción 7A de Navathe
+-- Cada procedimiento inserta la superclase USUARIO y su subclase en la misma
+-- transacción (la totalidad 7A se verifica al COMMIT con un trigger diferido),
+-- guarda la contraseña como hash bcrypt y devuelve el id creado en el
+-- parámetro INOUT p_id_usuario.
 -- Autor: Javier Bonilla (Módulo C)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE sp_registrar_visitante(
-    p_email                VARCHAR(120),
-    p_telefono             VARCHAR(25),
-    p_cedula_pasaporte     VARCHAR(30),
-    p_nombre_completo      VARCHAR(120),
-    p_pais_origen          VARCHAR(60),
-    p_idioma_principal     VARCHAR(40),
-    p_grupo_sanguineo      VARCHAR(8),
-    p_accesibilidad_motriz VARCHAR(40)
+    p_email                   VARCHAR(120),
+    p_clave                   TEXT,
+    p_tipo_doc                VARCHAR(10),
+    p_num_doc                 VARCHAR(20),
+    p_nombres                 VARCHAR(60),
+    p_apellidos               VARCHAR(60),
+    p_pais_origen             VARCHAR(60),
+    p_idioma_nativo           VARCHAR(40),
+    p_telefono_emergencia     VARCHAR(20),
+    p_grupo_sanguineo         VARCHAR(3)  DEFAULT NULL,
+    p_necesidad_accesibilidad VARCHAR(80) DEFAULT 'Ninguna',
+    INOUT p_id_usuario        BIGINT      DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
-DECLARE
-    v_id_usuario BIGINT;
 BEGIN
-    INSERT INTO USUARIO (email, telefono, fecha_registro, tipo_usuario)
-    VALUES (p_email, p_telefono, CURRENT_DATE, 'Visitante')
-    RETURNING id_usuario INTO v_id_usuario;
+    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_email)), crypt(p_clave, gen_salt('bf', 8)), 'Visitante')
+    RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO VISITANTE (
-        id_usuario, cedula_pasaporte, nombre_completo, pais_origen,
-        idioma_principal, grupo_sanguineo, accesibilidad_motriz
+        id_usuario, tipo_doc, num_doc, nombres, apellidos, pais_origen,
+        idioma_nativo, telefono_emergencia, grupo_sanguineo, necesidad_accesibilidad
     ) VALUES (
-        v_id_usuario, p_cedula_pasaporte, p_nombre_completo, p_pais_origen,
-        p_idioma_principal, p_grupo_sanguineo, COALESCE(p_accesibilidad_motriz, 'Ninguna')
+        p_id_usuario, p_tipo_doc, UPPER(TRIM(p_num_doc)), TRIM(p_nombres), TRIM(p_apellidos), p_pais_origen,
+        p_idioma_nativo, p_telefono_emergencia, p_grupo_sanguineo,
+        COALESCE(NULLIF(TRIM(p_necesidad_accesibilidad), ''), 'Ninguna')
     );
 END;
 $$;
 
--- ----------------------------------------------------------------------------
--- PROCEDIMIENTOS ALMACENADOS (CRUD-05): Alta Atómica de Guía, Comercio e Institución
--- Completan las 4 subclases disyuntas y totales de USUARIO (Opción 7A).
--- Autor: Javier Bonilla (Módulo C)
--- ----------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE sp_registrar_guia(
-    p_email             VARCHAR(120),
-    p_telefono          VARCHAR(25),
-    p_nro_rtn           VARCHAR(30),
-    p_codigo_licencia   VARCHAR(40),
-    p_anos_experiencia  SMALLINT,
-    p_tarifa_horaria_bs NUMERIC(10,2),
-    p_zona_asignada     VARCHAR(100)
+    p_email                VARCHAR(120),
+    p_clave                TEXT,
+    p_nombre_completo      VARCHAR(120),
+    p_nro_rtn              VARCHAR(15),
+    p_cod_licencia         VARCHAR(25),
+    p_acreditacion_oficial VARCHAR(80),
+    p_anos_trayectoria     SMALLINT,
+    p_tarifa_horaria       NUMERIC(10,2),
+    p_zona_asignada        VARCHAR(100),
+    p_idiomas              TEXT[],
+    p_especialidades       TEXT[]  DEFAULT '{}',
+    INOUT p_id_usuario     BIGINT  DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
-DECLARE
-    v_id_usuario BIGINT;
 BEGIN
-    INSERT INTO USUARIO (email, telefono, fecha_registro, tipo_usuario)
-    VALUES (p_email, p_telefono, CURRENT_DATE, 'Guia')
-    RETURNING id_usuario INTO v_id_usuario;
+    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_email)), crypt(p_clave, gen_salt('bf', 8)), 'Guia')
+    RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO GUIA (
-        id_usuario, nro_rtn, codigo_licencia, anos_experiencia,
-        tarifa_horaria_bs, zona_asignada
+        id_usuario, nombre_completo, nro_rtn, cod_licencia, acreditacion_oficial,
+        anos_trayectoria, tarifa_horaria, zona_asignada
     ) VALUES (
-        v_id_usuario, p_nro_rtn, p_codigo_licencia, p_anos_experiencia,
-        p_tarifa_horaria_bs, p_zona_asignada
+        p_id_usuario, TRIM(p_nombre_completo), UPPER(TRIM(p_nro_rtn)), UPPER(TRIM(p_cod_licencia)),
+        p_acreditacion_oficial, p_anos_trayectoria, p_tarifa_horaria, p_zona_asignada
     );
+
+    -- Atributos multivaluados (Paso 6): una fila por idioma y por especialidad
+    INSERT INTO GUIA_IDIOMA (id_usuario, idioma)
+    SELECT DISTINCT p_id_usuario, TRIM(x)
+      FROM UNNEST(COALESCE(p_idiomas, '{}')) AS x
+     WHERE TRIM(x) <> '';
+
+    INSERT INTO GUIA_ESPECIALIDAD (id_usuario, especialidad)
+    SELECT DISTINCT p_id_usuario, TRIM(x)
+      FROM UNNEST(COALESCE(p_especialidades, '{}')) AS x
+     WHERE TRIM(x) <> '';
 END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_registrar_comercio(
-    p_email               VARCHAR(120),
-    p_telefono            VARCHAR(25),
-    p_rif_comercio        VARCHAR(20),
-    p_razon_social        VARCHAR(150),
-    p_categoria_comercial VARCHAR(60),
-    p_aforo_maximo        INTEGER,
-    p_permiso_sanitario   VARCHAR(50),
-    p_horario_operativo   VARCHAR(80),
-    p_cuenta_bancaria     VARCHAR(24)
+    p_email                 VARCHAR(120),
+    p_clave                 TEXT,
+    p_rif_comercio          VARCHAR(12),
+    p_razon_social          VARCHAR(150),
+    p_categoria_comercial   VARCHAR(30),
+    p_aforo_max             INTEGER,
+    p_num_permiso_sanitario VARCHAR(30),
+    p_hora_apertura         TIME,
+    p_hora_cierre           TIME,
+    p_cuenta_bancaria       VARCHAR(20) DEFAULT NULL,
+    INOUT p_id_usuario      BIGINT      DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
-DECLARE
-    v_id_usuario BIGINT;
 BEGIN
-    INSERT INTO USUARIO (email, telefono, fecha_registro, tipo_usuario)
-    VALUES (p_email, p_telefono, CURRENT_DATE, 'Comercio')
-    RETURNING id_usuario INTO v_id_usuario;
+    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_email)), crypt(p_clave, gen_salt('bf', 8)), 'Comercio')
+    RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO COMERCIO_ALIADO (
-        id_usuario, rif_comercio, razon_social, categoria_comercial,
-        aforo_maximo, permiso_sanitario, horario_operativo, cuenta_bancaria
+        id_usuario, rif_comercio, razon_social, categoria_comercial, aforo_max,
+        num_permiso_sanitario, hora_apertura, hora_cierre, cuenta_bancaria
     ) VALUES (
-        v_id_usuario, p_rif_comercio, p_razon_social, p_categoria_comercial,
-        p_aforo_maximo, p_permiso_sanitario, p_horario_operativo, p_cuenta_bancaria
+        p_id_usuario, UPPER(TRIM(p_rif_comercio)), TRIM(p_razon_social), p_categoria_comercial, p_aforo_max,
+        p_num_permiso_sanitario, p_hora_apertura, p_hora_cierre, NULLIF(TRIM(p_cuenta_bancaria), '')
     );
 END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_registrar_institucion(
-    p_email               VARCHAR(120),
-    p_telefono            VARCHAR(25),
-    p_rif_institucional   VARCHAR(20),
-    p_denominacion_ente   VARCHAR(150),
-    p_nivel_territorial   VARCHAR(40),
-    p_funcionario_enlace  VARCHAR(120),
-    p_cargo_funcionario   VARCHAR(80),
-    p_gaceta_decreto      VARCHAR(80)
+    p_email                VARCHAR(120),
+    p_clave                TEXT,
+    p_rif_institucion      VARCHAR(12),
+    p_denominacion_oficial VARCHAR(150),
+    p_nivel_competencia    VARCHAR(12),
+    p_funcionario_enlace   VARCHAR(120),
+    p_decreto_adscripcion  VARCHAR(80),
+    INOUT p_id_usuario     BIGINT DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
-DECLARE
-    v_id_usuario BIGINT;
 BEGIN
-    INSERT INTO USUARIO (email, telefono, fecha_registro, tipo_usuario)
-    VALUES (p_email, p_telefono, CURRENT_DATE, 'Institucion')
-    RETURNING id_usuario INTO v_id_usuario;
+    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_email)), crypt(p_clave, gen_salt('bf', 8)), 'Institucion')
+    RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO INSTITUCION (
-        id_usuario, rif_institucional, denominacion_ente, nivel_territorial,
-        funcionario_enlace, cargo_funcionario, gaceta_decreto
+        id_usuario, rif_institucion, denominacion_oficial, nivel_competencia,
+        funcionario_enlace, decreto_adscripcion
     ) VALUES (
-        v_id_usuario, p_rif_institucional, p_denominacion_ente, p_nivel_territorial,
-        p_funcionario_enlace, p_cargo_funcionario, p_gaceta_decreto
+        p_id_usuario, UPPER(TRIM(p_rif_institucion)), TRIM(p_denominacion_oficial), p_nivel_competencia,
+        p_funcionario_enlace, p_decreto_adscripcion
     );
 END;
 $$;

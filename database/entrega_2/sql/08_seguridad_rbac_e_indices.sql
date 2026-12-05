@@ -174,7 +174,7 @@ CREATE INDEX idx_secuencia_terminal ON SECUENCIA_RUTA (cod_terminal) WHERE cod_t
 CREATE INDEX idx_parada_via_estado ON PARADA_TRANSPORTE (id_via, estado_operativo, accesibilidad);
 
 -- Módulo C (Javier Bonilla)
-CREATE INDEX idx_guia_zona_tarifa ON GUIA (zona_asignada, tarifa_horaria_bs);
+CREATE INDEX idx_guia_zona_tarifa ON GUIA (zona_asignada, tarifa_horaria);
 CREATE INDEX idx_credencial_usuario_est ON CREDENCIAL_ACCESO (id_usuario, estado_credencial, fecha_expiracion);
 CREATE INDEX idx_servicio_comercio ON SERVICIO_COMERCIAL (id_usuario_comercio);
 
