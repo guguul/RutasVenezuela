@@ -4,9 +4,12 @@
 -- RESPONSABLE / AUTOR: Javier Bonilla (Módulo C)
 -- DESCRIPCIÓN:
 --   1. Funciones de negocio:
+--      * fn_hash_clave (RL-C06 política de contraseñas, hash bcrypt)
+--      * fn_autenticar_actor (inicio de sesión por identificador + contraseña)
 --      * fn_verificar_credencial_vigente (soporta CC-06)
 --   2. Procedimientos Almacenados transaccionales (CRUD-05 y CRUD-06):
 --      * sp_registrar_visitante / guia / comercio / institucion (alta atómica 7A)
+--      * sp_cambiar_clave y sp_cambiar_estado_cuenta (gestión de cuentas)
 --      * sp_emitir_credencial (emisión única RL-C01)
 --      * sp_revocar_credencial (revocación segura)
 --   3. Triggers PL/pgSQL:
@@ -75,7 +78,7 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
-    VALUES (LOWER(TRIM(p_email)), crypt(p_clave, gen_salt('bf', 8)), 'Visitante')
+    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Visitante')
     RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO VISITANTE (
@@ -107,7 +110,7 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
-    VALUES (LOWER(TRIM(p_email)), crypt(p_clave, gen_salt('bf', 8)), 'Guia')
+    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Guia')
     RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO GUIA (
@@ -148,7 +151,7 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
-    VALUES (LOWER(TRIM(p_email)), crypt(p_clave, gen_salt('bf', 8)), 'Comercio')
+    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Comercio')
     RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO COMERCIO_ALIADO (
@@ -175,7 +178,7 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
-    VALUES (LOWER(TRIM(p_email)), crypt(p_clave, gen_salt('bf', 8)), 'Institucion')
+    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Institucion')
     RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO INSTITUCION (
@@ -185,6 +188,135 @@ BEGIN
         p_id_usuario, UPPER(TRIM(p_rif_institucion)), TRIM(p_denominacion_oficial), p_nivel_competencia,
         p_funcionario_enlace, p_decreto_adscripcion
     );
+END;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- AUTENTICACIÓN DE ACTORES (enunciado: "cada actor del sistema se autenticará
+-- mediante la combinación de su identificador y una contraseña")
+-- Autor: Javier Bonilla (Módulo C)
+-- ----------------------------------------------------------------------------
+
+-- RL-C06: Política de contraseñas. Exige al menos 8 caracteres con letras y
+-- números y devuelve el hash bcrypt que se guarda en USUARIO.clave_hash.
+CREATE OR REPLACE FUNCTION fn_hash_clave(p_clave TEXT)
+RETURNS TEXT
+LANGUAGE plpgsql
+VOLATILE
+AS $$
+BEGIN
+    IF p_clave IS NULL OR LENGTH(p_clave) < 8
+       OR p_clave !~ '[A-Za-z]' OR p_clave !~ '[0-9]' THEN
+        RAISE EXCEPTION 'RL-C06: La contraseña debe tener al menos 8 caracteres e incluir letras y números.'
+            USING ERRCODE = 'P0001';
+    END IF;
+    RETURN crypt(p_clave, gen_salt('bf', 8));
+END;
+$$;
+
+-- Verifica identificador + contraseña según el tipo de actor y devuelve el rol
+-- de base de datos con el que la aplicación debe operar (SET LOCAL ROLE).
+--   * Visitante  : p_identificador = número de documento, p_identificador2 = tipo (Cedula/Pasaporte)
+--   * Guia       : p_identificador = RTN, p_identificador2 = código de licencia
+--   * Comercio   : p_identificador = RIF jurídico
+--   * Institucion: p_identificador = RIF gubernamental
+-- SECURITY DEFINER: se ejecuta con los privilegios del dueño, así ningún rol de
+-- negocio necesita leer clave_hash. Si los datos no coinciden o la cuenta no
+-- está activa, no devuelve filas (no revela cuál dato falló).
+CREATE OR REPLACE FUNCTION fn_autenticar_actor(
+    p_tipo_actor     VARCHAR(12),
+    p_identificador  VARCHAR(25),
+    p_identificador2 VARCHAR(25),
+    p_clave          TEXT
+)
+RETURNS TABLE (
+    id_usuario     BIGINT,
+    tipo_usuario   VARCHAR(12),
+    nombre_mostrar VARCHAR(150),
+    email          VARCHAR(120),
+    rol_bd         TEXT
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_ident  VARCHAR(25) := UPPER(TRIM(COALESCE(p_identificador, '')));
+    v_ident2 VARCHAR(25) := UPPER(TRIM(COALESCE(p_identificador2, '')));
+BEGIN
+    RETURN QUERY
+    SELECT u.id_usuario,
+           u.tipo_usuario,
+           COALESCE(v.nombre_completo, g.nombre_completo, ca.razon_social, i.denominacion_oficial)::VARCHAR(150),
+           u.email,
+           CASE u.tipo_usuario
+               WHEN 'Visitante'   THEN 'rol_visitante'
+               WHEN 'Guia'        THEN 'rol_guia'
+               WHEN 'Comercio'    THEN 'rol_comercio'
+               ELSE 'rol_institucion'
+           END
+      FROM USUARIO u
+      LEFT JOIN VISITANTE v        ON v.id_usuario = u.id_usuario
+      LEFT JOIN GUIA g             ON g.id_usuario = u.id_usuario
+      LEFT JOIN COMERCIO_ALIADO ca ON ca.id_usuario = u.id_usuario
+      LEFT JOIN INSTITUCION i      ON i.id_usuario = u.id_usuario
+     WHERE u.tipo_usuario = p_tipo_actor
+       AND u.estado_cuenta = 'Activa'
+       AND u.clave_hash = crypt(p_clave, u.clave_hash)
+       AND CASE p_tipo_actor
+               WHEN 'Visitante'   THEN v.num_doc = v_ident AND UPPER(v.tipo_doc) = COALESCE(NULLIF(v_ident2, ''), 'CEDULA')
+               WHEN 'Guia'        THEN g.nro_rtn = v_ident AND g.cod_licencia = v_ident2
+               WHEN 'Comercio'    THEN ca.rif_comercio = v_ident
+               WHEN 'Institucion' THEN i.rif_institucion = v_ident
+               ELSE FALSE
+           END;
+END;
+$$;
+
+-- Cambio de contraseña por el propio actor: verifica la clave actual antes de
+-- guardar el nuevo hash (también SECURITY DEFINER por la misma razón).
+CREATE OR REPLACE PROCEDURE sp_cambiar_clave(
+    p_id_usuario   BIGINT,
+    p_clave_actual TEXT,
+    p_clave_nueva  TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM USUARIO
+         WHERE id_usuario = p_id_usuario
+           AND clave_hash = crypt(p_clave_actual, clave_hash)
+    ) THEN
+        RAISE EXCEPTION 'RL-C06: La contraseña actual no es correcta.'
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    UPDATE USUARIO
+       SET clave_hash = fn_hash_clave(p_clave_nueva)
+     WHERE id_usuario = p_id_usuario;
+END;
+$$;
+
+-- Baja lógica o suspensión de una cuenta (no borra historial de credenciales).
+CREATE OR REPLACE PROCEDURE sp_cambiar_estado_cuenta(
+    p_id_usuario BIGINT,
+    p_estado     VARCHAR(12)
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE USUARIO
+       SET estado_cuenta = p_estado
+     WHERE id_usuario = p_id_usuario;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No existe el usuario id=%.', p_id_usuario
+            USING ERRCODE = 'P0001';
+    END IF;
 END;
 $$;
 
