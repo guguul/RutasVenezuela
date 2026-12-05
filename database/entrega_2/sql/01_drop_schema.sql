@@ -88,7 +88,8 @@ BEGIN
                'fn_validar_jerarquia_usuario_7a', 'fn_validar_transicion_credencial',
                'fn_verificar_credencial_vigente', 'sp_registrar_visitante', 'sp_registrar_guia',
                'sp_registrar_comercio', 'sp_registrar_institucion', 'sp_emitir_credencial',
-               'sp_revocar_credencial'
+               'sp_revocar_credencial', 'fn_hash_clave', 'fn_autenticar_actor', 'sp_cambiar_clave',
+               'sp_cambiar_estado_cuenta'
            )
     LOOP
         EXECUTE format('DROP ROUTINE IF EXISTS %s CASCADE', r.firma);

@@ -76,6 +76,8 @@ ROLLBACK;
 -- BLOQUE 2: PRUEBAS DE TRIGGERS Y SPs — MÓDULO C (Javier Bonilla)
 -- ============================================================================
 DO $$
+DECLARE
+    v_id BIGINT;
 BEGIN
     -- Caso Negativo RL-C05: Intentar insertar a usuario id=1 ('Visitante') dentro de GUIA (disyunción 7A)
     BEGIN
@@ -96,6 +98,47 @@ BEGIN
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C01] Inmutabilidad de credencial verificada: %', SQLERRM;
     END;
+
+    -- Caso Negativo RL-C06: contraseña débil (menos de 8 caracteres, sin números)
+    BEGIN
+        CALL sp_registrar_visitante('clave.debil@prueba.ve', 'corta', 'Cedula', '30999888',
+             'Clave', 'Débil', 'Venezuela', 'Español', '+58 414 0000000', NULL, 'Ninguna', v_id);
+        RAISE EXCEPTION 'ERROR: RL-C06 no se disparó como se esperaba.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C06] Política de contraseñas verificada: %', SQLERRM;
+    END;
+END
+$$;
+
+-- Pruebas de autenticación por identificador + contraseña (fn_autenticar_actor)
+DO $$
+DECLARE
+    v_rol TEXT;
+    v_cnt INTEGER;
+BEGIN
+    SELECT rol_bd INTO v_rol FROM fn_autenticar_actor('Visitante', '29451022', 'Cedula', 'RutasVzla#2026');
+    IF v_rol IS DISTINCT FROM 'rol_visitante' THEN
+        RAISE EXCEPTION 'ERROR: el inicio de sesión válido del visitante falló.';
+    END IF;
+    RAISE NOTICE '[OK Javier AUTH] Visitante con cédula y clave correcta entra con %', v_rol;
+
+    SELECT rol_bd INTO v_rol FROM fn_autenticar_actor('Guia', 'RTN-00412', 'MPPTT-GUIA-8821', 'RutasVzla#2026');
+    IF v_rol IS DISTINCT FROM 'rol_guia' THEN
+        RAISE EXCEPTION 'ERROR: el inicio de sesión válido del guía falló.';
+    END IF;
+    RAISE NOTICE '[OK Javier AUTH] Guía con RTN + licencia entra con %', v_rol;
+
+    SELECT COUNT(*) INTO v_cnt FROM fn_autenticar_actor('Visitante', '29451022', 'Cedula', 'ClaveIncorrecta1');
+    IF v_cnt <> 0 THEN
+        RAISE EXCEPTION 'ERROR: se aceptó una contraseña incorrecta.';
+    END IF;
+    RAISE NOTICE '[OK Javier AUTH] Contraseña incorrecta rechazada';
+
+    SELECT COUNT(*) INTO v_cnt FROM fn_autenticar_actor('Visitante', '24567890', 'Cedula', 'RutasVzla#2026');
+    IF v_cnt <> 0 THEN
+        RAISE EXCEPTION 'ERROR: una cuenta suspendida inició sesión.';
+    END IF;
+    RAISE NOTICE '[OK Javier AUTH] Cuenta suspendida no puede iniciar sesión';
 END
 $$;
 
