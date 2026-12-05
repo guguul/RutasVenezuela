@@ -75,6 +75,9 @@ ROLLBACK;
 -- ============================================================================
 -- BLOQUE 2: PRUEBAS DE TRIGGERS Y SPs — MÓDULO C (Javier Bonilla)
 -- ============================================================================
+-- Si una regla no se dispara, la prueba falla con assert_failure (P0004). Ese
+-- código no lo atrapa el manejador WHEN SQLSTATE 'P0001', así que el fallo de
+-- la prueba nunca se confunde con el rechazo esperado del trigger.
 DO $$
 DECLARE
     v_id BIGINT;
@@ -84,7 +87,7 @@ BEGIN
         INSERT INTO GUIA (id_usuario, nombre_completo, nro_rtn, cod_licencia, acreditacion_oficial,
                           anos_trayectoria, tarifa_horaria, zona_asignada)
         VALUES (1, 'Guía de Prueba', 'RTN-99999', 'LIC-TEST', 'INATUR', 2, 50.00, 'Caracas');
-        RAISE EXCEPTION 'ERROR: RL-C05 no se disparó como se esperaba.';
+        RAISE EXCEPTION 'ERROR: RL-C05 no se disparó como se esperaba.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C05] Disyunción 7A verificada: %', SQLERRM;
     END;
@@ -94,7 +97,7 @@ BEGIN
         UPDATE CREDENCIAL_ACCESO
            SET estado_credencial = 'Activa'
          WHERE id_usuario = 1 AND estado_credencial = 'Revocada';
-        RAISE EXCEPTION 'ERROR: RL-C01 no se disparó como se esperaba.';
+        RAISE EXCEPTION 'ERROR: RL-C01 no se disparó como se esperaba.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C01] Inmutabilidad de credencial verificada: %', SQLERRM;
     END;
@@ -103,7 +106,7 @@ BEGIN
     BEGIN
         CALL sp_registrar_visitante('clave.debil@prueba.ve', 'corta', 'Cedula', '30999888',
              'Clave', 'Débil', 'Venezuela', 'Español', '+58 414 0000000', NULL, 'Ninguna', v_id);
-        RAISE EXCEPTION 'ERROR: RL-C06 no se disparó como se esperaba.';
+        RAISE EXCEPTION 'ERROR: RL-C06 no se disparó como se esperaba.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C06] Política de contraseñas verificada: %', SQLERRM;
     END;
@@ -113,7 +116,7 @@ BEGIN
         INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
         VALUES ('sin.subclase@prueba.ve', fn_hash_clave('ClavePrueba1'), 'Visitante');
         SET CONSTRAINTS ALL IMMEDIATE;  -- fuerza ahora la verificación diferida del COMMIT
-        RAISE EXCEPTION 'ERROR: la totalidad RL-C05 no se disparó como se esperaba.';
+        RAISE EXCEPTION 'ERROR: la totalidad RL-C05 no se disparó como se esperaba.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C05] Totalidad 7A verificada: %', SQLERRM;
     END;
@@ -123,7 +126,7 @@ BEGIN
         CALL sp_registrar_guia('sin.idioma@prueba.ve', 'ClavePrueba1', 'Guía Sin Idioma', 'RTN-77777',
              'MPPTT-GUIA-7777', 'INATUR', 1::SMALLINT, 30.00, 'Caracas', ARRAY[]::TEXT[], ARRAY[]::TEXT[], v_id);
         SET CONSTRAINTS ALL IMMEDIATE;
-        RAISE EXCEPTION 'ERROR: RL-C07 no se disparó como se esperaba.';
+        RAISE EXCEPTION 'ERROR: RL-C07 no se disparó como se esperaba.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C07] Guía sin idioma rechazado: %', SQLERRM;
     END;
