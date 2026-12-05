@@ -111,9 +111,13 @@ SELECT
     ca.aforo_max,
     ca.num_permiso_sanitario,
     TO_CHAR(ca.hora_apertura, 'HH24:MI') || ' - ' || TO_CHAR(ca.hora_cierre, 'HH24:MI') AS horario_atencion,
-    COUNT(DISTINCT sc.id_servicio) AS total_servicios_ofertados,
+    COUNT(DISTINCT sc.codigo_servicio) AS total_servicios_ofertados,
+    COALESCE(STRING_AGG(DISTINCT sc.tipologia_servicio, ', ' ORDER BY sc.tipologia_servicio),
+             'Sin servicios') AS tipologias_ofertadas,
     COALESCE(ROUND(AVG(sc.precio_referencial_bs), 2), 0.00) AS tarifa_promedio_bs,
-    COUNT(DISTINCT ep.codigo_promocional) AS experiencias_promocionales_activas
+    COUNT(DISTINCT ep.codigo_promocional) FILTER (
+        WHERE CURRENT_DATE BETWEEN ep.fecha_activacion AND ep.fecha_vencimiento
+    ) AS experiencias_promocionales_activas
 FROM COMERCIO_ALIADO ca
 LEFT JOIN SERVICIO_COMERCIAL sc ON sc.id_usuario_comercio = ca.id_usuario
 LEFT JOIN EXPERIENCIA_PROMOCIONAL ep ON ep.id_usuario_comercio = ca.id_usuario

@@ -286,11 +286,26 @@ INSERT INTO CREDENCIAL_ACCESO (id_usuario, token_hash_sha256, fecha_emision, fec
 (3, 'e1f2a3b456c7d890e1f2a3b456c7d890e1f2a3b456c7d890e1f2a3b456c7d890', '2026-11-10 11:00:00', '2027-04-30 23:59:59', 'Activa'),
 (4, 'c5f7e0a132d4f698e3b21c0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e', '2026-10-15 10:00:00', '2026-11-15 10:00:00', 'Vencida');
 
-INSERT INTO SERVICIO_COMERCIAL (id_usuario_comercio, nombre_servicio, descripcion, precio_referencial_bs, descuento_pct_con_pase) VALUES
-(7, 'Degustación de Cacao Criollo de Chuao',    'Cata guiada de 4 tabletas artesanales y bebida caliente.', 320.00, 15.00),
-(7, 'Almuerzo Ejecutivo Mantuanos',             'Pabellón criollo gourmet con bebida natural.',             550.00, 10.00),
-(8, 'Hidratación y Alquiler de Tablas Sandboard','Kit de protección solar, agua fría y tabla para dunas.',  400.00, 20.00),
-(9, 'Taller Exprés de Cerámica Venezolana',     'Sesión de 45 minutos con recuerdo artesanal incluido.',    480.00, 12.50);
+-- Servicios (entidad SERVICIO): cada uno lo ofrece un único comercio (OFRECE).
+INSERT INTO SERVICIO_COMERCIAL (codigo_servicio, id_usuario_comercio, nombre_servicio, tipologia_servicio, descripcion_servicio, precio_referencial_bs, descuento_pct_con_pase) VALUES
+('SRV-0001', 7,  'Degustación de Cacao Criollo de Chuao',         'Gastronomia',             'Cata guiada de 4 tabletas artesanales y bebida caliente.',        320.00, 15.00),
+('SRV-0002', 7,  'Almuerzo Ejecutivo Mantuanos',                   'Gastronomia',             'Pabellón criollo gourmet con bebida natural.',                    550.00, 10.00),
+('SRV-0003', 7,  'Taller de Bombones con Cacao Venezolano',        'Gastronomia',             'Elaboración de 6 bombones rellenos con frutas locales.',          380.00, 10.00),
+('SRV-0004', 8,  'Hidratación y Alquiler de Tablas Sandboard',     'Alquiler de equipos',     'Kit de protección solar, agua fría y tabla para dunas.',          400.00, 20.00),
+('SRV-0005', 8,  'Habitación Doble con Desayuno',                  'Hospedaje',               'Noche en habitación climatizada a 10 minutos de los médanos.',   1450.00, 10.00),
+('SRV-0006', 8,  'Traslado 4x4 a los Médanos de Coro',             'Transporte especializado', 'Ida y vuelta desde la posada en vehículo rústico con chofer.',    600.00, 15.00),
+('SRV-0007', 9,  'Taller Exprés de Cerámica Venezolana',           'Artesania',               'Sesión de 45 minutos con recuerdo artesanal incluido.',           480.00, 12.50),
+('SRV-0008', 9,  'Demostración de Tejido de Chinchorro Wayuu',     'Artesania',               'Una tejedora invitada explica la técnica y el visitante practica.', 350.00, 10.00),
+('SRV-0009', 20, 'Café de Altura y Golfeado',                      'Gastronomia',             'Café de Caripe recién colado con golfeado caraqueño.',            180.00, 10.00),
+('SRV-0010', 20, 'Desayuno Criollo Caraqueño',                     'Gastronomia',             'Arepas, perico, queso de mano y jugo natural.',                   290.00,  5.00),
+('SRV-0011', 21, 'Alquiler de Bicicleta de Montaña (4 h)',         'Alquiler de equipos',     'Bicicleta con casco, candado y kit de reparación.',               250.00, 15.00),
+('SRV-0012', 21, 'Alquiler de Bastones y Casco de Senderismo',     'Alquiler de equipos',     'Par de bastones telescópicos y casco por jornada.',                90.00, 10.00),
+('SRV-0013', 21, 'Traslado en Rústico a Sabas Nieves',             'Transporte especializado', 'Subida grupal hasta la entrada del sendero en El Ávila.',         300.00, 10.00),
+('SRV-0014', 22, 'Baño con Ducha Caliente en Estación Barinitas',  'Sanitario',               'Uso de baño y ducha con toalla en la estación base.',              60.00,  0.00),
+('SRV-0015', 22, 'Baño Accesible PMR en Estación Loma Redonda',    'Sanitario',               'Baño adaptado para personas con movilidad reducida.',              40.00,  0.00),
+('SRV-0016', 22, 'Puesto de Hidratación y Primeros Auxilios',      'Sanitario',               'Agua, sales de rehidratación y atención básica por la altura.',   120.00, 10.00);
+
+SELECT setval('seq_codigo_servicio', 16, true);
 
 -- ============================================================================
 -- BLOQUE 4: MÓDULO D — EXPERIENCIAS, INCIDENCIAS, PRÓRROGAS Y RESEÑAS (Marian)

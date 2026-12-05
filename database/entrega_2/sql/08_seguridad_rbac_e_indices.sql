@@ -134,7 +134,7 @@ GRANT SELECT ON
 TO rol_comercio;
 GRANT SELECT, INSERT, UPDATE, DELETE ON SERVICIO_COMERCIAL, EXPERIENCIA_PROMOCIONAL TO rol_comercio;
 GRANT USAGE, SELECT ON SEQUENCE
-    servicio_comercial_id_servicio_seq
+    seq_codigo_servicio
 TO rol_comercio;
 GRANT EXECUTE ON FUNCTION
     fn_verificar_credencial_vigente(VARCHAR),
@@ -176,7 +176,8 @@ CREATE INDEX idx_parada_via_estado ON PARADA_TRANSPORTE (id_via, estado_operativ
 -- Módulo C (Javier Bonilla)
 CREATE INDEX idx_guia_zona_tarifa ON GUIA (zona_asignada, tarifa_horaria);
 CREATE INDEX idx_credencial_usuario_est ON CREDENCIAL_ACCESO (id_usuario, estado_credencial, fecha_expiracion);
-CREATE INDEX idx_servicio_comercio ON SERVICIO_COMERCIAL (id_usuario_comercio);
+-- Los servicios de un comercio ya usan el índice de uq_servicio_nombre_por_comercio.
+CREATE INDEX idx_servicio_tipologia ON SERVICIO_COMERCIAL (tipologia_servicio, precio_referencial_bs);
 
 -- Módulo D (Marian Reverol)
 CREATE INDEX idx_exp_vigencia_ruta ON EXPERIENCIA_PROMOCIONAL (id_ruta, fecha_activacion, fecha_vencimiento);

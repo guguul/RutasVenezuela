@@ -162,6 +162,38 @@ BEGIN
 END
 $$;
 
+-- Pruebas del catálogo de servicios (SERVICIO_COMERCIAL)
+DO $$
+DECLARE
+    v_codigo VARCHAR(8);
+BEGIN
+    INSERT INTO SERVICIO_COMERCIAL (id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_referencial_bs)
+    VALUES (20, 'Servicio de prueba', 'Gastronomia', 100.00)
+    RETURNING codigo_servicio INTO v_codigo;
+    IF v_codigo !~ '^SRV-[0-9]{4}$' THEN
+        RAISE EXCEPTION 'ERROR: el código de servicio generado (%) no respeta el formato.', v_codigo;
+    END IF;
+    RAISE NOTICE '[OK Javier SRV] Código de servicio generado automáticamente: %', v_codigo;
+    DELETE FROM SERVICIO_COMERCIAL WHERE codigo_servicio = v_codigo;
+
+    BEGIN
+        INSERT INTO SERVICIO_COMERCIAL (id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_referencial_bs)
+        VALUES (20, 'Servicio con tipología inválida', 'Spa', 100.00);
+        RAISE EXCEPTION 'ERROR: se aceptó una tipología fuera de la lista.';
+    EXCEPTION WHEN check_violation THEN
+        RAISE NOTICE '[OK Javier SRV] Tipología fuera de la lista rechazada: %', SQLERRM;
+    END;
+
+    BEGIN
+        INSERT INTO SERVICIO_COMERCIAL (id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_referencial_bs)
+        VALUES (20, 'Café de Altura y Golfeado', 'Gastronomia', 150.00);
+        RAISE EXCEPTION 'ERROR: el comercio repitió el nombre de uno de sus servicios.';
+    EXCEPTION WHEN unique_violation THEN
+        RAISE NOTICE '[OK Javier SRV] Servicio repetido en el mismo comercio rechazado';
+    END;
+END
+$$;
+
 -- Prueba transaccional de Stored Procedures de Javier Bonilla (con ROLLBACK)
 BEGIN;
     CALL sp_registrar_visitante(
