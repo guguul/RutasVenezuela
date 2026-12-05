@@ -4,13 +4,17 @@
 -- RESPONSABLE / AUTOR: Javier Bonilla (Módulo C)
 -- DESCRIPCIÓN:
 --   1. Funciones de negocio:
+--      * fn_hash_clave (RL-C06 política de contraseñas, hash bcrypt)
+--      * fn_autenticar_actor (inicio de sesión por identificador + contraseña)
 --      * fn_verificar_credencial_vigente (soporta CC-06)
 --   2. Procedimientos Almacenados transaccionales (CRUD-05 y CRUD-06):
---      * sp_registrar_visitante (alta atómica Opción 7A)
+--      * sp_registrar_visitante / guia / comercio / institucion (alta atómica 7A)
+--      * sp_cambiar_clave y sp_cambiar_estado_cuenta (gestión de cuentas)
 --      * sp_emitir_credencial (emisión única RL-C01)
 --      * sp_revocar_credencial (revocación segura)
 --   3. Triggers PL/pgSQL:
 --      * RL-C05 / RE-20 (disyunción y totalidad 7A en USUARIO)
+--      * RL-C07 (todo guía domina al menos un idioma, verificación diferida)
 --      * RL-C01 / RE-16 (inmutabilidad y transición de credenciales)
 -- ============================================================================
 
@@ -50,128 +54,270 @@ END;
 $$;
 
 -- ----------------------------------------------------------------------------
--- PROCEDIMIENTO ALMACENADO (CRUD-05): sp_registrar_visitante
--- Registra atómicamente un USUARIO y su subtipo VISITANTE (Opción 7A Navathe).
+-- PROCEDIMIENTOS DE ALTA ATÓMICA DE ACTORES (CRUD-05) — Opción 7A de Navathe
+-- Cada procedimiento inserta la superclase USUARIO y su subclase en la misma
+-- transacción (la totalidad 7A se verifica al COMMIT con un trigger diferido),
+-- guarda la contraseña como hash bcrypt y devuelve el id creado en el
+-- parámetro INOUT p_id_usuario.
 -- Autor: Javier Bonilla (Módulo C)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE sp_registrar_visitante(
-    p_email                VARCHAR(120),
-    p_telefono             VARCHAR(25),
-    p_cedula_pasaporte     VARCHAR(30),
-    p_nombre_completo      VARCHAR(120),
-    p_pais_origen          VARCHAR(60),
-    p_idioma_principal     VARCHAR(40),
-    p_grupo_sanguineo      VARCHAR(8),
-    p_accesibilidad_motriz VARCHAR(40)
+    p_email                   VARCHAR(120),
+    p_clave                   TEXT,
+    p_tipo_doc                VARCHAR(10),
+    p_num_doc                 VARCHAR(20),
+    p_nombres                 VARCHAR(60),
+    p_apellidos               VARCHAR(60),
+    p_pais_origen             VARCHAR(60),
+    p_idioma_nativo           VARCHAR(40),
+    p_telefono_emergencia     VARCHAR(20),
+    p_grupo_sanguineo         VARCHAR(3)  DEFAULT NULL,
+    p_necesidad_accesibilidad VARCHAR(80) DEFAULT 'Ninguna',
+    INOUT p_id_usuario        BIGINT      DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
-DECLARE
-    v_id_usuario BIGINT;
 BEGIN
-    INSERT INTO USUARIO (email, telefono, fecha_registro, tipo_usuario)
-    VALUES (p_email, p_telefono, CURRENT_DATE, 'Visitante')
-    RETURNING id_usuario INTO v_id_usuario;
+    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Visitante')
+    RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO VISITANTE (
-        id_usuario, cedula_pasaporte, nombre_completo, pais_origen,
-        idioma_principal, grupo_sanguineo, accesibilidad_motriz
+        id_usuario, tipo_doc, num_doc, nombres, apellidos, pais_origen,
+        idioma_nativo, telefono_emergencia, grupo_sanguineo, necesidad_accesibilidad
     ) VALUES (
-        v_id_usuario, p_cedula_pasaporte, p_nombre_completo, p_pais_origen,
-        p_idioma_principal, p_grupo_sanguineo, COALESCE(p_accesibilidad_motriz, 'Ninguna')
+        p_id_usuario, p_tipo_doc, UPPER(TRIM(p_num_doc)), TRIM(p_nombres), TRIM(p_apellidos), p_pais_origen,
+        p_idioma_nativo, p_telefono_emergencia, p_grupo_sanguineo,
+        COALESCE(NULLIF(TRIM(p_necesidad_accesibilidad), ''), 'Ninguna')
     );
 END;
 $$;
 
--- ----------------------------------------------------------------------------
--- PROCEDIMIENTOS ALMACENADOS (CRUD-05): Alta Atómica de Guía, Comercio e Institución
--- Completan las 4 subclases disyuntas y totales de USUARIO (Opción 7A).
--- Autor: Javier Bonilla (Módulo C)
--- ----------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE sp_registrar_guia(
-    p_email             VARCHAR(120),
-    p_telefono          VARCHAR(25),
-    p_nro_rtn           VARCHAR(30),
-    p_codigo_licencia   VARCHAR(40),
-    p_anos_experiencia  SMALLINT,
-    p_tarifa_horaria_bs NUMERIC(10,2),
-    p_zona_asignada     VARCHAR(100)
+    p_email                VARCHAR(120),
+    p_clave                TEXT,
+    p_nombre_completo      VARCHAR(120),
+    p_nro_rtn              VARCHAR(15),
+    p_cod_licencia         VARCHAR(25),
+    p_acreditacion_oficial VARCHAR(80),
+    p_anos_trayectoria     SMALLINT,
+    p_tarifa_horaria       NUMERIC(10,2),
+    p_zona_asignada        VARCHAR(100),
+    p_idiomas              TEXT[],
+    p_especialidades       TEXT[]  DEFAULT '{}',
+    INOUT p_id_usuario     BIGINT  DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
-DECLARE
-    v_id_usuario BIGINT;
 BEGIN
-    INSERT INTO USUARIO (email, telefono, fecha_registro, tipo_usuario)
-    VALUES (p_email, p_telefono, CURRENT_DATE, 'Guia')
-    RETURNING id_usuario INTO v_id_usuario;
+    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Guia')
+    RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO GUIA (
-        id_usuario, nro_rtn, codigo_licencia, anos_experiencia,
-        tarifa_horaria_bs, zona_asignada
+        id_usuario, nombre_completo, nro_rtn, cod_licencia, acreditacion_oficial,
+        anos_trayectoria, tarifa_horaria, zona_asignada
     ) VALUES (
-        v_id_usuario, p_nro_rtn, p_codigo_licencia, p_anos_experiencia,
-        p_tarifa_horaria_bs, p_zona_asignada
+        p_id_usuario, TRIM(p_nombre_completo), UPPER(TRIM(p_nro_rtn)), UPPER(TRIM(p_cod_licencia)),
+        p_acreditacion_oficial, p_anos_trayectoria, p_tarifa_horaria, p_zona_asignada
     );
+
+    -- Atributos multivaluados (Paso 6): una fila por idioma y por especialidad
+    INSERT INTO GUIA_IDIOMA (id_usuario, idioma)
+    SELECT DISTINCT p_id_usuario, TRIM(x)
+      FROM UNNEST(COALESCE(p_idiomas, '{}')) AS x
+     WHERE TRIM(x) <> '';
+
+    INSERT INTO GUIA_ESPECIALIDAD (id_usuario, especialidad)
+    SELECT DISTINCT p_id_usuario, TRIM(x)
+      FROM UNNEST(COALESCE(p_especialidades, '{}')) AS x
+     WHERE TRIM(x) <> '';
 END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_registrar_comercio(
-    p_email               VARCHAR(120),
-    p_telefono            VARCHAR(25),
-    p_rif_comercio        VARCHAR(20),
-    p_razon_social        VARCHAR(150),
-    p_categoria_comercial VARCHAR(60),
-    p_aforo_maximo        INTEGER,
-    p_permiso_sanitario   VARCHAR(50),
-    p_horario_operativo   VARCHAR(80),
-    p_cuenta_bancaria     VARCHAR(24)
+    p_email                 VARCHAR(120),
+    p_clave                 TEXT,
+    p_rif_comercio          VARCHAR(12),
+    p_razon_social          VARCHAR(150),
+    p_categoria_comercial   VARCHAR(30),
+    p_aforo_max             INTEGER,
+    p_num_permiso_sanitario VARCHAR(30),
+    p_hora_apertura         TIME,
+    p_hora_cierre           TIME,
+    p_cuenta_bancaria       VARCHAR(20) DEFAULT NULL,
+    INOUT p_id_usuario      BIGINT      DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
-DECLARE
-    v_id_usuario BIGINT;
 BEGIN
-    INSERT INTO USUARIO (email, telefono, fecha_registro, tipo_usuario)
-    VALUES (p_email, p_telefono, CURRENT_DATE, 'Comercio')
-    RETURNING id_usuario INTO v_id_usuario;
+    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Comercio')
+    RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO COMERCIO_ALIADO (
-        id_usuario, rif_comercio, razon_social, categoria_comercial,
-        aforo_maximo, permiso_sanitario, horario_operativo, cuenta_bancaria
+        id_usuario, rif_comercio, razon_social, categoria_comercial, aforo_max,
+        num_permiso_sanitario, hora_apertura, hora_cierre, cuenta_bancaria
     ) VALUES (
-        v_id_usuario, p_rif_comercio, p_razon_social, p_categoria_comercial,
-        p_aforo_maximo, p_permiso_sanitario, p_horario_operativo, p_cuenta_bancaria
+        p_id_usuario, UPPER(TRIM(p_rif_comercio)), TRIM(p_razon_social), p_categoria_comercial, p_aforo_max,
+        p_num_permiso_sanitario, p_hora_apertura, p_hora_cierre, NULLIF(TRIM(p_cuenta_bancaria), '')
     );
 END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_registrar_institucion(
-    p_email               VARCHAR(120),
-    p_telefono            VARCHAR(25),
-    p_rif_institucional   VARCHAR(20),
-    p_denominacion_ente   VARCHAR(150),
-    p_nivel_territorial   VARCHAR(40),
-    p_funcionario_enlace  VARCHAR(120),
-    p_cargo_funcionario   VARCHAR(80),
-    p_gaceta_decreto      VARCHAR(80)
+    p_email                VARCHAR(120),
+    p_clave                TEXT,
+    p_rif_institucion      VARCHAR(12),
+    p_denominacion_oficial VARCHAR(150),
+    p_nivel_competencia    VARCHAR(12),
+    p_funcionario_enlace   VARCHAR(120),
+    p_decreto_adscripcion  VARCHAR(80),
+    INOUT p_id_usuario     BIGINT DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
-DECLARE
-    v_id_usuario BIGINT;
 BEGIN
-    INSERT INTO USUARIO (email, telefono, fecha_registro, tipo_usuario)
-    VALUES (p_email, p_telefono, CURRENT_DATE, 'Institucion')
-    RETURNING id_usuario INTO v_id_usuario;
+    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Institucion')
+    RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO INSTITUCION (
-        id_usuario, rif_institucional, denominacion_ente, nivel_territorial,
-        funcionario_enlace, cargo_funcionario, gaceta_decreto
+        id_usuario, rif_institucion, denominacion_oficial, nivel_competencia,
+        funcionario_enlace, decreto_adscripcion
     ) VALUES (
-        v_id_usuario, p_rif_institucional, p_denominacion_ente, p_nivel_territorial,
-        p_funcionario_enlace, p_cargo_funcionario, p_gaceta_decreto
+        p_id_usuario, UPPER(TRIM(p_rif_institucion)), TRIM(p_denominacion_oficial), p_nivel_competencia,
+        p_funcionario_enlace, p_decreto_adscripcion
     );
+END;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- AUTENTICACIÓN DE ACTORES (enunciado: "cada actor del sistema se autenticará
+-- mediante la combinación de su identificador y una contraseña")
+-- Autor: Javier Bonilla (Módulo C)
+-- ----------------------------------------------------------------------------
+
+-- RL-C06: Política de contraseñas. Exige al menos 8 caracteres con letras y
+-- números y devuelve el hash bcrypt que se guarda en USUARIO.clave_hash.
+CREATE OR REPLACE FUNCTION fn_hash_clave(p_clave TEXT)
+RETURNS TEXT
+LANGUAGE plpgsql
+VOLATILE
+AS $$
+BEGIN
+    IF p_clave IS NULL OR LENGTH(p_clave) < 8
+       OR p_clave !~ '[A-Za-z]' OR p_clave !~ '[0-9]' THEN
+        RAISE EXCEPTION 'RL-C06: La contraseña debe tener al menos 8 caracteres e incluir letras y números.'
+            USING ERRCODE = 'P0001';
+    END IF;
+    RETURN crypt(p_clave, gen_salt('bf', 8));
+END;
+$$;
+
+-- Verifica identificador + contraseña según el tipo de actor y devuelve el rol
+-- de base de datos con el que la aplicación debe operar (SET LOCAL ROLE).
+--   * Visitante  : p_identificador = número de documento, p_identificador2 = tipo (Cedula/Pasaporte)
+--   * Guia       : p_identificador = RTN, p_identificador2 = código de licencia
+--   * Comercio   : p_identificador = RIF jurídico
+--   * Institucion: p_identificador = RIF gubernamental
+-- SECURITY DEFINER: se ejecuta con los privilegios del dueño, así ningún rol de
+-- negocio necesita leer clave_hash. Si los datos no coinciden o la cuenta no
+-- está activa, no devuelve filas (no revela cuál dato falló).
+CREATE OR REPLACE FUNCTION fn_autenticar_actor(
+    p_tipo_actor     VARCHAR(12),
+    p_identificador  VARCHAR(25),
+    p_identificador2 VARCHAR(25),
+    p_clave          TEXT
+)
+RETURNS TABLE (
+    id_usuario     BIGINT,
+    tipo_usuario   VARCHAR(12),
+    nombre_mostrar VARCHAR(150),
+    email          VARCHAR(120),
+    rol_bd         TEXT
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_ident  VARCHAR(25) := UPPER(TRIM(COALESCE(p_identificador, '')));
+    v_ident2 VARCHAR(25) := UPPER(TRIM(COALESCE(p_identificador2, '')));
+BEGIN
+    RETURN QUERY
+    SELECT u.id_usuario,
+           u.tipo_usuario,
+           COALESCE(v.nombre_completo, g.nombre_completo, ca.razon_social, i.denominacion_oficial)::VARCHAR(150),
+           u.email,
+           CASE u.tipo_usuario
+               WHEN 'Visitante'   THEN 'rol_visitante'
+               WHEN 'Guia'        THEN 'rol_guia'
+               WHEN 'Comercio'    THEN 'rol_comercio'
+               ELSE 'rol_institucion'
+           END
+      FROM USUARIO u
+      LEFT JOIN VISITANTE v        ON v.id_usuario = u.id_usuario
+      LEFT JOIN GUIA g             ON g.id_usuario = u.id_usuario
+      LEFT JOIN COMERCIO_ALIADO ca ON ca.id_usuario = u.id_usuario
+      LEFT JOIN INSTITUCION i      ON i.id_usuario = u.id_usuario
+     WHERE u.tipo_usuario = p_tipo_actor
+       AND u.estado_cuenta = 'Activa'
+       AND u.clave_hash = crypt(p_clave, u.clave_hash)
+       AND CASE p_tipo_actor
+               WHEN 'Visitante'   THEN v.num_doc = v_ident AND UPPER(v.tipo_doc) = COALESCE(NULLIF(v_ident2, ''), 'CEDULA')
+               WHEN 'Guia'        THEN g.nro_rtn = v_ident AND g.cod_licencia = v_ident2
+               WHEN 'Comercio'    THEN ca.rif_comercio = v_ident
+               WHEN 'Institucion' THEN i.rif_institucion = v_ident
+               ELSE FALSE
+           END;
+END;
+$$;
+
+-- Cambio de contraseña por el propio actor: verifica la clave actual antes de
+-- guardar el nuevo hash (también SECURITY DEFINER por la misma razón).
+CREATE OR REPLACE PROCEDURE sp_cambiar_clave(
+    p_id_usuario   BIGINT,
+    p_clave_actual TEXT,
+    p_clave_nueva  TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM USUARIO
+         WHERE id_usuario = p_id_usuario
+           AND clave_hash = crypt(p_clave_actual, clave_hash)
+    ) THEN
+        RAISE EXCEPTION 'RL-C06: La contraseña actual no es correcta.'
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    UPDATE USUARIO
+       SET clave_hash = fn_hash_clave(p_clave_nueva)
+     WHERE id_usuario = p_id_usuario;
+END;
+$$;
+
+-- Baja lógica o suspensión de una cuenta (no borra historial de credenciales).
+CREATE OR REPLACE PROCEDURE sp_cambiar_estado_cuenta(
+    p_id_usuario BIGINT,
+    p_estado     VARCHAR(12)
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE USUARIO
+       SET estado_cuenta = p_estado
+     WHERE id_usuario = p_id_usuario;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No existe el usuario id=%.', p_id_usuario
+            USING ERRCODE = 'P0001';
+    END IF;
 END;
 $$;
 
@@ -289,6 +435,45 @@ CREATE CONSTRAINT TRIGGER trg_rlc05_totalidad_com_del
 CREATE CONSTRAINT TRIGGER trg_rlc05_totalidad_inst_del
     AFTER DELETE ON INSTITUCION DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION fn_validar_jerarquia_usuario_7a();
+
+-- ----------------------------------------------------------------------------
+-- RL-C07: Todo guía domina al menos un idioma (participación total del
+-- atributo multivaluado idiomas_dominados). Se verifica al COMMIT con
+-- CONSTRAINT TRIGGER diferido, para permitir insertar el guía y luego sus
+-- idiomas dentro de la misma transacción.
+-- Autor: Javier Bonilla (Módulo C)
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION fn_validar_guia_con_idioma()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_id_usuario BIGINT;
+BEGIN
+    v_id_usuario := CASE WHEN TG_TABLE_NAME = 'guia' THEN NEW.id_usuario ELSE OLD.id_usuario END;
+
+    -- Si el guía fue eliminado por completo no queda nada que validar
+    IF NOT EXISTS (SELECT 1 FROM GUIA WHERE id_usuario = v_id_usuario) THEN
+        RETURN NULL;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM GUIA_IDIOMA WHERE id_usuario = v_id_usuario) THEN
+        RAISE EXCEPTION 'RL-C07: El guía id=% debe dominar al menos un idioma (GUIA_IDIOMA).', v_id_usuario
+            USING ERRCODE = 'P0001';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER trg_rlc07_guia_idioma_alta
+    AFTER INSERT ON GUIA
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION fn_validar_guia_con_idioma();
+
+CREATE CONSTRAINT TRIGGER trg_rlc07_guia_idioma_baja
+    AFTER DELETE OR UPDATE OF id_usuario ON GUIA_IDIOMA
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION fn_validar_guia_con_idioma();
 
 -- ----------------------------------------------------------------------------
 -- RL-C01 / RE-16 & Seguridad de Credenciales: Transición irreversible

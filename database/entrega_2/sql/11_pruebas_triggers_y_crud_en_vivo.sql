@@ -76,10 +76,14 @@ ROLLBACK;
 -- BLOQUE 2: PRUEBAS DE TRIGGERS Y SPs — MÓDULO C (Javier Bonilla)
 -- ============================================================================
 DO $$
+DECLARE
+    v_id BIGINT;
 BEGIN
     -- Caso Negativo RL-C05: Intentar insertar a usuario id=1 ('Visitante') dentro de GUIA (disyunción 7A)
     BEGIN
-        INSERT INTO GUIA VALUES (1, 'RTN-99999', 'LIC-TEST', 2, 200.00, 'Caracas');
+        INSERT INTO GUIA (id_usuario, nombre_completo, nro_rtn, cod_licencia, acreditacion_oficial,
+                          anos_trayectoria, tarifa_horaria, zona_asignada)
+        VALUES (1, 'Guía de Prueba', 'RTN-99999', 'LIC-TEST', 'INATUR', 2, 50.00, 'Caracas');
         RAISE EXCEPTION 'ERROR: RL-C05 no se disparó como se esperaba.';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C05] Disyunción 7A verificada: %', SQLERRM;
@@ -94,14 +98,75 @@ BEGIN
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C01] Inmutabilidad de credencial verificada: %', SQLERRM;
     END;
+
+    -- Caso Negativo RL-C06: contraseña débil (menos de 8 caracteres, sin números)
+    BEGIN
+        CALL sp_registrar_visitante('clave.debil@prueba.ve', 'corta', 'Cedula', '30999888',
+             'Clave', 'Débil', 'Venezuela', 'Español', '+58 414 0000000', NULL, 'Ninguna', v_id);
+        RAISE EXCEPTION 'ERROR: RL-C06 no se disparó como se esperaba.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C06] Política de contraseñas verificada: %', SQLERRM;
+    END;
+
+    -- Caso Negativo RL-C05 (totalidad): un USUARIO sin subclase no puede confirmarse
+    BEGIN
+        INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
+        VALUES ('sin.subclase@prueba.ve', fn_hash_clave('ClavePrueba1'), 'Visitante');
+        SET CONSTRAINTS ALL IMMEDIATE;  -- fuerza ahora la verificación diferida del COMMIT
+        RAISE EXCEPTION 'ERROR: la totalidad RL-C05 no se disparó como se esperaba.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C05] Totalidad 7A verificada: %', SQLERRM;
+    END;
+
+    -- Caso Negativo RL-C07: guía registrado sin ningún idioma
+    BEGIN
+        CALL sp_registrar_guia('sin.idioma@prueba.ve', 'ClavePrueba1', 'Guía Sin Idioma', 'RTN-77777',
+             'MPPTT-GUIA-7777', 'INATUR', 1::SMALLINT, 30.00, 'Caracas', ARRAY[]::TEXT[], ARRAY[]::TEXT[], v_id);
+        SET CONSTRAINTS ALL IMMEDIATE;
+        RAISE EXCEPTION 'ERROR: RL-C07 no se disparó como se esperaba.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C07] Guía sin idioma rechazado: %', SQLERRM;
+    END;
+END
+$$;
+
+-- Pruebas de autenticación por identificador + contraseña (fn_autenticar_actor)
+DO $$
+DECLARE
+    v_rol TEXT;
+    v_cnt INTEGER;
+BEGIN
+    SELECT rol_bd INTO v_rol FROM fn_autenticar_actor('Visitante', '29451022', 'Cedula', 'RutasVzla#2026');
+    IF v_rol IS DISTINCT FROM 'rol_visitante' THEN
+        RAISE EXCEPTION 'ERROR: el inicio de sesión válido del visitante falló.';
+    END IF;
+    RAISE NOTICE '[OK Javier AUTH] Visitante con cédula y clave correcta entra con %', v_rol;
+
+    SELECT rol_bd INTO v_rol FROM fn_autenticar_actor('Guia', 'RTN-00412', 'MPPTT-GUIA-8821', 'RutasVzla#2026');
+    IF v_rol IS DISTINCT FROM 'rol_guia' THEN
+        RAISE EXCEPTION 'ERROR: el inicio de sesión válido del guía falló.';
+    END IF;
+    RAISE NOTICE '[OK Javier AUTH] Guía con RTN + licencia entra con %', v_rol;
+
+    SELECT COUNT(*) INTO v_cnt FROM fn_autenticar_actor('Visitante', '29451022', 'Cedula', 'ClaveIncorrecta1');
+    IF v_cnt <> 0 THEN
+        RAISE EXCEPTION 'ERROR: se aceptó una contraseña incorrecta.';
+    END IF;
+    RAISE NOTICE '[OK Javier AUTH] Contraseña incorrecta rechazada';
+
+    SELECT COUNT(*) INTO v_cnt FROM fn_autenticar_actor('Visitante', '24567890', 'Cedula', 'RutasVzla#2026');
+    IF v_cnt <> 0 THEN
+        RAISE EXCEPTION 'ERROR: una cuenta suspendida inició sesión.';
+    END IF;
+    RAISE NOTICE '[OK Javier AUTH] Cuenta suspendida no puede iniciar sesión';
 END
 $$;
 
 -- Prueba transaccional de Stored Procedures de Javier Bonilla (con ROLLBACK)
 BEGIN;
     CALL sp_registrar_visitante(
-        'prueba.visitante@ucab.edu.ve', '+58-414-0001122', 'V-30111222',
-        'Usuario Prueba EER', 'Venezuela', 'Español', 'O+', 'Ninguna'
+        'prueba.visitante@ucab.edu.ve', 'ClavePrueba#1', 'Cedula', '30111222',
+        'Usuario', 'Prueba EER', 'Venezuela', 'Español', '+58 414 0001122', 'O+', 'Ninguna', NULL
     );
     CALL sp_emitir_credencial(
         1, 'f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9'
