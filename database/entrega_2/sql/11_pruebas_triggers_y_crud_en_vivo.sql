@@ -107,6 +107,26 @@ BEGIN
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C06] Política de contraseñas verificada: %', SQLERRM;
     END;
+
+    -- Caso Negativo RL-C05 (totalidad): un USUARIO sin subclase no puede confirmarse
+    BEGIN
+        INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
+        VALUES ('sin.subclase@prueba.ve', fn_hash_clave('ClavePrueba1'), 'Visitante');
+        SET CONSTRAINTS ALL IMMEDIATE;  -- fuerza ahora la verificación diferida del COMMIT
+        RAISE EXCEPTION 'ERROR: la totalidad RL-C05 no se disparó como se esperaba.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C05] Totalidad 7A verificada: %', SQLERRM;
+    END;
+
+    -- Caso Negativo RL-C07: guía registrado sin ningún idioma
+    BEGIN
+        CALL sp_registrar_guia('sin.idioma@prueba.ve', 'ClavePrueba1', 'Guía Sin Idioma', 'RTN-77777',
+             'MPPTT-GUIA-7777', 'INATUR', 1::SMALLINT, 30.00, 'Caracas', ARRAY[]::TEXT[], ARRAY[]::TEXT[], v_id);
+        SET CONSTRAINTS ALL IMMEDIATE;
+        RAISE EXCEPTION 'ERROR: RL-C07 no se disparó como se esperaba.';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C07] Guía sin idioma rechazado: %', SQLERRM;
+    END;
 END
 $$;
 
