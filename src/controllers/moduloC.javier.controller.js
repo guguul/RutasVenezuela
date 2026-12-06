@@ -232,6 +232,12 @@ exports.getCredenciales = handleAsync(async (req, res) => {
   res.json({ ok: true, ...result });
 });
 
+// Hitos que se pueden reservar con un pase (para el formulario de compra).
+exports.getHitosConPase = handleAsync(async (req, res) => {
+  const data = await model.listarHitosConPase(rolDe(req));
+  res.json({ ok: true, data });
+});
+
 // Compra de un pase: siempre a nombre del visitante de la sesión.
 exports.postCredencial = handleAsync(async (req, res) => {
   const op = operadorDe(req);

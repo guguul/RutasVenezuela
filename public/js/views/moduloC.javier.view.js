@@ -10,6 +10,10 @@
  *      guías, comercios e instituciones.
  *   3. Catálogo de servicios comerciales (cada comercio gestiona los suyos) y
  *      CC-09 (servicios a lo largo de una ruta).
+ *   4. CRUD-06: pases digitales. El visitante compra y cancela los suyos, el
+ *      guía o comercio los canjea en el punto de acceso, cualquiera verifica un
+ *      código (CC-06) y el administrador y la institución ven todos.
+ *   5. Reportes REP-02 (resumen y detalle) y REP-05 con descarga CSV y PDF.
  *
  * Con sesión, el Módulo C opera con el rol de PostgreSQL del actor; sin sesión,
  * con el rol del selector "Rol Activo RBAC", igual que el resto de la aplicación.
@@ -29,6 +33,9 @@ const ModuloCView = {
   estadoComercios: { page: 1, limit: 5, sortBy: 'nombre', sortDir: 'ASC', q: '', categoria: '' },
   estadoActores: { page: 1, limit: 8, sortBy: 'id_usuario', sortDir: 'ASC', q: '', tipo_usuario: '', estado_cuenta: '' },
   estadoServicios: { page: 1, limit: 8, sortBy: 'codigo', sortDir: 'ASC', q: '', tipologia: '', id_comercio: '' },
+  estadoPases: { page: 1, limit: 8, sortBy: 'visita', sortDir: 'DESC', q: '', estado: '' },
+  tipoReserva: 'Hito',
+  reporte: 'rep02',
 
   // Perfiles de acceso (fn_autenticar_actor).
   perfiles: {
@@ -66,6 +73,33 @@ const ModuloCView = {
 
   bs(monto) {
     return `Bs ${Number(monto).toFixed(2)}`;
+  },
+
+  // Fecha y hora local "AAAA-MM-DD HH:MM" (las fechas llegan en formato ISO).
+  fecha(valor) {
+    if (!valor) return '-';
+    const d = new Date(valor);
+    if (Number.isNaN(d.getTime())) return this.esc(valor);
+    const dos = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${dos(d.getHours())}:${dos(d.getMinutes())}`;
+  },
+
+  // Descarga un reporte en CSV con el mismo rol (token o selector) con el que
+  // se consulta, así PostgreSQL decide también quién puede exportarlo.
+  async descargarCsv(url, archivo) {
+    const headers = { 'x-pg-role': ApiClient.getRole() };
+    if (this.sesion) headers.Authorization = `Bearer ${this.sesion.token}`;
+    const res = await fetch(`${url}?format=csv`, { headers });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      const err = body.error || {};
+      throw new Error(err.type ? `[${err.code} — ${err.type}] ${err.message}` : err.message || 'No se pudo descargar el CSV.');
+    }
+    const enlace = document.createElement('a');
+    enlace.href = URL.createObjectURL(await res.blob());
+    enlace.download = archivo;
+    enlace.click();
+    URL.revokeObjectURL(enlace.href);
   },
 
   // Peticiones del Módulo C: con sesión se envía el token y el servidor usa el
@@ -156,9 +190,14 @@ const ModuloCView = {
         <button data-sub="sesion">Inicio de Sesión y Mi Cuenta</button>
         <button data-sub="actores">CRUD-05: Actores y Directorios (CC-05)</button>
         <button data-sub="servicios">Servicios Comerciales y CC-09</button>
+        <button data-sub="pases">CRUD-06: Pases Digitales (CC-06)</button>
+        <button data-sub="reportes">Reportes REP-02 y REP-05</button>
       </div>
       <p id="cEstadoSesion" style="font-size:0.85rem;color:var(--muted);margin:0 0 14px;"></p>
       <div id="cWorkspace"></div>
+      <style>
+        @media print { #cEstadoSesion { display: none; } }
+      </style>
     `;
     container.querySelectorAll('[data-sub]').forEach((btn) => {
       btn.onclick = () => this.cambiarSub(btn.dataset.sub);
@@ -182,7 +221,9 @@ const ModuloCView = {
     const secciones = {
       sesion: () => (this.sesion ? this.renderMiCuenta() : this.renderAcceso()),
       actores: () => this.renderActores(),
-      servicios: () => this.renderServicios()
+      servicios: () => this.renderServicios(),
+      pases: () => this.renderPases(),
+      reportes: () => this.renderReportes()
     };
     secciones[sub]();
   },
@@ -944,6 +985,392 @@ const ModuloCView = {
               </tr>`).join('')}
           </tbody>
         </table>` : '<p>No hay servicios de esa tipología en las escalas de la ruta.</p>';
+    } catch (err) {
+      wrap.innerHTML = `<p style="color:var(--err);">${this.esc(err.message)}</p>`;
+    }
+  },
+
+  // ==========================================================================
+  // 4. CRUD-06: PASES DIGITALES (CC-06)
+  // ==========================================================================
+  renderPases() {
+    const tipo = this.sesion ? this.sesion.actor.tipo_usuario : null;
+    const validador = tipo === 'Guia' || tipo === 'Comercio';
+    const p = this.estadoPases;
+    this.workspace().innerHTML = `
+      <div class="card" id="cCardVerificar">
+        <h2>CC-06: Verificar un Pase por su Código${validador ? ' y Canjearlo' : ''}</h2>
+        <p style="color:var(--muted);margin-top:0;">
+          ${validador
+            ? 'Punto de acceso: verifique el código y canjéelo. Solo lo canjea el validador asignado, el día de la visita y dentro del horario de atención (RL-C08).'
+            : 'Cualquiera puede comprobar si un pase es auténtico y si sigue vigente (fn_verificar_credencial).'}
+        </p>
+        <form id="cFormVerificar" class="toolbar">
+          <input name="codigo" placeholder="Código del pase (ej: RV-6D1A9F27)" required />
+          <button type="submit" class="btn-primary">Verificar (CC-06)</button>
+          ${validador ? '<button type="button" id="cBtnCanjear" class="btn-secondary">Canjear Pase</button>' : ''}
+        </form>
+        <div id="cResultadoVerificacion"></div>
+      </div>
+
+      ${tipo === 'Visitante' ? `
+        <div class="card">
+          <h2>Comprar Pase (sp_emitir_credencial)</h2>
+          <p style="color:var(--muted);margin-top:0;">
+            El pase sale a su nombre. Reserve un hito que exige pase o un servicio de un comercio aliado;
+            el servicio lo valida el comercio que lo ofrece.
+          </p>
+          <div class="toolbar">
+            <button type="button" data-reserva="Hito">Reservar Hito</button>
+            <button type="button" data-reserva="Servicio">Reservar Servicio</button>
+          </div>
+          <form id="cFormCompra" class="grid-form"></form>
+        </div>` : ''}
+
+      ${!validador ? `
+        <div class="card">
+          <h2>${tipo === 'Visitante' ? 'Mis Pases' : 'CRUD-06: Pases Emitidos — Administrador e Institución'}</h2>
+          <div class="toolbar">
+            <input id="cPaseQ" placeholder="Buscar por código o reserva..." value="${this.esc(p.q)}" />
+            <select id="cPaseEstado">
+              <option value="">Todos los estados</option>
+              ${this.opciones(['Emitida', 'Canjeada', 'Cancelada', 'Vencida'], p.estado)}
+            </select>
+            <button id="cPaseBuscar" class="btn-primary">Buscar</button>
+            ${!this.sesion ? '<button id="cBtnVencer" class="btn-outline">Vencer Pases Atrasados (sp_vencer_credenciales)</button>' : ''}
+          </div>
+          <div id="cPasesTabla"></div>
+        </div>` : ''}
+    `;
+
+    document.getElementById('cFormVerificar').onsubmit = (e) => {
+      e.preventDefault();
+      this.verificarPase(new FormData(e.target).get('codigo'));
+    };
+    if (validador) {
+      document.getElementById('cBtnCanjear').onclick = () => {
+        this.canjearPase(document.querySelector('#cFormVerificar [name="codigo"]').value);
+      };
+    }
+    if (tipo === 'Visitante') {
+      this.workspace().querySelectorAll('[data-reserva]').forEach((btn) => {
+        btn.onclick = () => {
+          this.tipoReserva = btn.dataset.reserva;
+          this.renderFormCompra();
+        };
+      });
+      this.renderFormCompra();
+    }
+    if (!validador) {
+      document.getElementById('cPaseBuscar').onclick = () => {
+        Object.assign(p, {
+          page: 1,
+          q: document.getElementById('cPaseQ').value,
+          estado: document.getElementById('cPaseEstado').value
+        });
+        this.cargarPases();
+      };
+      if (!this.sesion) document.getElementById('cBtnVencer').onclick = () => this.vencerPases();
+      this.cargarPases();
+    }
+  },
+
+  // El visitante ve solo sus pases; el administrador y la institución, todos.
+  cargarPases() {
+    const esVisitante = this.sesion && this.sesion.actor.tipo_usuario === 'Visitante';
+    const puedeCancelar = esVisitante || (!this.sesion && ApiClient.getRole() === 'rol_admin_bd');
+    return this.cargarTabla({
+      url: '/api/modulo-c/credenciales',
+      estado: this.estadoPases,
+      wrapId: 'cPasesTabla',
+      recargar: () => this.cargarPases(),
+      columnas: [['codigo', 'Código'], ['reserva', 'Reserva'], [null, 'Validador'], ['visita', 'Visita'],
+        [null, 'Personas'], ['monto', 'Monto'], ['estado', 'Estado'], [null, 'Canje'], [null, 'Acciones']],
+      fila: (r) => {
+        const codigo = this.esc(r.codigo_verificacion);
+        return `
+          <tr>
+            <td><strong>${codigo}</strong>${esVisitante ? '' : `<br><small>Visitante #${Number(r.id_usuario)}</small>`}</td>
+            <td>${this.esc(r.reserva)}<br><small>${this.esc(r.tipo_reserva)}</small></td>
+            <td>${this.esc(r.validador)}</td>
+            <td>${this.fecha(r.fecha_hora_visita)}</td>
+            <td>${this.esc(r.nro_beneficiarios)}</td>
+            <td>${this.bs(r.monto_abonado)}</td>
+            <td>${this.esc(r.estado_credencial)}</td>
+            <td>${this.fecha(r.fecha_hora_canje)}</td>
+            <td>
+              <button class="btn-outline" style="padding:3px 7px;font-size:0.75rem;" onclick="ModuloCView.verificarDesdeTabla('${codigo}')">Verificar</button>
+              ${puedeCancelar && r.estado_credencial === 'Emitida'
+                ? `<button class="btn-secondary" style="padding:3px 7px;font-size:0.75rem;" onclick="ModuloCView.cancelarPase('${codigo}')">Cancelar</button>`
+                : ''}
+            </td>
+          </tr>`;
+      }
+    });
+  },
+
+  // CC-06: muestra los datos del pase y si sigue vigente.
+  async verificarPase(codigo) {
+    const wrap = document.getElementById('cResultadoVerificacion');
+    try {
+      const { data } = await this.api(`/api/modulo-c/credenciales/${encodeURIComponent(String(codigo).trim())}/verificar`);
+      const filas = [
+        ['Código', data.codigo_verificacion], ['Visitante', data.visitante], ['Documento', data.documento],
+        ['Reserva', `${data.tipo_reserva}: ${data.reserva}`], ['Validador', data.validador],
+        ['Visita', this.fecha(data.fecha_hora_visita)], ['Beneficiarios', data.nro_beneficiarios],
+        ['Monto abonado', this.bs(data.monto_abonado)], ['Estado', data.estado_credencial]
+      ];
+      wrap.innerHTML = `
+        <p style="font-weight:700;color:${data.vigente ? 'var(--ok)' : 'var(--err)'};">
+          ${data.vigente ? 'Pase auténtico y vigente.' : `Pase auténtico, pero no vigente (estado "${this.esc(data.estado_credencial)}").`}
+        </p>
+        <table style="max-width:720px;">
+          <tbody>
+            ${filas.map(([k, v]) => `<tr><th style="cursor:default;">${k}</th><td>${this.esc(v)}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      `;
+    } catch (err) {
+      wrap.innerHTML = `<p style="color:var(--err);">${this.esc(err.message)}</p>`;
+    }
+  },
+
+  verificarDesdeTabla(codigo) {
+    document.querySelector('#cFormVerificar [name="codigo"]').value = codigo;
+    this.verificarPase(codigo);
+    document.getElementById('cCardVerificar').scrollIntoView({ behavior: 'smooth' });
+  },
+
+  // Canje en el punto de acceso (sp_canjear_credencial con el validador de la sesión).
+  async canjearPase(codigo) {
+    if (!String(codigo).trim()) {
+      ApiClient.showAlert('Escriba el código del pase.', true);
+      return;
+    }
+    try {
+      const res = await this.api(`/api/modulo-c/credenciales/${encodeURIComponent(String(codigo).trim())}/canjear`, { method: 'POST' });
+      ApiClient.showAlert(`Pase ${res.codigo_verificacion} canjeado.`);
+      this.verificarPase(codigo);
+    } catch (err) {
+      ApiClient.showAlert(err.message, true);
+    }
+  },
+
+  async cancelarPase(codigo) {
+    if (!confirm(`¿Cancelar el pase ${codigo}?`)) return;
+    try {
+      await this.api(`/api/modulo-c/credenciales/${encodeURIComponent(codigo)}/cancelar`, { method: 'POST' });
+      ApiClient.showAlert(`Pase ${codigo} cancelado.`);
+      this.cargarPases();
+    } catch (err) {
+      ApiClient.showAlert(err.message, true);
+    }
+  },
+
+  async vencerPases() {
+    try {
+      const res = await this.api('/api/modulo-c/credenciales/vencer', { method: 'POST' });
+      ApiClient.showAlert(`${res.vencidas} pase(s) pasaron a "Vencida".`);
+      this.cargarPases();
+    } catch (err) {
+      ApiClient.showAlert(err.message, true);
+    }
+  },
+
+  // Formulario de compra: hito (con su validador) o servicio (lo valida su comercio).
+  async renderFormCompra() {
+    this.workspace().querySelectorAll('[data-reserva]').forEach((btn) => {
+      btn.className = btn.dataset.reserva === this.tipoReserva ? 'btn-primary' : 'btn-outline';
+    });
+    const form = document.getElementById('cFormCompra');
+    form.innerHTML = '<p>Cargando opciones...</p>';
+    const comunes = `
+      ${this.campo('Fecha y hora de la visita', '<input name="fecha_hora_visita" type="datetime-local" required />')}
+      ${this.campo('Beneficiarios', '<input name="nro_beneficiarios" type="number" min="1" value="1" required />')}
+      ${this.campo('Monto abonado (Bs)', '<input name="monto_abonado" type="number" min="0" step="0.01" required />')}`;
+
+    try {
+      if (this.tipoReserva === 'Hito') {
+        const [hitos, guias, comercios] = await Promise.all([
+          this.api('/api/modulo-c/hitos/con-pase'),
+          this.api('/api/modulo-c/guias/directorio?limit=50&sortBy=nombre'),
+          this.api('/api/modulo-c/comercios/directorio?limit=50&sortBy=nombre')
+        ]);
+        form.innerHTML = `
+          ${this.campo('Hito que exige pase', `<select name="id_hito" required>
+            ${hitos.data.map((h) => `<option value="${Number(h.id_hito)}">${this.esc(h.nombre)} — ${this.esc(h.ubicacion)}</option>`).join('')}
+          </select>`)}
+          ${this.campo('Quién valida el pase', `<select name="validador" required>
+            <optgroup label="Guías">
+              ${guias.data.map((g) => `<option value="guia:${Number(g.id_usuario)}">${this.esc(g.nombre_completo)}</option>`).join('')}
+            </optgroup>
+            <optgroup label="Comercios aliados">
+              ${comercios.data.map((c) => `<option value="comercio:${Number(c.id_usuario)}">${this.esc(c.razon_social)}</option>`).join('')}
+            </optgroup>
+          </select>`)}
+          ${comunes}
+          <button type="submit" class="btn-primary">Comprar Pase</button>
+        `;
+      } else {
+        const servicios = await this.api('/api/modulo-c/servicios?limit=50&sortBy=nombre');
+        form.innerHTML = `
+          ${this.campo('Servicio', `<select name="codigo_servicio" required>
+            ${servicios.data.map((s) => `<option value="${this.esc(s.codigo_servicio)}">${this.esc(s.nombre_servicio)} — ${this.esc(s.razon_social)} (${this.bs(s.precio_referencial_bs)})</option>`).join('')}
+          </select>`)}
+          ${comunes}
+          <button type="submit" class="btn-primary">Comprar Pase</button>
+        `;
+        // Monto sugerido: precio por persona con el descuento que da el pase.
+        const sugerirMonto = () => {
+          const s = servicios.data.find((x) => x.codigo_servicio === form.codigo_servicio.value);
+          if (!s) return;
+          const personas = Number(form.nro_beneficiarios.value) || 1;
+          form.monto_abonado.value = (s.precio_referencial_bs * personas * (1 - s.descuento_pct_con_pase / 100)).toFixed(2);
+        };
+        form.codigo_servicio.onchange = sugerirMonto;
+        form.nro_beneficiarios.oninput = sugerirMonto;
+        sugerirMonto();
+      }
+    } catch (err) {
+      form.innerHTML = `<p style="color:var(--err);">${this.esc(err.message)}</p>`;
+      return;
+    }
+
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const datos = Object.fromEntries(new FormData(e.target).entries());
+      if (datos.validador) {
+        const [rol, id] = datos.validador.split(':');
+        datos[rol === 'guia' ? 'id_guia_validador' : 'id_comercio_validador'] = id;
+        delete datos.validador;
+      }
+      try {
+        const res = await this.api('/api/modulo-c/credenciales', { method: 'POST', body: JSON.stringify(datos) });
+        ApiClient.showAlert(`Pase comprado. Su código de verificación es ${res.codigo_verificacion}.`);
+        this.cargarPases();
+        this.verificarDesdeTabla(res.codigo_verificacion);
+      } catch (err) {
+        ApiClient.showAlert(err.message, true);
+      }
+    };
+  },
+
+  // ==========================================================================
+  // 5. REPORTES REP-02 Y REP-05 (CSV y PDF)
+  // ==========================================================================
+  REPORTES: {
+    rep02: {
+      titulo: 'REP-02: Redención de Pases por Hito y Servicio',
+      descripcion: 'Pases emitidos, vigentes, canjeados, cancelados y vencidos por reserva, con personas atendidas, monto facturado y tasa de redención; subtotal por tipo de reserva y total general (ROLLUP). Vista vw_rep02_redencion_credenciales.',
+      url: '/api/modulo-c/reportes/rep02',
+      archivo: 'REP02_redencion_pases.csv'
+    },
+    rep02det: {
+      titulo: 'REP-02: Detalle de Pases Emitidos',
+      descripcion: 'Un renglón por pase, del más reciente al más antiguo, con su titular, validador, visita, monto y estado. Vista vw_rep02_detalle_credenciales.',
+      url: '/api/modulo-c/reportes/rep02/detalle',
+      archivo: 'REP02_detalle_pases.csv'
+    },
+    rep05: {
+      titulo: 'REP-05: Monitoreo de Comercios Aliados y Servicios',
+      descripcion: 'Por comercio activo: datos de operación, servicios ofertados, tipologías, tarifa promedio y experiencias promocionales activas. Vista vw_rep05_monitoreo_comercios_y_servicios.',
+      url: '/api/modulo-c/reportes/rep05',
+      archivo: 'REP05_monitoreo_comercios.csv'
+    }
+  },
+
+  // Encabezados de las columnas de las vistas (las demás se muestran tal cual,
+  // cambiando "_" por espacios).
+  ETIQUETAS: {
+    monto_facturado_bs: 'Monto facturado (Bs)',
+    tasa_redencion_pct: 'Tasa de redención (%)',
+    codigo_verificacion: 'Código',
+    fecha_hora_visita: 'Visita',
+    nro_beneficiarios: 'Personas',
+    monto_abonado: 'Monto (Bs)',
+    estado_credencial: 'Estado',
+    fecha_hora_canje: 'Canje',
+    id_usuario: 'ID',
+    rif_comercio: 'RIF',
+    razon_social: 'Razón social',
+    categoria_comercial: 'Categoría',
+    aforo_max: 'Aforo máx.',
+    num_permiso_sanitario: 'Permiso sanitario',
+    horario_atencion: 'Horario',
+    total_servicios_ofertados: 'Servicios',
+    tipologias_ofertadas: 'Tipologías',
+    tarifa_promedio_bs: 'Tarifa promedio (Bs)',
+    experiencias_promocionales_activas: 'Experiencias activas'
+  },
+
+  renderReportes() {
+    this.workspace().innerHTML = `
+      <div class="card">
+        <div class="toolbar">
+          <button data-rep="rep02">REP-02: Resumen</button>
+          <button data-rep="rep02det">REP-02: Detalle de Pases</button>
+          <button data-rep="rep05">REP-05: Comercios y Servicios</button>
+          <button id="cBtnCsv" class="btn-outline">Descargar CSV</button>
+          <button id="cBtnPdf" class="btn-outline">Imprimir / Exportar PDF</button>
+        </div>
+        <h2 id="cTituloReporte"></h2>
+        <p id="cInfoReporte" style="color:var(--muted);margin-top:0;font-size:0.85rem;"></p>
+        <div id="cTablaReporte"></div>
+      </div>
+    `;
+
+    this.workspace().querySelectorAll('[data-rep]').forEach((btn) => {
+      btn.onclick = () => {
+        this.reporte = btn.dataset.rep;
+        this.cargarReporte();
+      };
+    });
+    document.getElementById('cBtnCsv').onclick = () => {
+      const rep = this.REPORTES[this.reporte];
+      this.descargarCsv(rep.url, rep.archivo).catch((err) => ApiClient.showAlert(err.message, true));
+    };
+    // El PDF se obtiene con "Guardar como PDF" del diálogo de impresión; la hoja
+    // de estilos oculta la barra superior, las pestañas y los botones.
+    document.getElementById('cBtnPdf').onclick = () => window.print();
+
+    this.cargarReporte();
+  },
+
+  async cargarReporte() {
+    const rep = this.REPORTES[this.reporte];
+    this.workspace().querySelectorAll('[data-rep]').forEach((btn) => {
+      btn.className = btn.dataset.rep === this.reporte ? 'btn-primary' : 'btn-outline';
+    });
+    const quien = this.sesion ? `${this.sesion.actor.nombre_mostrar} (${this.sesion.actor.rol_bd})` : ApiClient.getRole();
+    document.getElementById('cTituloReporte').textContent = rep.titulo;
+    document.getElementById('cInfoReporte').innerHTML =
+      `${this.esc(rep.descripcion)}<br>Generado el ${this.fecha(new Date())} con el rol de ${this.esc(quien)}.`;
+
+    const wrap = document.getElementById('cTablaReporte');
+    try {
+      const { data } = await this.api(rep.url);
+      if (!data.length) {
+        wrap.innerHTML = '<p>Sin registros para este reporte.</p>';
+        return;
+      }
+      const columnas = Object.keys(data[0]);
+      const titulo = (c) => this.ETIQUETAS[c] || c.replace(/_/g, ' ').replace(/^./, (l) => l.toUpperCase());
+      const celda = (c, v) => (c.startsWith('fecha') ? this.fecha(v) : this.esc(v ?? '-'));
+      wrap.innerHTML = `
+        <table>
+          <thead><tr>${columnas.map((c) => `<th style="cursor:default;">${titulo(c)}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${data.map((r) => {
+              // Subtotales y total general del ROLLUP en negrita.
+              const total = Object.values(r).some((v) => /^(Subtotal|TOTAL)/.test(String(v)));
+              return `<tr${total ? ' style="font-weight:700;background:#f8fafc;"' : ''}>
+                ${columnas.map((c) => `<td>${celda(c, r[c])}</td>`).join('')}
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+        <p style="font-size:0.8rem;color:var(--muted);">${data.length} filas.</p>
+      `;
     } catch (err) {
       wrap.innerHTML = `<p style="color:var(--err);">${this.esc(err.message)}</p>`;
     }

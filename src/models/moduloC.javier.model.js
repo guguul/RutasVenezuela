@@ -500,6 +500,22 @@ async function listarCredenciales({ q = '', estado = '', ...opciones }, id_visit
   return resultado(rows, pag);
 }
 
+// Hitos que el visitante puede reservar: exigen pase (no son de libre acceso)
+// y están operativos (RL-C10).
+async function listarHitosConPase(pgRole) {
+  const { rows } = await queryWithRole(
+    `SELECT id_hito, nombre,
+            nombre_par || ' (' || nombre_mun || ', ' || cod_estado || ')' AS ubicacion
+       FROM HITO
+      WHERE es_libre_acceso = FALSE
+        AND estado_op = 'Operativo'
+      ORDER BY nombre`,
+    [],
+    pgRole
+  );
+  return rows;
+}
+
 // El visitante compra un pase a su nombre. Reserva un hito (id_hito) o un
 // servicio (codigo_servicio); el procedimiento valida las reglas y devuelve
 // el código de verificación.
@@ -591,6 +607,7 @@ module.exports = {
   eliminarServicio,
   serviciosEnRuta,
   listarCredenciales,
+  listarHitosConPase,
   emitirCredencial,
   cancelarCredencial,
   canjearCredencial,

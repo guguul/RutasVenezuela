@@ -37,6 +37,7 @@ router.get('/rutas/:id_ruta/servicios', ctrl.getServiciosEnRuta);
 // CRUD-06: credenciales de acceso (pases) y CC-06
 router.get('/credenciales', ctrl.getCredenciales);
 router.post('/credenciales', ctrl.postCredencial);
+router.get('/hitos/con-pase', ctrl.getHitosConPase);
 router.post('/credenciales/vencer', ctrl.postVencerCredenciales);
 router.get('/credenciales/:codigo/verificar', ctrl.getVerificarCredencial);
 router.post('/credenciales/:codigo/cancelar', ctrl.postCancelarCredencial);
