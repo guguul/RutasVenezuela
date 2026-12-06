@@ -2,8 +2,8 @@
 -- PROYECTO: RutasVenezuela (INFO-02012 — UCAB)
 -- ARCHIVO: 03_ddl_tablas_modulo_c_javier.sql
 -- RESPONSABLE / AUTOR: Javier Bonilla (Módulo C)
--- VERSIÓN: 2.0 (Entrega 2) — alineada con el ERE del Módulo C entregado en la
---          Entrega 1 y con el enunciado del proyecto.
+-- VERSIÓN: 2.0 (Entrega 2) — alineada con el ERE corregido del Módulo C
+--          (database/entrega_2/ere) y con el enunciado del proyecto.
 -- DESCRIPCIÓN:
 --   * Jerarquía de actores (Opción 7A de Navathe): USUARIO como superclase
 --     disjunta y total de VISITANTE, GUIA, COMERCIO_ALIADO e INSTITUCION.
@@ -223,7 +223,7 @@ ALTER SEQUENCE seq_codigo_servicio OWNED BY SERVICIO_COMERCIAL.codigo_servicio;
 -- RL-C03: la visita programada no es anterior a la emisión.
 -- RL-C08: el canje ocurre el mismo día de la visita y no antes de la emisión
 --   (el horario de atención lo valida el trigger trg_rlc08_canje_en_horario).
--- fecha_emision no está en el ERE: se guarda para auditar y para REP-02.
+-- fecha_emision se agregó al ERE corregido para auditar y para REP-02.
 -- ----------------------------------------------------------------------------
 CREATE TABLE CREDENCIAL_ACCESO (
     codigo_verificacion VARCHAR(11)   NOT NULL,
