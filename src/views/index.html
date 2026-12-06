@@ -4,13 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RutasVenezuela — Plataforma OLTP MVC (INFO-02012 UCAB)</title>
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="/css/styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <h1>RutasVenezuela</h1>
-      <span class="badge">Arquitectura MVC • PostgreSQL 16</span>
+      <span class="badge">Arquitectura MVC • PostgreSQL 16 • 32 Tablas</span>
     </div>
     <div class="controls">
       <label for="roleSelect">Rol Activo RBAC:</label>
@@ -20,6 +21,7 @@
         <option value="rol_guia">rol_guia (Guía / Baquiano)</option>
         <option value="rol_comercio">rol_comercio (Comercio Aliado)</option>
         <option value="rol_visitante">rol_visitante (Turista)</option>
+        <option value="rol_anonimo">rol_anonimo (Público sin sesión)</option>
       </select>
       <span id="dbStatus" class="status-pill">Verificando BD...</span>
       <a href="/mockups/rutas_venezuela_mockups.html" target="_blank" class="btn-secondary">Mockups Entrega 1</a>
@@ -27,12 +29,13 @@
   </header>
 
   <nav class="tabs" id="mainTabs">
-    <button class="tab active" data-tab="mod-ab">Módulos A y B — Gabriel (Hitos, RA y Rutas)</button>
-    <button class="tab" data-tab="mod-c">Módulo C — Javier Bonilla (Actores y Credenciales)</button>
-    <button class="tab" data-tab="mod-d">Módulo D — Marian Reverol (Incidencias y Experiencias)</button>
+    <button class="tab active" data-tab="mod-ab">Módulos A y B — Gabriel (Mapa, Hitos, RA 3D y Rutas)</button>
+    <button class="tab" data-tab="mod-c">Módulo C — Javier Bonilla (Actores, Servicios y Credenciales)</button>
+    <button class="tab" data-tab="mod-d">Módulo D — Marian Reverol (Incidencias, Prórrogas y Experiencias)</button>
     <button class="tab" data-tab="reportes">Centro de Reportes (REP-01 a REP-05)</button>
   </nav>
 
+  <div id="rbacBanner" class="rbac-banner"></div>
   <div id="alertBox" class="alert hidden"></div>
 
   <main class="container">
@@ -46,7 +49,12 @@
     UCAB — Sistemas de Bases de Datos (INFO-02012) • Equipo: Gabriel (Mód. A/B), Javier Bonilla (Mód. C), Marian Reverol (Mód. D)
   </footer>
 
+  <script src="/vendor/leaflet/leaflet.js"></script>
   <script src="/js/api.js"></script>
+  <script src="/js/rbacBanner.js"></script>
+  <script src="/js/data/venezuela_geo.js"></script>
+  <script src="/js/views/mapVenezuela.js"></script>
+  <script src="/js/views/arViewer.js"></script>
   <script src="/js/views/moduloAB.gabriel.view.js"></script>
   <script src="/js/views/moduloC.javier.view.js"></script>
   <script src="/js/views/moduloD.marian.view.js"></script>

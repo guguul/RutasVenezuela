@@ -20,12 +20,30 @@ async function listarIncidencias({
   limit = 8,
   sortBy = 'fecha_est_resolucion',
   sortDir = 'ASC'
-}) {
+}, pgRole = null) {
   const columnaOrden = ordenPermitido[sortBy] || 'i.fecha_est_resolucion';
   const direccion = String(sortDir).toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
   const desplazamiento = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
+  const sinPii = pgRole === 'rol_guia' || pgRole === 'rol_visitante';
 
-  const consulta = `
+  const consulta = sinPii
+    ? `
+    SELECT i.*, COALESCE(v.nombre_via, h.nombre) AS elemento_afectado,
+           CASE WHEN i.id_via IS NOT NULL THEN 'Vía' ELSE 'Hito' END AS tipo_afectado,
+           'Restringido (RBAC)'::TEXT AS email_reportante, u.tipo_usuario AS rol_reportante,
+           NULL::BIGINT AS total_prorrogas,
+           COUNT(*) OVER() AS total_registros
+      FROM INCIDENCIA i
+      JOIN USUARIO u ON u.id_usuario = i.id_usuario_reportante
+      LEFT JOIN VIA v ON v.id_via = i.id_via
+      LEFT JOIN HITO h ON h.id_hito = i.id_hito
+     WHERE ($1 = '' OR LOWER(i.num_reporte) LIKE LOWER('%' || $1 || '%') OR LOWER(i.narrativa) LIKE LOWER('%' || $1 || '%'))
+       AND ($2 = '' OR i.estado_incidencia = $2)
+       AND ($3 = '' OR i.nivel_severidad = $3)
+     ORDER BY ${columnaOrden} ${direccion}
+     LIMIT $4 OFFSET $5;
+  `
+    : `
     SELECT i.*, COALESCE(v.nombre_via, h.nombre) AS elemento_afectado,
            CASE WHEN i.id_via IS NOT NULL THEN 'Vía' ELSE 'Hito' END AS tipo_afectado,
            u.email AS email_reportante, u.tipo_usuario AS rol_reportante,
@@ -44,13 +62,13 @@ async function listarIncidencias({
      LIMIT $4 OFFSET $5;
   `;
 
-  const { rows: filas } = await pool.query(consulta, [
+  const { rows: filas } = await queryWithRole(consulta, [
     q.trim(),
     estado.trim(),
     severidad.trim(),
     Number(limit),
     desplazamiento
-  ]);
+  ], pgRole);
   const totalRegistros = filas.length ? Number(filas[0].total_registros) : 0;
 
   return {
@@ -82,10 +100,11 @@ async function crearIncidencia(datos, pgRole = 'rol_visitante') {
   }, pgRole);
 }
 
-async function listarProrrogas(numReporte) {
-  const { rows: filas } = await pool.query(
+async function listarProrrogas(numReporte, pgRole = null) {
+  const { rows: filas } = await queryWithRole(
     `SELECT * FROM PRORROGA WHERE num_reporte = $1 ORDER BY num_prorroga ASC`,
-    [numReporte]
+    [numReporte],
+    pgRole
   );
   return filas;
 }
@@ -112,7 +131,7 @@ async function cerrarIncidenciaInstitucional(numReporte, idEnte, pgRole = 'rol_i
 }
 
 // CRUD-07: experiencias promocionales (PK compuesta titulo_exp + fecha_activacion)
-async function listarExperiencias() {
+async function listarExperiencias(pgRole = null) {
   const consulta = `
     SELECT ep.*, ca.razon_social, r.nombre_ruta
       FROM EXPERIENCIA_PROMOCIONAL ep
@@ -120,7 +139,7 @@ async function listarExperiencias() {
       JOIN RUTA r ON r.id_ruta = ep.id_ruta
      ORDER BY ep.fecha_activacion DESC, ep.titulo_exp ASC;
   `;
-  const { rows: filas } = await pool.query(consulta);
+  const { rows: filas } = await queryWithRole(consulta, [], pgRole);
   return filas;
 }
 
@@ -158,7 +177,7 @@ async function eliminarExperiencia(titulo, fechaAct, pgRole = 'rol_comercio') {
   }, pgRole);
 }
 
-async function listarExperienciasCC07() {
+async function listarExperienciasCC07(pgRole = null) {
   const consulta = `
     SELECT ep.codigo_promocional, ep.titulo_exp, ep.fecha_activacion, ca.razon_social,
            sc.nombre_servicio, sc.precio_referencial_bs, sc.descuento_pct_con_pase,
@@ -169,13 +188,23 @@ async function listarExperienciasCC07() {
      WHERE CURRENT_DATE BETWEEN ep.fecha_activacion AND ep.fecha_vencimiento
      ORDER BY ep.codigo_promocional, precio_final_pase_bs ASC;
   `;
-  const { rows: filas } = await pool.query(consulta);
+  const { rows: filas } = await queryWithRole(consulta, [], pgRole);
   return filas;
 }
 
 // CRUD-09: evaluaciones de rutas o hitos
-async function listarEvaluaciones() {
-  const consulta = `
+async function listarEvaluaciones(pgRole = null) {
+  const anonimizarVisitante = pgRole === 'rol_guia' || pgRole === 'rol_visitante';
+  const consulta = anonimizarVisitante
+    ? `
+    SELECT ev.*, ('Visitante #' || ev.id_usuario_visitante) AS visitante,
+           COALESCE('Ruta: ' || r.nombre_ruta, 'Hito: ' || h.nombre) AS destino
+      FROM EVALUACION ev
+      LEFT JOIN RUTA r ON r.id_ruta = ev.id_ruta
+      LEFT JOIN HITO h ON h.id_hito = ev.id_hito
+     ORDER BY ev.codigo_resena DESC;
+  `
+    : `
     SELECT ev.*, v.nombre_completo AS visitante,
            COALESCE('Ruta: ' || r.nombre_ruta, 'Hito: ' || h.nombre) AS destino
       FROM EVALUACION ev
@@ -184,7 +213,7 @@ async function listarEvaluaciones() {
       LEFT JOIN HITO h ON h.id_hito = ev.id_hito
      ORDER BY ev.codigo_resena DESC;
   `;
-  const { rows: filas } = await pool.query(consulta);
+  const { rows: filas } = await queryWithRole(consulta, [], pgRole);
   return filas;
 }
 
@@ -208,7 +237,7 @@ async function crearEvaluacion(datos, pgRole = 'rol_visitante') {
   }, pgRole);
 }
 
-async function listarEvaluacionesCC08() {
+async function listarEvaluacionesCC08(pgRole = null) {
   const consulta = `
     SELECT COALESCE('Ruta: ' || r.nombre_ruta, 'Hito: ' || h.nombre) AS destino_evaluado,
            COUNT(*) AS total_resenas_verificadas,
@@ -221,16 +250,38 @@ async function listarEvaluacionesCC08() {
      GROUP BY COALESCE('Ruta: ' || r.nombre_ruta, 'Hito: ' || h.nombre)
      ORDER BY promedio_estrellas DESC, promedio_seguridad DESC;
   `;
-  const { rows: filas } = await pool.query(consulta);
+  const { rows: filas } = await queryWithRole(consulta, [], pgRole);
   return filas;
 }
 
-async function obtenerResumenReputacion(tipoObj, idObj) {
-  const { rows: filas } = await pool.query(
+async function obtenerResumenReputacion(tipoObj, idObj, pgRole = null) {
+  const { rows: filas } = await queryWithRole(
     `SELECT * FROM fn_resumen_reputacion_destino($1, $2)`,
-    [tipoObj, Number(idObj)]
+    [tipoObj, Number(idObj)],
+    pgRole
   );
   return filas[0] || null;
+}
+
+async function safeQueryRole(sql, pgRole) {
+  try {
+    const { rows } = await queryWithRole(sql, [], pgRole);
+    return rows;
+  } catch (err) {
+    if (err.code === '42501') return [];
+    throw err;
+  }
+}
+
+async function obtenerCatalogosModuloD(pgRole = null) {
+  const [rutas, hitos, vias, comercios, instituciones] = await Promise.all([
+    safeQueryRole(`SELECT id_ruta, nombre_ruta, tipo_ruta FROM RUTA ORDER BY id_ruta`, pgRole),
+    safeQueryRole(`SELECT id_hito, nombre, estado_op FROM HITO ORDER BY id_hito`, pgRole),
+    safeQueryRole(`SELECT id_via, nombre_via, tipo_condicion FROM VIA ORDER BY id_via`, pgRole),
+    safeQueryRole(`SELECT ca.id_usuario, ca.razon_social FROM COMERCIO_ALIADO ca JOIN USUARIO u ON u.id_usuario = ca.id_usuario WHERE u.estado_cuenta = 'Activa' ORDER BY ca.razon_social`, pgRole),
+    safeQueryRole(`SELECT id_usuario, denominacion_oficial FROM INSTITUCION ORDER BY id_usuario`, pgRole)
+  ]);
+  return { rutas, hitos, vias, comercios, instituciones };
 }
 
 // Reportes del modulo usando el rol de PostgreSQL si viene en la peticion
@@ -258,6 +309,7 @@ module.exports = {
   crearEvaluacion,
   listarEvaluacionesCC08,
   obtenerResumenReputacion,
+  obtenerCatalogosModuloD,
   obtenerReporteREP03,
   obtenerReporteREP04
 };

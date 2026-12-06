@@ -67,10 +67,10 @@ Esto es exactamente lo que debe ejecutarse en una máquina limpia (computadora d
    *(Te pedirá la contraseña de `postgres` de esa máquina una sola vez si `pg_hba.conf` usa `scram-sha-256`).*
    **Salida esperada sin errores:**
    * Creación de **32 tablas** (`02`, `03`, `04`).
-   * Instalación de **18 funciones**, **11 Stored Procedures** y Triggers (`05`, `06`, `07`).
+   * Instalación de **24 funciones**, **15 Stored Procedures** y **33 Triggers** (`05`, `06`, `07`).
    * Creación de **6 roles** (`rol_admin_bd`, `rol_institucion`, `rol_guia`, `rol_comercio`, `rol_visitante`, `rol_anonimo`), **5 cuentas LOGIN** (`usr_admin_rv`, `usr_ipc_patrimonio`, `usr_guia_carlos`, `usr_comercio_cacao`, `usr_visitante_portal`) y **16 índices B+** (`08`).
-   * Carga de datos semilla en **30/30 tablas** (`09`).
-   * Creación de **5 vistas de reportes** (`vw_rep01` a `vw_rep05`) y ejecución de **CC-01 a CC-08** (`10`).
+   * Carga de datos semilla en **32/32 tablas** (`09`).
+   * Creación de **6 vistas de reportes** (`vw_rep01`, `vw_rep02` + detalle, `vw_rep03`, `vw_rep04`, `vw_rep05`) y ejecución de **CC-01 a CC-09** (`10`).
    * Mensajes `NOTICE: [OK ...]` de rechazo controlado `SQLSTATE P0001` para todos los triggers (`11`), cerrando con **`>>> INSTALACIÓN Y VERIFICACIÓN COMPLETADAS EXITOSAMENTE.`**
 4. **Volver a la raíz, arrancar el servidor y probar:**
    ```powershell
@@ -102,24 +102,20 @@ Esto es exactamente lo que debe ejecutarse en una máquina limpia (computadora d
 #### B. Trazabilidad de archivos en código (`RutasVenezuela/`)
 * **Base de Datos:** `02_ddl_tablas_modulo_ab_gabriel.sql` (19 tablas), `05_triggers_plpgsql_modulo_ab_gabriel.sql`, `09_datos_prueba_venezuela.sql` (Bloques 1 y 2), `10_consultas_complejas_y_reportes.sql` (`vw_rep01_matriz_intermodalidad`, `CC-01`..`CC-04`).
 * **Backend MVC:** `src/models/moduloAB.gabriel.model.js` → `src/controllers/moduloAB.gabriel.controller.js` → `src/routes/moduloAB.routes.js`.
-* **Frontend MVC:** `public/js/views/moduloAB.gabriel.view.js` (pestaña **`Módulos A y B — Gabriel (Hitos, RA y Rutas)`**).
+* **Frontend MVC:** `public/js/views/moduloAB.gabriel.view.js`, `public/js/views/mapVenezuela.js`, `public/js/views/arViewer.js` y `public/js/data/venezuela_geo.js` (pestaña **`Módulos A y B — Gabriel (Mapa, Hitos, RA 3D y Rutas)`**).
 
 #### C. Recorrido práctico paso a paso (Qué mostrar y qué ocurre en la BD)
-1. **`CRUD-01: Hitos y Ficha CC-01`:**
-   * Prueba buscar `"Panteón"`, ordenar haciendo clic en `Elevación` y usar `Anterior / Siguiente` → ejecuta `listarHitos()` con `COUNT(*) OVER()` y `ORDER BY` seguro por whitelist sobre `HITO` + `ESTADO`.
-   * Clic en **`Ficha CC-01`** → ejecuta `GET /api/modulo-ab/hitos/1/ficha-cc01` (`JOIN` de `HITO`, `ESTADO`, `HITO_CLASIFICADO_CATEGORIA`, `CATEGORIA_HITO`, `SECUENCIA_RUTA`, `RUTA` con `STRING_AGG`).
-   * Crea un hito en `Registrar Hito (SP)` → llama a `CALL sp_registrar_hito_con_horario(...)` insertando atómicamente en `HITO`, `HITO_CLASIFICADO_CATEGORIA` y `HITO_HORARIOS_VISITA`.
-   * Prueba `Borrado Lógico` → ejecuta `DELETE /api/modulo-ab/hitos/:id`, que NO hace `DELETE` físico, sino `UPDATE HITO SET estado_op = 'Cerrado permanente'` preservando la integridad referencial histórica.
-2. **`CRUD-02: Anclajes RA y Proyección CC-03`:**
-   * Intenta registrar un anclaje con `id_hito = 7` (Catedral de Coro, en estado `'Restauracion'`) → se dispara `trg_re02_hito_operativo_ra` (`fn_validar_hito_operativo_ra`) y la página muestra el rechazo `422 [P0001] RE-02`.
-   * Clic en **`Calcular Modelos en Radio`** → ejecuta `CC-03` llamando a `fn_calcular_distancia_3d_m()` sobre `NUMERIC` (aritmética euclidiana 3D pura sin PostGIS).
+1. **`CRUD-01: Mapa Real de Venezuela, Hitos y Ficha CC-01`:**
+   * En el mapa interactivo de Leaflet aparecen graficados los **11 hitos reales** de PostgreSQL (desde Caracas hasta Mérida, Coro, Bolívar y Carúpano) y las **7 paradas intermodales**, con botones de zoom por región y trazado geográfico de rutas. Haz clic sobre cualquier marcador en el mapa para abrir la **Ficha Detallada CC-01** de ese hito (horarios, eventos culturales, paradas cercanas `<= 500m`, anclajes RA, servicios de parroquia y reputación verificada).
+   * Registra un hito en `Registrar Hito (SP)` usando las listas desplegables dependientes (`Estado → Municipio → Parroquia`) → llama a `CALL sp_registrar_hito_con_horario(...)` e inserta en `HITO`, `HITO_CLASIFICADO_CATEGORIA` y `HITO_HORARIOS_VISITA`. También puedes gestionar `EVENTO_CULTURAL` y horarios adicionales.
+   * Prueba `Borrado Lógico` → ejecuta `DELETE /api/modulo-ab/hitos/:id` (`UPDATE HITO SET estado_op = 'Cerrado permanente'`).
+2. **`CRUD-02: Visor de Realidad Aumentada 3D Real (CC-03), Anclajes y Recursos 3D`:**
+   * Activa la cámara real (`WebRTC getUserMedia`, o usa el entorno geodésico 360°), elige un hito con los botones rápidos o usa tu GPS, gira la brújula y observa los modelos 3D proyectados en tiempo real usando telemetría live de `fn_calcular_distancia_3d_m()` (`CC-03`).
+   * Intenta registrar un anclaje con Hito `#7` (*Catedral de Santa Ana de Coro*, en `'Restauracion'`) → se dispara `trg_re02_hito_operativo_ra` (`RE-02`). En `RECURSO_3D`, intenta subir un `.obj` o `> 25 MB` para demostrar `RE-05`.
 3. **`CRUD-03: Rutas 7A, Secuencia XOR y CC-02`:**
-   * Prueba filtros, ordenamiento y paginado sobre `RUTA` + `LEFT JOIN RUTA_FIJA` / `RUTA_DINAMICA`.
-   * Clic en **`Ver Secuencia XOR`** → muestra `SECUENCIA_RUTA` donde cada fila tiene `id_hito` o `cod_terminal`, nunca ambos (`chk_secuencia_xor`, `RE-06`).
-   * Crea una ruta `Fija` o `Dinámica` con `id_hito_origen = 4` (Chacao) dejando `cod_estado_inicio = 'DC'` y `nombre_mun_inicio = 'Libertador'` → se dispara `trg_re07_inicio_ruta_municipio` (`RE-07`) rechazando la inconsistencia territorial. Luego corrige `id_hito_origen = 1` y verifica que `sp_crear_ruta_fija_inicial` / `sp_crear_ruta_dinamica_inicial` insertan en `RUTA`, en la subclase 7A y en las 2 escalas iniciales pasando los `CONSTRAINT TRIGGER DEFERRABLE` (`RE-10` y `RE-12`) al ejecutar `COMMIT`.
-4. **`CRUD-04: Red Vial, Modos y Paradas CC-04` + `REP-01`:**
-   * En el formulario `Agregar Modo a Vía`, deja `id_via = 5` (*Sendero Parque del Este*, `sendero_peatonal`) y selecciona `bus` → se dispara `trg_re15_modo_infra_insert` (`RE-15`) mostrando rechazo `422 [P0001]`.
-   * Ve a **`Centro de Reportes` → `REP-01 (Gabriel)`** → consulta `vw_rep01_matriz_intermodalidad` y prueba `Descargar CSV`.
+   * Prueba filtros, ordenamiento, paginado, **`Agregar Escala a Secuencia XOR`** (`RE-06`/`RE-10`), `sp_crear_ruta_fija_inicial`, `sp_crear_ruta_dinamica_inicial` (observando rechazo `RE-07` cuando el municipio de origen difiere del hito #1) y `CC-02`.
+4. **`CRUD-04: Red Vial, Conexiones, Modos y Paradas CC-04` + `REP-01`:**
+   * Crea vías, conecta dos vías en `VIA_CONECTA_VIA` (prueba `origen = destino` para demostrar `RE-09`), agrega modo `bus` a sendero peatonal (rechazo `RE-15`), alterna condición de vía y estado operativo de paradas (`RE-08`/`CC-04`), y vincula `HITO_PARADA_INMEDIATA` (`<= 500m` `RE-14`).
 
 ---
 
@@ -206,7 +202,7 @@ La profesora evalúa que cada integrante sepa **asociar lo que hace la interfaz 
    * **R:** El pase nace `'Emitida'` y pasa una sola vez a `'Canjeada'`, `'Cancelada'` o `'Vencida'` (`RL-C01`, trigger `trg_rlc01_transicion_credencial`), y sus datos no se modifican después de emitido. Los `CHECK` de `CREDENCIAL_ACCESO` exigen exactamente una reserva (hito o servicio) y exactamente un validador (guía o comercio) (`RL-C09`), y `trg_rlc08_canje_en_horario` solo deja canjear el día de la visita y dentro del horario. Nadie escribe directo en la tabla: se usan `sp_emitir_credencial`, `sp_cancelar_credencial` y `sp_canjear_credencial` (`SECURITY DEFINER`).
 
 8. **P (Javier): Cuando cambio el combo "Rol Activo RBAC" arriba en la página, ¿es solo visual o realmente lo valida PostgreSQL?**
-   * **R:** Lo valida directamente PostgreSQL. El frontend envía el header `x-pg-role` (en el Módulo C, si hay sesión iniciada, se usa el rol del actor), y en `src/config/db.js` (`withTransaction` y `queryWithRole`) el backend ejecuta `SET LOCAL ROLE <rol>` dentro de la transacción. Si `rol_visitante` intenta insertar en `PUNTO_ANCLAJE_RA` o consultar `vw_rep02_redencion_credenciales`, PostgreSQL lanza `SQLSTATE 42501` (`permission denied`) y el backend responde `HTTP 403`.
+   * **R:** Lo valida directamente PostgreSQL y la interfaz lo refleja al instante. Al cambiar el selector, `app.js` actualiza el **Panel de Seguridad PostgreSQL Activa (`rbacBanner.js`)** indicando qué operaciones permite/bloquea ese rol y recarga automáticamente la pestaña enviando `x-pg-role` (en Módulo C, si hay sesión iniciada, prevalece el rol del actor). En `src/config/db.js`, `withTransaction` y `queryWithRole` ejecutan `SET LOCAL ROLE <rol>` dentro de PostgreSQL: por ejemplo, al pasar a `rol_comercio`, Experiencias y `REP-05` cargan en `200 OK`, mientras que Anclajes RA, Incidencias, Evaluaciones y `REP-01`/`02`/`04` muestran `HTTP 403 [42501 — Permiso Denegado por Seguridad RBAC]`.
 
 9. **P (Marian): ¿Cómo quedó corregida `EXPERIENCIA_PROMOCIONAL` y por qué sigue estando en BCNF?**
    * **R:** Se eliminó `id_experiencia` y se definió la clave primaria compuesta `{titulo_exp, fecha_activacion}` (tanto en `modelo_ere_modulo_d.xml` como en `04_ddl_tablas_modulo_d_marian.sql`), conservando `codigo_promocional` como clave alterna `UNIQUE`. Como un mismo título puede lanzarse en fechas distintas con distinto precio/cupo, todos los atributos no primos dependen totalmente de la clave completa `{titulo_exp, fecha_activacion}` (`2FN`), sin transitividades (`3FN`), y ambos determinantes en `F` son superclaves (`BCNF`).
@@ -225,7 +221,7 @@ La profesora evalúa que cada integrante sepa **asociar lo que hace la interfaz 
 ## PARTE 4. CHECKLIST DE PRUEBA FINAL ANTES DE CONFIRMAR ENTREGA
 - [ ] PostgreSQL 16 corriendo y `00_master_rutas_venezuela.sql` ejecutado con exit code `0`.
 - [ ] `npm start` activo y píldora verde **`PostgreSQL OK (rutas_venezuela)`** visible en `http://localhost:3000`.
-- [ ] Gabriel probó `CRUD-01` (paginado/sort/búsqueda + `Ficha CC-01` + crear SP + borrado lógico), `CRUD-02` (rechazo `RE-02` + `CC-03`), `CRUD-03` (paginado/sort/filtros + `Secuencia XOR` + crear Ruta 7A + `CC-02`), `CRUD-04` (rechazo `RE-15` + `CC-04`) y `REP-01` + CSV.
+- [ ] Gabriel probó Mapa Real de Venezuela + clic en hitos -> `Ficha CC-01` + `CRUD-01`, Visor RA 3D WebRTC + `RE-02`/`RE-05` (`CRUD-02`), `CRUD-03` (`Secuencia XOR` + Ruta 7A + `CC-02`), `CRUD-04` (`RE-09`, `RE-14`, `RE-15`, `CC-04`) y `REP-01`.
 - [ ] Javier probó el inicio de sesión de los 4 actores, `CRUD-05` (paginado/sort/filtros + alta de Visitante/Guía/Comercio/Institución + `CC-05`), Servicios Comerciales + `CC-09`, `CRUD-06` (comprar, cancelar, verificar `CC-06` y canjear pases), `REP-02`/`REP-05` con CSV y PDF, y la prueba negativa RBAC cambiando el rol a `rol_visitante` (`403`).
 - [ ] Marian probó `CRUD-08` (paginado/sort/filtros + crear Incidencia XOR + rechazo `RL-D02` en prórroga + crear prórroga válida + cerrar como IPC), `CRUD-07` (crear Experiencia con PK compuesta), `CRUD-09` (`CC-08`) y `REP-03`/`REP-04`.
 - [ ] Exportación CSV e `Imprimir / Exportar PDF` probados en el Centro de Reportes.

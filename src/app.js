@@ -13,8 +13,9 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Capa Vista (Frontend MVC) y Mockups de Entrega 1
+// Capa Vista (Frontend MVC), Leaflet local y Mockups de Entrega 1
 app.use('/', express.static(path.join(__dirname, '..', 'public')));
+app.use('/vendor/leaflet', express.static(path.join(__dirname, '..', 'node_modules', 'leaflet', 'dist')));
 app.use('/mockups', express.static(path.join(__dirname, '..', 'mockups_entrega_1')));
 
 // Capa Controlador / API REST por Módulos (Gabriel, Javier, Marian)

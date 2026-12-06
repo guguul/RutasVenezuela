@@ -3,9 +3,9 @@
 Repositorio oficial del proyecto **RutasVenezuela** (*Cátedra de Sistemas de Bases de Datos — Dra. Marlene Goncalves*), consolidando los artefactos de la **Entrega 1** (Modelado ERE, LPO, Modelo Relacional y Mockups) y la **Entrega 2** (Normalización 1FN–BCNF, DDL/PL-pgSQL en PostgreSQL 16, Seguridad Total RBAC, Datos Semánticos y Aplicación Web MVC).
 
 ## Equipo y Responsabilidad Modular
-* **Gabriel** *(Líder Técnico — Módulos A y B)*: Territorio, Hitos Patrimoniales, Realidad Aumentada 3D, Rutas 7A, Secuencias XOR, Paradas Multimodales y Red Vial (`19 tablas`, `RE-01` a `RE-15`, `3 SPs`, `2 Funciones`, `CC-01`..`CC-04`, `REP-01`).
-* **Javier Bonilla** *(Módulo C y Seguridad Total)*: Actores 7A (`USUARIO` + 4 subclases, contraseñas bcrypt e inicio de sesión), Servicios Comerciales, Pases Digitales y Seguridad RBAC (`9 tablas`, `RL-C01` a `RL-C10`, `10 SPs`, `4 Funciones`, `6 Roles / 5 Cuentas LOGIN`, `CC-05`, `CC-06`, `CC-09`, `REP-02`, `REP-05`). Documentación: `docs/entrega_2/Documentacion_Tecnica_Modulo_C_Javier_Bonilla.md`.
-* **Marian Reverol** *(Módulo D)*: Experiencias Promocionales (clave compuesta `{titulo_exp, fecha_activacion}`), Incidencias XOR, Entidad Débil `PRORROGA` y Evaluaciones Antifraude (`4 tablas`, `RL-D01` a `RL-D05`, `2 SPs`, `1 Función`, `CC-07`..`CC-08`, `REP-03`, `REP-04`).
+* **Gabriel** *(Líder Técnico — Módulos A y B)*: Territorio, Mapa Interactivo Real de Venezuela (Leaflet + respaldo geodésico offline), Hitos Patrimoniales, Visor RA 3D WebRTC en tiempo real (`CC-03`), Rutas 7A, Secuencias XOR, Paradas Multimodales y Red Vial (`19 tablas`, `RE-01` a `RE-15`, `3 SPs`, `11 Funciones / 2 de negocio`, `CC-01`..`CC-04`, `REP-01`).
+* **Javier Bonilla** *(Módulo C y Seguridad Total)*: Actores 7A (`USUARIO` + 4 subclases, contraseñas bcrypt e inicio de sesión), `GUIA_IDIOMA`, `GUIA_ESPECIALIDAD`, Servicios Comerciales, Pases Digitales y Seguridad RBAC (`9 tablas`, `RL-C01` a `RL-C10`, `10 SPs`, `9 Funciones / 4 de negocio`, `6 Roles / 5 Cuentas LOGIN`, `CC-05`, `CC-06`, `CC-09`, `REP-02` + detalle, `REP-05`). Documentación: `docs/entrega_2/Documentacion_Tecnica_Modulo_C_Javier_Bonilla.md`.
+* **Marian Reverol** *(Módulo D)*: Experiencias Promocionales (clave compuesta `{titulo_exp, fecha_activacion}`), Incidencias XOR, Entidad Débil `PRORROGA` y Evaluaciones Antifraude (`4 tablas`, `RL-D01` a `RL-D05`, `2 SPs`, `4 Funciones / 1 de negocio`, `CC-07`..`CC-08`, `REP-03`, `REP-04`).
 
 ## Estructura del Repositorio (Arquitectura MVC)
 ```text
@@ -43,7 +43,7 @@ RutasVenezuela/
    cd database/entrega_2/sql
    psql -U postgres -d rutas_venezuela -f 00_master_rutas_venezuela.sql
    ```
-   *(Crea las 30 tablas, 14 índices B+, 11 Stored Procedures, Triggers PL/pgSQL, Roles/Cuentas RBAC, puebla las 30 tablas y ejecuta las pruebas de verificación).*
+   *(Crea las **32 tablas**, **16 índices B+**, **15 Stored Procedures**, **24 Funciones**, **33 Triggers PL/pgSQL**, **6 Roles / 5 Cuentas RBAC**, puebla las **32 tablas** y ejecuta las pruebas de verificación en vivo).*
 3. **Iniciar Aplicación Web MVC:**
    ```bash
    npm start

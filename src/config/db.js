@@ -23,7 +23,8 @@ const ALLOWED_ROLES = new Set([
   'rol_institucion',
   'rol_guia',
   'rol_comercio',
-  'rol_visitante'
+  'rol_visitante',
+  'rol_anonimo'
 ]);
 
 /**

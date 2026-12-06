@@ -5,6 +5,7 @@ const controladorD = require('../controllers/moduloD.marian.controller');
 const rutasModuloD = express.Router();
 
 // Incidencias y prorrogas (CRUD-08)
+rutasModuloD.get('/catalogos', controladorD.getCatalogos);
 rutasModuloD.get('/incidencias', controladorD.getIncidencias);
 rutasModuloD.post('/incidencias', controladorD.postIncidencia);
 rutasModuloD.get('/incidencias/:num_reporte/prorrogas', controladorD.getProrrogas);

@@ -5,8 +5,15 @@ const modeloD = require('../models/moduloD.marian.model');
 const { handleAsync, sendCsv } = require('./controllerUtils');
 
 // Incidencias y prorrogas
+exports.getCatalogos = handleAsync(async (req, res) => {
+  const rolPg = req.headers['x-pg-role'] || null;
+  const data = await modeloD.obtenerCatalogosModuloD(rolPg);
+  res.json({ ok: true, data });
+});
+
 exports.getIncidencias = handleAsync(async (req, res) => {
-  const resultado = await modeloD.listarIncidencias(req.query);
+  const rolPg = req.headers['x-pg-role'] || null;
+  const resultado = await modeloD.listarIncidencias(req.query, rolPg);
   res.json({ ok: true, ...resultado });
 });
 
@@ -17,7 +24,8 @@ exports.postIncidencia = handleAsync(async (req, res) => {
 });
 
 exports.getProrrogas = handleAsync(async (req, res) => {
-  const listaProrrogas = await modeloD.listarProrrogas(req.params.num_reporte);
+  const rolPg = req.headers['x-pg-role'] || null;
+  const listaProrrogas = await modeloD.listarProrrogas(req.params.num_reporte, rolPg);
   res.json({ ok: true, data: listaProrrogas });
 });
 
@@ -40,7 +48,8 @@ exports.postCerrarIncidencia = handleAsync(async (req, res) => {
 
 // Experiencias promocionales
 exports.getExperiencias = handleAsync(async (req, res) => {
-  const listaExp = await modeloD.listarExperiencias();
+  const rolPg = req.headers['x-pg-role'] || null;
+  const listaExp = await modeloD.listarExperiencias(rolPg);
   res.json({ ok: true, data: listaExp });
 });
 
@@ -62,13 +71,15 @@ exports.deleteExperiencia = handleAsync(async (req, res) => {
 });
 
 exports.getExperienciasCC07 = handleAsync(async (req, res) => {
-  const vigentes = await modeloD.listarExperienciasCC07();
+  const rolPg = req.headers['x-pg-role'] || null;
+  const vigentes = await modeloD.listarExperienciasCC07(rolPg);
   res.json({ ok: true, data: vigentes });
 });
 
 // Evaluaciones y reputacion
 exports.getEvaluaciones = handleAsync(async (req, res) => {
-  const listaEval = await modeloD.listarEvaluaciones();
+  const rolPg = req.headers['x-pg-role'] || null;
+  const listaEval = await modeloD.listarEvaluaciones(rolPg);
   res.json({ ok: true, data: listaEval });
 });
 
@@ -79,12 +90,14 @@ exports.postEvaluacion = handleAsync(async (req, res) => {
 });
 
 exports.getEvaluacionesCC08 = handleAsync(async (req, res) => {
-  const ranking = await modeloD.listarEvaluacionesCC08();
+  const rolPg = req.headers['x-pg-role'] || null;
+  const ranking = await modeloD.listarEvaluacionesCC08(rolPg);
   res.json({ ok: true, data: ranking });
 });
 
 exports.getResumenReputacion = handleAsync(async (req, res) => {
-  const resumen = await modeloD.obtenerResumenReputacion(req.params.tipo, req.params.id);
+  const rolPg = req.headers['x-pg-role'] || null;
+  const resumen = await modeloD.obtenerResumenReputacion(req.params.tipo, req.params.id, rolPg);
   res.json({ ok: true, data: resumen });
 });
 

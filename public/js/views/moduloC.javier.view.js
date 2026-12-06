@@ -66,9 +66,9 @@ const ModuloCView = {
     return lista.map((v) => `<option value="${v}" ${v === actual ? 'selected' : ''}>${v}</option>`).join('');
   },
 
-  // Campo con etiqueta para los formularios de modificación.
+  // Campo con etiqueta arriba para todos los formularios y filtros.
   campo(etiqueta, control) {
-    return `<label style="font-size:0.78rem;color:var(--muted);">${etiqueta}<br>${control}</label>`;
+    return `<div class="field"><label>${etiqueta}</label>${control}</div>`;
   },
 
   bs(monto) {
@@ -115,6 +115,7 @@ const ModuloCView = {
     this.sesion = sesion;
     if (sesion) sessionStorage.setItem(this.CLAVE_SESION, JSON.stringify(sesion));
     else sessionStorage.removeItem(this.CLAVE_SESION);
+    if (window.RbacBanner) window.RbacBanner.render();
   },
 
   // Encabezado ordenable: data-sort es la columna de la whitelist del backend.
@@ -257,24 +258,26 @@ const ModuloCView = {
           La contraseña debe tener al menos 8 caracteres con letras y números (RL-C06).
         </p>
         <form id="cFormRegistro" class="grid-form">
-          <input name="email" type="email" placeholder="Correo electrónico" required />
-          <input name="clave" type="password" placeholder="Contraseña" minlength="8" required />
-          <select name="tipo_doc">
-            <option value="Cedula">Cédula</option>
-            <option value="Pasaporte">Pasaporte</option>
-          </select>
-          <input name="num_doc" placeholder="Número de documento" required />
-          <input name="nombres" placeholder="Nombres" required />
-          <input name="apellidos" placeholder="Apellidos" required />
-          <input name="pais_origen" placeholder="País de origen" value="Venezuela" required />
-          <input name="idioma_nativo" placeholder="Idioma nativo" value="Español" required />
-          <input name="telefono_emergencia" placeholder="Teléfono de emergencia" required />
-          <select name="grupo_sanguineo">
-            <option value="">Grupo sanguíneo (opcional)</option>
-            ${this.opciones(this.GRUPOS_SANGUINEOS)}
-          </select>
-          <input name="necesidad_accesibilidad" placeholder="Necesidad de accesibilidad (opcional)" />
-          <button type="submit" class="btn-primary">Crear Cuenta de Visitante</button>
+          ${this.campo('Correo electrónico', '<input name="email" type="email" placeholder="ejemplo@correo.ve" required />')}
+          ${this.campo('Contraseña (mín. 8 caract., letras y números)', '<input name="clave" type="password" placeholder="RL-C06" minlength="8" required />')}
+          ${this.campo('Tipo de documento', `
+            <select name="tipo_doc">
+              <option value="Cedula">Cédula</option>
+              <option value="Pasaporte">Pasaporte</option>
+            </select>`)}
+          ${this.campo('Número de documento', '<input name="num_doc" placeholder="Ej. 29451022" required />')}
+          ${this.campo('Nombres', '<input name="nombres" placeholder="Nombres del visitante" required />')}
+          ${this.campo('Apellidos', '<input name="apellidos" placeholder="Apellidos del visitante" required />')}
+          ${this.campo('País de origen', '<input name="pais_origen" value="Venezuela" required />')}
+          ${this.campo('Idioma nativo', '<input name="idioma_nativo" value="Español" required />')}
+          ${this.campo('Teléfono de emergencia', '<input name="telefono_emergencia" placeholder="+58 414 0000000" required />')}
+          ${this.campo('Grupo sanguíneo (opcional)', `
+            <select name="grupo_sanguineo">
+              <option value="">(Sin especificar)</option>
+              ${this.opciones(this.GRUPOS_SANGUINEOS)}
+            </select>`)}
+          ${this.campo('Necesidad de accesibilidad (opcional)', '<input name="necesidad_accesibilidad" placeholder="Ej. Ninguna / Silla de ruedas" />')}
+          <div class="field-actions"><button type="submit" class="btn-primary">Crear Cuenta de Visitante</button></div>
         </form>
       </div>
     `;
@@ -312,8 +315,8 @@ const ModuloCView = {
       </div>
       <form id="cFormLogin" class="grid-form">
         ${this.camposIdentificador()}
-        <input name="clave" type="password" placeholder="Contraseña" required />
-        <button type="submit" class="btn-primary">Iniciar Sesión</button>
+        ${this.campo('Contraseña de acceso', '<input name="clave" type="password" placeholder="Contraseña" required />')}
+        <div class="field-actions"><button type="submit" class="btn-primary">Iniciar Sesión</button></div>
       </form>
     `;
 
@@ -336,16 +339,17 @@ const ModuloCView = {
   camposIdentificador() {
     const campos = {
       Visitante: `
-        <select name="identificador2">
-          <option value="Cedula">Cédula</option>
-          <option value="Pasaporte">Pasaporte</option>
-        </select>
-        <input name="identificador" placeholder="Número de documento" required />`,
+        ${this.campo('Tipo de documento', `
+          <select name="identificador2">
+            <option value="Cedula">Cédula</option>
+            <option value="Pasaporte">Pasaporte</option>
+          </select>`)}
+        ${this.campo('Número de documento', '<input name="identificador" placeholder="Ej. 29451022" required />')}`,
       Guia: `
-        <input name="identificador" placeholder="Número RTN (ej: RTN-00412)" required />
-        <input name="identificador2" placeholder="Licencia de guía (ej: MPPTT-GUIA-8821)" required />`,
-      Comercio: '<input name="identificador" placeholder="RIF del comercio (ej: J-40912834-1)" required />',
-      Institucion: '<input name="identificador" placeholder="RIF de la institución (ej: G-20004512-9)" required />'
+        ${this.campo('Número RTN', '<input name="identificador" placeholder="Ej. RTN-00412" required />')}
+        ${this.campo('Código de licencia', '<input name="identificador2" placeholder="Ej. MPPTT-GUIA-8821" required />')}`,
+      Comercio: this.campo('RIF del comercio aliado', '<input name="identificador" placeholder="Ej. J-40912834-1" required />'),
+      Institucion: this.campo('RIF de la institución', '<input name="identificador" placeholder="Ej. G-20004512-9" required />')
     };
     return campos[this.perfil];
   },
@@ -387,10 +391,10 @@ const ModuloCView = {
       <div class="card">
         <h2>Cambiar Contraseña (sp_cambiar_clave)</h2>
         <form id="cFormClave" class="grid-form">
-          <input name="clave_actual" type="password" placeholder="Contraseña actual" required />
-          <input name="clave_nueva" type="password" placeholder="Contraseña nueva (RL-C06)" minlength="8" required />
-          <input name="confirmacion" type="password" placeholder="Repita la contraseña nueva" required />
-          <button type="submit" class="btn-primary">Cambiar Contraseña</button>
+          ${this.campo('Contraseña actual', '<input name="clave_actual" type="password" required />')}
+          ${this.campo('Contraseña nueva (RL-C06)', '<input name="clave_nueva" type="password" minlength="8" required />')}
+          ${this.campo('Repita la contraseña nueva', '<input name="confirmacion" type="password" required />')}
+          <div class="field-actions"><button type="submit" class="btn-primary">Cambiar Contraseña</button></div>
         </form>
       </div>
     `;
@@ -437,10 +441,10 @@ const ModuloCView = {
       <div class="card">
         <h2>CC-05: Directorio de Guías (ranking por trayectoria y tarifa)</h2>
         <div class="toolbar">
-          <input id="cGuiaQ" placeholder="Buscar por nombre o zona..." value="${this.esc(g.q)}" />
-          <input id="cGuiaIdioma" placeholder="Idioma (ej: Inglés)" value="${this.esc(g.idioma)}" />
-          <input id="cGuiaTarifa" type="number" min="0" step="0.01" placeholder="Tarifa máxima (Bs/h)" value="${this.esc(g.tarifa_max)}" />
-          <button id="cGuiaBuscar" class="btn-primary">Buscar</button>
+          ${this.campo('Buscar nombre o zona', `<input id="cGuiaQ" placeholder="Nombre o zona..." value="${this.esc(g.q)}" />`)}
+          ${this.campo('Idioma', `<input id="cGuiaIdioma" placeholder="Ej. Inglés" value="${this.esc(g.idioma)}" />`)}
+          ${this.campo('Tarifa máxima (Bs/h)', `<input id="cGuiaTarifa" type="number" min="0" step="0.01" placeholder="Ej. 80.00" value="${this.esc(g.tarifa_max)}" />`)}
+          <div class="field-actions"><button id="cGuiaBuscar" class="btn-primary">Buscar</button></div>
         </div>
         <div id="cGuiasTabla"></div>
       </div>
@@ -448,12 +452,13 @@ const ModuloCView = {
       <div class="card">
         <h2>Directorio de Comercios Aliados</h2>
         <div class="toolbar">
-          <input id="cComercioQ" placeholder="Buscar por nombre o parroquia..." value="${this.esc(c.q)}" />
-          <select id="cComercioCategoria">
-            <option value="">Todas las categorías</option>
-            ${this.opciones(this.CATEGORIAS, c.categoria)}
-          </select>
-          <button id="cComercioBuscar" class="btn-primary">Buscar</button>
+          ${this.campo('Buscar comercio o parroquia', `<input id="cComercioQ" placeholder="Nombre o parroquia..." value="${this.esc(c.q)}" />`)}
+          ${this.campo('Categoría comercial', `
+            <select id="cComercioCategoria">
+              <option value="">Todas las categorías</option>
+              ${this.opciones(this.CATEGORIAS, c.categoria)}
+            </select>`)}
+          <div class="field-actions"><button id="cComercioBuscar" class="btn-primary">Buscar</button></div>
         </div>
         <div id="cComerciosTabla"></div>
       </div>
@@ -461,16 +466,18 @@ const ModuloCView = {
       <div class="card">
         <h2>CRUD-05: Padrón de Actores (Opción 7A) — Administrador e Institución</h2>
         <div class="toolbar">
-          <input id="cActorQ" placeholder="Buscar por correo, nombre o identificador..." value="${this.esc(u.q)}" />
-          <select id="cActorTipo">
-            <option value="">Todos los tipos</option>
-            ${this.opciones(['Visitante', 'Guia', 'Comercio', 'Institucion'], u.tipo_usuario)}
-          </select>
-          <select id="cActorEstado">
-            <option value="">Todos los estados</option>
-            ${this.opciones(['Activa', 'Suspendida', 'Inactiva'], u.estado_cuenta)}
-          </select>
-          <button id="cActorBuscar" class="btn-primary">Buscar</button>
+          ${this.campo('Buscar actor', `<input id="cActorQ" placeholder="Correo, nombre o ID..." value="${this.esc(u.q)}" />`)}
+          ${this.campo('Tipo de usuario', `
+            <select id="cActorTipo">
+              <option value="">Todos los tipos</option>
+              ${this.opciones(['Visitante', 'Guia', 'Comercio', 'Institucion'], u.tipo_usuario)}
+            </select>`)}
+          ${this.campo('Estado de cuenta', `
+            <select id="cActorEstado">
+              <option value="">Todos los estados</option>
+              ${this.opciones(['Activa', 'Suspendida', 'Inactiva'], u.estado_cuenta)}
+            </select>`)}
+          <div class="field-actions"><button id="cActorBuscar" class="btn-primary">Buscar</button></div>
         </div>
         <div id="cActoresTabla"></div>
         <div id="cFichaActor"></div>
@@ -715,45 +722,45 @@ const ModuloCView = {
       btn.className = btn.dataset.alta === this.tipoAlta ? 'btn-primary' : 'btn-outline';
     });
     const comunes = `
-      <input name="email" type="email" placeholder="Correo electrónico" required />
-      <input name="clave" type="password" placeholder="Contraseña inicial (RL-C06)" minlength="8" required />`;
+      ${this.campo('Correo electrónico', '<input name="email" type="email" placeholder="correo@rutas.ve" required />')}
+      ${this.campo('Contraseña inicial (RL-C06)', '<input name="clave" type="password" placeholder="Mín. 8 caract., letras y números" minlength="8" required />')}`;
     const campos = {
       Guia: `
         ${comunes}
-        <input name="nombre_completo" placeholder="Nombre completo" required />
-        <input name="nro_rtn" placeholder="RTN (RTN-00000)" required />
-        <input name="cod_licencia" placeholder="Código de licencia" required />
-        <input name="acreditacion_oficial" placeholder="Acreditación oficial" required />
-        <input name="anos_trayectoria" type="number" min="0" placeholder="Años de trayectoria" required />
-        <input name="tarifa_horaria" type="number" min="0.01" step="0.01" placeholder="Tarifa por hora (Bs)" required />
-        <input name="zona_asignada" placeholder="Zona asignada" required />
-        <input name="idiomas" placeholder="Idiomas, separados por coma (RL-C07)" required />
-        <input name="especialidades" placeholder="Especialidades, separadas por coma" />`,
+        ${this.campo('Nombre completo del guía', '<input name="nombre_completo" placeholder="Nombre y apellido" required />')}
+        ${this.campo('Número RTN (formato RTN-00000)', '<input name="nro_rtn" placeholder="RTN-00000" required />')}
+        ${this.campo('Código de licencia', '<input name="cod_licencia" placeholder="MPPTT-GUIA-0000" required />')}
+        ${this.campo('Acreditación oficial', '<input name="acreditacion_oficial" placeholder="INATUR / INPARQUES" required />')}
+        ${this.campo('Años de trayectoria', '<input name="anos_trayectoria" type="number" min="0" value="3" required />')}
+        ${this.campo('Tarifa horaria (Bs)', '<input name="tarifa_horaria" type="number" min="0.01" step="0.01" value="50.00" required />')}
+        ${this.campo('Zona asignada', '<input name="zona_asignada" placeholder="Estado / Circuito" required />')}
+        ${this.campo('Idiomas (separados por coma, ≥1 RL-C07)', '<input name="idiomas" placeholder="Español, Inglés" required />')}
+        ${this.campo('Especialidades (opcional, por coma)', '<input name="especialidades" placeholder="Ecoturismo, Historia" />')}`,
       Comercio: `
         ${comunes}
-        <input name="rif_comercio" placeholder="RIF (J-00000000-0)" required />
-        <input name="razon_social" placeholder="Razón social" required />
-        <select name="categoria_comercial">${this.opciones(this.CATEGORIAS)}</select>
-        <input name="aforo_max" type="number" min="1" placeholder="Aforo máximo" required />
-        <input name="num_permiso_sanitario" placeholder="Permiso sanitario" required />
+        ${this.campo('RIF jurídico (J-00000000-0)', '<input name="rif_comercio" placeholder="J-00000000-0" required />')}
+        ${this.campo('Razón social', '<input name="razon_social" placeholder="Nombre comercial" required />')}
+        ${this.campo('Categoría comercial', `<select name="categoria_comercial">${this.opciones(this.CATEGORIAS)}</select>`)}
+        ${this.campo('Aforo máximo (personas)', '<input name="aforo_max" type="number" min="1" value="30" required />')}
+        ${this.campo('N° Permiso sanitario', '<input name="num_permiso_sanitario" placeholder="MSDS-CCS-2026-001" required />')}
         ${this.campo('Hora de apertura', '<input name="hora_apertura" type="time" value="08:00" required />')}
         ${this.campo('Hora de cierre', '<input name="hora_cierre" type="time" value="18:00" required />')}
-        <input name="cod_estado" placeholder="Código de estado (ej: DC)" value="DC" required />
-        <input name="nombre_mun" placeholder="Municipio" value="Libertador" required />
-        <input name="nombre_par" placeholder="Parroquia" value="Catedral" required />
-        <input name="cuenta_bancaria" placeholder="Cuenta bancaria, 20 dígitos (opcional)" />`,
+        ${this.campo('Código de Estado (ej. DC)', '<input name="cod_estado" value="DC" required />')}
+        ${this.campo('Municipio', '<input name="nombre_mun" value="Libertador" required />')}
+        ${this.campo('Parroquia', '<input name="nombre_par" value="Catedral" required />')}
+        ${this.campo('Cuenta bancaria (20 dígitos, opcional)', '<input name="cuenta_bancaria" placeholder="0102..." />')}`,
       Institucion: `
         ${comunes}
-        <input name="rif_institucion" placeholder="RIF (G-00000000-0)" required />
-        <input name="denominacion_oficial" placeholder="Denominación oficial" required />
-        <select name="nivel_competencia">${this.opciones(this.NIVELES)}</select>
-        <input name="funcionario_enlace" placeholder="Funcionario de enlace" required />
-        <input name="decreto_adscripcion" placeholder="Decreto de adscripción" required />`
+        ${this.campo('RIF institucional (G-00000000-0)', '<input name="rif_institucion" placeholder="G-00000000-0" required />')}
+        ${this.campo('Denominación oficial', '<input name="denominacion_oficial" placeholder="Nombre del ente público" required />')}
+        ${this.campo('Nivel de competencia', `<select name="nivel_competencia">${this.opciones(this.NIVELES)}</select>`)}
+        ${this.campo('Funcionario de enlace', '<input name="funcionario_enlace" placeholder="Nombre del enlace" required />')}
+        ${this.campo('Decreto de adscripción', '<input name="decreto_adscripcion" placeholder="G.O. / Decreto N°" required />')}`
     };
     const rutas = { Guia: 'guias', Comercio: 'comercios', Institucion: 'instituciones' };
 
     const form = document.getElementById('cFormAlta');
-    form.innerHTML = `${campos[this.tipoAlta]}<button type="submit" class="btn-primary">Registrar (SP)</button>`;
+    form.innerHTML = `${campos[this.tipoAlta]}<div class="field-actions"><button type="submit" class="btn-primary">Registrar (SP)</button></div>`;
     form.onsubmit = async (e) => {
       e.preventDefault();
       const datos = Object.fromEntries(new FormData(e.target).entries());
@@ -787,13 +794,16 @@ const ModuloCView = {
       <div class="card">
         <h2>Catálogo de Servicios Comerciales</h2>
         <div class="toolbar">
-          <input id="cServicioQ" placeholder="Buscar por servicio, descripción o comercio..." value="${this.esc(s.q)}" />
-          <select id="cServicioTipologia">
-            <option value="">Todas las tipologías</option>
-            ${this.opciones(this.TIPOLOGIAS, s.tipologia)}
-          </select>
-          <button id="cServicioBuscar" class="btn-primary">Buscar</button>
-          ${this.esComercio() ? '<button id="cMisServicios" class="btn-outline">Solo mis servicios</button>' : ''}
+          ${this.campo('Buscar servicio o comercio', `<input id="cServicioQ" placeholder="Nombre o comercio..." value="${this.esc(s.q)}" />`)}
+          ${this.campo('Tipología de servicio', `
+            <select id="cServicioTipologia">
+              <option value="">Todas las tipologías</option>
+              ${this.opciones(this.TIPOLOGIAS, s.tipologia)}
+            </select>`)}
+          <div class="field-actions">
+            <button id="cServicioBuscar" class="btn-primary">Buscar</button>
+            ${this.esComercio() ? '<button id="cMisServicios" class="btn-outline">Solo mis servicios</button>' : ''}
+          </div>
         </div>
         <div id="cFiltroComercio"></div>
         <div id="cServiciosTabla"></div>
@@ -804,13 +814,14 @@ const ModuloCView = {
       <div class="card">
         <h2>CC-09: Servicios a lo Largo de una Ruta (fn_servicios_en_ruta)</h2>
         <form id="cFormCC09" class="toolbar">
-          <input name="id_ruta" type="number" min="1" value="1" placeholder="ID de la ruta" required />
-          <select name="tipologia">
-            <option value="">Todas las tipologías</option>
-            ${this.opciones(this.TIPOLOGIAS)}
-          </select>
-          <input name="desde" type="number" min="1" value="1" placeholder="Desde la escala" />
-          <button type="submit" class="btn-primary">Consultar CC-09</button>
+          ${this.campo('ID de la Ruta', '<input name="id_ruta" type="number" min="1" value="1" required />')}
+          ${this.campo('Tipología', `
+            <select name="tipologia">
+              <option value="">Todas las tipologías</option>
+              ${this.opciones(this.TIPOLOGIAS)}
+            </select>`)}
+          ${this.campo('Desde escala N°', '<input name="desde" type="number" min="1" value="1" />')}
+          <div class="field-actions"><button type="submit" class="btn-primary">Consultar CC-09</button></div>
         </form>
         <div id="cCC09Tabla"></div>
       </div>
@@ -892,14 +903,16 @@ const ModuloCView = {
         El precio debe ser mayor que 0 y el descuento con pase va de 0 a 100 %.
       </p>
       <form id="cFormServicio" class="grid-form">
-        ${!this.sesion && !editando ? '<input name="id_usuario_comercio" type="number" min="1" placeholder="ID del comercio (solo administrador)" required />' : ''}
-        <input name="nombre_servicio" placeholder="Nombre del servicio" value="${this.esc(sv.nombre_servicio)}" required />
-        <select name="tipologia_servicio">${this.opciones(this.TIPOLOGIAS, sv.tipologia_servicio)}</select>
-        <input name="descripcion_servicio" placeholder="Descripción (opcional)" value="${this.esc(sv.descripcion_servicio)}" />
-        <input name="precio_referencial_bs" type="number" step="0.01" placeholder="Precio referencial (Bs)" value="${this.esc(sv.precio_referencial_bs)}" required />
-        <input name="descuento_pct_con_pase" type="number" step="0.01" placeholder="Descuento con pase (%)" value="${this.esc(sv.descuento_pct_con_pase)}" />
-        <button type="submit" class="btn-primary">${editando ? 'Guardar Cambios' : 'Publicar Servicio'}</button>
-        ${editando ? '<button type="button" id="cCancelarServicio" class="btn-outline">Cancelar</button>' : ''}
+        ${!this.sesion && !editando ? this.campo('ID del comercio oferente (solo admin)', '<input name="id_usuario_comercio" type="number" min="1" placeholder="Ej. 7" required />') : ''}
+        ${this.campo('Nombre del servicio', `<input name="nombre_servicio" placeholder="Nombre del servicio" value="${this.esc(sv.nombre_servicio)}" required />`)}
+        ${this.campo('Tipología', `<select name="tipologia_servicio">${this.opciones(this.TIPOLOGIAS, sv.tipologia_servicio)}</select>`)}
+        ${this.campo('Descripción (opcional)', `<input name="descripcion_servicio" placeholder="Detalles del servicio" value="${this.esc(sv.descripcion_servicio)}" />`)}
+        ${this.campo('Precio referencial (Bs)', `<input name="precio_referencial_bs" type="number" step="0.01" placeholder="0.00" value="${this.esc(sv.precio_referencial_bs)}" required />`)}
+        ${this.campo('Descuento con pase (%)', `<input name="descuento_pct_con_pase" type="number" step="0.01" placeholder="0..100" value="${this.esc(sv.descuento_pct_con_pase)}" />`)}
+        <div class="field-actions">
+          <button type="submit" class="btn-primary">${editando ? 'Guardar Cambios' : 'Publicar Servicio'}</button>
+          ${editando ? '<button type="button" id="cCancelarServicio" class="btn-outline">Cancelar</button>' : ''}
+        </div>
       </form>
     `;
 
@@ -1006,9 +1019,11 @@ const ModuloCView = {
             : 'Cualquiera puede comprobar si un pase es auténtico y si sigue vigente (fn_verificar_credencial).'}
         </p>
         <form id="cFormVerificar" class="toolbar">
-          <input name="codigo" placeholder="Código del pase (ej: RV-6D1A9F27)" required />
-          <button type="submit" class="btn-primary">Verificar (CC-06)</button>
-          ${validador ? '<button type="button" id="cBtnCanjear" class="btn-secondary">Canjear Pase</button>' : ''}
+          ${this.campo('Código de verificación del pase', '<input name="codigo" placeholder="Ej. RV-6D1A9F27" required />')}
+          <div class="field-actions">
+            <button type="submit" class="btn-primary">Verificar (CC-06)</button>
+            ${validador ? '<button type="button" id="cBtnCanjear" class="btn-secondary">Canjear Pase</button>' : ''}
+          </div>
         </form>
         <div id="cResultadoVerificacion"></div>
       </div>
@@ -1031,13 +1046,16 @@ const ModuloCView = {
         <div class="card">
           <h2>${tipo === 'Visitante' ? 'Mis Pases' : 'CRUD-06: Pases Emitidos — Administrador e Institución'}</h2>
           <div class="toolbar">
-            <input id="cPaseQ" placeholder="Buscar por código o reserva..." value="${this.esc(p.q)}" />
-            <select id="cPaseEstado">
-              <option value="">Todos los estados</option>
-              ${this.opciones(['Emitida', 'Canjeada', 'Cancelada', 'Vencida'], p.estado)}
-            </select>
-            <button id="cPaseBuscar" class="btn-primary">Buscar</button>
-            ${!this.sesion ? '<button id="cBtnVencer" class="btn-outline">Vencer Pases Atrasados (sp_vencer_credenciales)</button>' : ''}
+            ${this.campo('Buscar código o reserva', `<input id="cPaseQ" placeholder="Código o reserva..." value="${this.esc(p.q)}" />`)}
+            ${this.campo('Estado del pase', `
+              <select id="cPaseEstado">
+                <option value="">Todos los estados</option>
+                ${this.opciones(['Emitida', 'Canjeada', 'Cancelada', 'Vencida'], p.estado)}
+              </select>`)}
+            <div class="field-actions">
+              <button id="cPaseBuscar" class="btn-primary">Buscar</button>
+              ${!this.sesion ? '<button id="cBtnVencer" class="btn-outline">Vencer Pases Atrasados (sp_vencer_credenciales)</button>' : ''}
+            </div>
           </div>
           <div id="cPasesTabla"></div>
         </div>` : ''}

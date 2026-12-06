@@ -14,7 +14,7 @@ const { handleAsync, sendCsv } = require('./controllerUtils');
 // ----------------------------------------------------------------------------
 const sesiones = new Map();
 const DURACION_SESION_MS = 8 * 60 * 60 * 1000;
-const ROLES_WEB = ['rol_admin_bd', 'rol_institucion', 'rol_guia', 'rol_comercio', 'rol_visitante'];
+const ROLES_WEB = ['rol_admin_bd', 'rol_institucion', 'rol_guia', 'rol_comercio', 'rol_visitante', 'rol_anonimo'];
 
 function sesionDe(req) {
   const auth = req.headers.authorization || '';
