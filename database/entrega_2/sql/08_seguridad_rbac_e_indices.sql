@@ -12,61 +12,103 @@
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
--- 1. ROLES DE NEGOCIO Y CUENTAS DE USUARIO (LOGIN) — Javier Bonilla
+-- 1. ROLES DE NEGOCIO (NOLOGIN) — Javier Bonilla
+-- Un rol por cada actor del enunciado y dos de servicio:
+--   * rol_visitante, rol_guia, rol_comercio y rol_institucion: los cuatro
+--     actores. fn_autenticar_actor devuelve cuál usar después del login.
+--   * rol_anonimo: lo único que se puede hacer antes de iniciar sesión
+--     (autenticarse).
+--   * rol_admin_bd: administración de la base de datos.
+-- Los roles agrupan privilegios y no inician sesión (NOLOGIN). Los roles son
+-- del servidor y no se borran con la base: se crean si no existen y luego
+-- ALTER ROLE fija sus atributos en cada ejecución.
 -- ----------------------------------------------------------------------------
 DO $$
 DECLARE
-    v_db TEXT := current_database();
+    v_rol TEXT;
 BEGIN
-    -- Roles de negocio (NOLOGIN)
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rol_admin_bd') THEN
-        CREATE ROLE rol_admin_bd NOLOGIN;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rol_institucion') THEN
-        CREATE ROLE rol_institucion NOLOGIN;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rol_guia') THEN
-        CREATE ROLE rol_guia NOLOGIN;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rol_comercio') THEN
-        CREATE ROLE rol_comercio NOLOGIN;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rol_visitante') THEN
-        CREATE ROLE rol_visitante NOLOGIN;
-    END IF;
-
-    -- Cuentas operativas (LOGIN) asociadas a cada rol de negocio
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'usr_admin_rv') THEN
-        CREATE USER usr_admin_rv WITH PASSWORD 'RvAdmin#2026!' IN ROLE rol_admin_bd;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'usr_ipc_patrimonio') THEN
-        CREATE USER usr_ipc_patrimonio WITH PASSWORD 'RvInst#2026!' IN ROLE rol_institucion;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'usr_guia_carlos') THEN
-        CREATE USER usr_guia_carlos WITH PASSWORD 'RvGuia#2026!' IN ROLE rol_guia;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'usr_comercio_cacao') THEN
-        CREATE USER usr_comercio_cacao WITH PASSWORD 'RvCom#2026!' IN ROLE rol_comercio;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'usr_visitante_portal') THEN
-        CREATE USER usr_visitante_portal WITH PASSWORD 'RvVis#2026!' IN ROLE rol_visitante;
-    END IF;
-
-    -- Privilegios de sistema sobre la base de datos actual
-    EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', v_db);
-    EXECUTE format('GRANT CONNECT, TEMP ON DATABASE %I TO rol_admin_bd, rol_institucion, rol_guia, rol_comercio, rol_visitante', v_db);
+    FOREACH v_rol IN ARRAY ARRAY['rol_admin_bd', 'rol_institucion', 'rol_guia',
+                                 'rol_comercio', 'rol_visitante', 'rol_anonimo'] LOOP
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_rol) THEN
+            EXECUTE format('CREATE ROLE %I NOLOGIN', v_rol);
+        END IF;
+        -- Privilegios de sistema: ninguno es superusuario ni puede crear bases
+        -- de datos, crear roles, replicar o saltarse la seguridad por filas.
+        EXECUTE format('ALTER ROLE %I NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE '
+                       'NOREPLICATION NOBYPASSRLS INHERIT', v_rol);
+    END LOOP;
 END
 $$;
 
 -- ----------------------------------------------------------------------------
--- 2. PRIVILEGIOS DE SISTEMA (ESQUEMA) Y PRINCIPIO DE MÍNIMO PRIVILEGIO
+-- 2. CUENTAS (LOGIN) Y PRIVILEGIOS DE SISTEMA — Javier Bonilla
+--   Cuenta                Rol              Conexiones  Vigencia     Uso
+--   usr_admin_rv          rol_admin_bd     20          sin límite   servidor web (pool de 15) y DBA
+--   usr_ipc_patrimonio    rol_institucion   3          2027-03-31   funcionario del IPC (institución 10)
+--   usr_guia_carlos       rol_guia          3          2027-03-31   guía Carlos Mendoza (id 4)
+--   usr_comercio_cacao    rol_comercio      3          2027-03-31   Chocolatería Cacao del Centro (id 7)
+--   usr_visitante_portal  rol_visitante     3          2027-03-31   cuenta de demostración de visitante
+-- Las contraseñas se guardan cifradas con SCRAM-SHA-256 (password_encryption
+-- del servidor) y solo se asignan al crear la cuenta. Como límite de recursos,
+-- las cuentas personales cortan consultas de más de 30 s y transacciones
+-- abiertas sin actividad por más de 2 min.
 -- ----------------------------------------------------------------------------
+DO $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN
+        SELECT * FROM (VALUES
+            ('usr_admin_rv',         'RvAdmin#2026!', 'rol_admin_bd',    20, 'infinity'),
+            ('usr_ipc_patrimonio',   'RvInst#2026!',  'rol_institucion',  3, '2027-03-31'),
+            ('usr_guia_carlos',      'RvGuia#2026!',  'rol_guia',         3, '2027-03-31'),
+            ('usr_comercio_cacao',   'RvCom#2026!',   'rol_comercio',     3, '2027-03-31'),
+            ('usr_visitante_portal', 'RvVis#2026!',   'rol_visitante',    3, '2027-03-31')
+        ) AS c(cuenta, clave, rol, limite, vigencia)
+    LOOP
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r.cuenta) THEN
+            EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L', r.cuenta, r.clave);
+        END IF;
+        EXECUTE format('ALTER ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION '
+                       'NOBYPASSRLS INHERIT CONNECTION LIMIT %s VALID UNTIL %L',
+                       r.cuenta, r.limite, r.vigencia);
+        IF NOT pg_has_role(r.cuenta, r.rol, 'MEMBER') THEN
+            EXECUTE format('GRANT %I TO %I', r.rol, r.cuenta);
+        END IF;
+        IF r.cuenta <> 'usr_admin_rv' THEN
+            EXECUTE format('ALTER ROLE %I SET statement_timeout = %L', r.cuenta, '30s');
+        END IF;
+        EXECUTE format('ALTER ROLE %I SET idle_in_transaction_session_timeout = %L', r.cuenta, '2min');
+    END LOOP;
+END
+$$;
+
+-- Privilegios sobre la base de datos: nadie entra por defecto (PUBLIC); se
+-- conectan las cuentas de los roles de negocio y solo el administrador puede
+-- crear tablas temporales. Se revoca todo primero porque los permisos de la
+-- base se conservan entre una ejecución y otra de este script.
+DO $$
+DECLARE
+    v_db TEXT := current_database();
+BEGIN
+    EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC, rol_admin_bd, rol_institucion, '
+                   'rol_guia, rol_comercio, rol_visitante, rol_anonimo', v_db);
+    EXECUTE format('GRANT CONNECT ON DATABASE %I TO rol_admin_bd, rol_institucion, '
+                   'rol_guia, rol_comercio, rol_visitante', v_db);
+    EXECUTE format('GRANT TEMPORARY ON DATABASE %I TO rol_admin_bd', v_db);
+END
+$$;
+
+-- Privilegios sobre el esquema: todos los roles lo usan, solo el administrador
+-- crea objetos (DDL). Nada queda abierto a PUBLIC, tampoco las funciones que
+-- se creen más adelante (ALTER DEFAULT PRIVILEGES).
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;
 REVOKE ALL ON ALL PROCEDURES IN SCHEMA public FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
-GRANT USAGE ON SCHEMA public TO rol_admin_bd, rol_institucion, rol_guia, rol_comercio, rol_visitante;
+GRANT USAGE ON SCHEMA public TO rol_admin_bd, rol_institucion, rol_guia, rol_comercio, rol_visitante, rol_anonimo;
 GRANT CREATE ON SCHEMA public TO rol_admin_bd;
 
 -- ----------------------------------------------------------------------------
@@ -78,8 +120,20 @@ GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO rol_admin_bd;
 GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO rol_admin_bd;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO rol_admin_bd;
 GRANT EXECUTE ON ALL PROCEDURES IN SCHEMA public TO rol_admin_bd;
--- Permite que el pool transaccional usr_admin_rv cambie de contexto RBAC vía SET LOCAL ROLE
-GRANT rol_institucion, rol_guia, rol_comercio, rol_visitante TO usr_admin_rv;
+-- usr_admin_rv es la cuenta del servidor web: con SET LOCAL ROLE opera con el
+-- rol del actor que inició sesión, o con rol_anonimo antes del login.
+DO $$
+DECLARE
+    v_rol TEXT;
+BEGIN
+    FOREACH v_rol IN ARRAY ARRAY['rol_institucion', 'rol_guia', 'rol_comercio',
+                                 'rol_visitante', 'rol_anonimo'] LOOP
+        IF NOT pg_has_role('usr_admin_rv', v_rol, 'MEMBER') THEN
+            EXECUTE format('GRANT %I TO usr_admin_rv', v_rol);
+        END IF;
+    END LOOP;
+END
+$$;
 
 -- B. rol_institucion: Gestión territorial, patrimonio, vías, RA e incidencias
 GRANT SELECT, INSERT, UPDATE ON
@@ -164,6 +218,10 @@ GRANT EXECUTE ON FUNCTION
     fn_resumen_reputacion_destino(VARCHAR, BIGINT),
     fn_servicios_en_ruta(BIGINT, VARCHAR, INTEGER)
 TO rol_visitante;
+
+-- F. rol_anonimo: antes de iniciar sesión solo puede autenticarse.
+-- fn_autenticar_actor es SECURITY DEFINER, así que no necesita leer USUARIO.
+GRANT EXECUTE ON FUNCTION fn_autenticar_actor(VARCHAR, VARCHAR, VARCHAR, TEXT) TO rol_anonimo;
 
 -- ----------------------------------------------------------------------------
 -- 4. ÍNDICES B+ ESTRATÉGICOS PARA CONSULTAS COMPLEJAS (CC-01 a CC-08)

@@ -507,6 +507,75 @@ BEGIN;
     );
 ROLLBACK;
 
+-- Pruebas de seguridad (Javier Bonilla): roles, cuentas y privilegios de sistema
+DO $$
+DECLARE
+    v_cnt INTEGER;
+    v_rol TEXT;
+BEGIN
+    -- Los 6 roles de negocio existen y no tienen ningún privilegio de sistema
+    SELECT COUNT(*) INTO v_cnt
+      FROM pg_roles
+     WHERE rolname IN ('rol_admin_bd', 'rol_institucion', 'rol_guia', 'rol_comercio', 'rol_visitante', 'rol_anonimo')
+       AND NOT (rolcanlogin OR rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls);
+    IF v_cnt <> 6 THEN
+        RAISE EXCEPTION 'ERROR: solo % de los 6 roles de negocio están sin LOGIN ni privilegios de sistema.', v_cnt
+            USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier SEG] 6 roles de negocio sin LOGIN, superusuario, CREATEDB, CREATEROLE ni BYPASSRLS';
+
+    -- Las 5 cuentas inician sesión con límite de conexiones y su rol asignado;
+    -- las personales vencen el 2027-03-31
+    SELECT COUNT(*) INTO v_cnt
+      FROM pg_roles r
+      JOIN (VALUES ('usr_admin_rv', 'rol_admin_bd'), ('usr_ipc_patrimonio', 'rol_institucion'),
+                   ('usr_guia_carlos', 'rol_guia'), ('usr_comercio_cacao', 'rol_comercio'),
+                   ('usr_visitante_portal', 'rol_visitante')) AS c(cuenta, rol) ON c.cuenta = r.rolname
+     WHERE r.rolcanlogin AND NOT r.rolsuper AND r.rolconnlimit > 0
+       AND pg_has_role(r.rolname, c.rol, 'MEMBER')
+       AND (r.rolname = 'usr_admin_rv' OR r.rolvaliduntil::DATE = DATE '2027-03-31');
+    IF v_cnt <> 5 THEN
+        RAISE EXCEPTION 'ERROR: solo % de las 5 cuentas tienen LOGIN, límite, vigencia y rol correctos.', v_cnt
+            USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier SEG] 5 cuentas con LOGIN, límite de conexiones, vigencia y su rol de negocio';
+
+    -- Privilegios sobre la base y el esquema: el visitante se conecta pero no
+    -- crea tablas temporales ni objetos; el administrador sí
+    IF NOT has_database_privilege('rol_visitante', current_database(), 'CONNECT')
+       OR has_database_privilege('rol_visitante', current_database(), 'TEMPORARY')
+       OR has_schema_privilege('rol_visitante', 'public', 'CREATE')
+       OR NOT has_database_privilege('rol_admin_bd', current_database(), 'TEMPORARY')
+       OR NOT has_schema_privilege('rol_admin_bd', 'public', 'CREATE') THEN
+        RAISE EXCEPTION 'ERROR: privilegios de base de datos o de esquema incorrectos.'
+            USING ERRCODE = 'assert_failure';
+    END IF;
+    SELECT COUNT(*) INTO v_cnt
+      FROM pg_database d, aclexplode(d.datacl) a
+     WHERE d.datname = current_database() AND a.grantee = 0;
+    IF v_cnt <> 0 THEN
+        RAISE EXCEPTION 'ERROR: PUBLIC conserva % privilegio(s) sobre la base de datos.', v_cnt
+            USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier SEG] PUBLIC sin acceso; solo el administrador crea objetos y tablas temporales';
+
+    -- rol_anonimo (antes del login) se autentica pero no puede leer USUARIO
+    SET LOCAL ROLE rol_anonimo;
+    SELECT a.rol_bd INTO v_rol FROM fn_autenticar_actor('Visitante', '29451022', 'Cedula', 'RutasVzla#2026') a;
+    BEGIN
+        PERFORM 1 FROM USUARIO LIMIT 1;
+        RAISE EXCEPTION 'ERROR: rol_anonimo pudo leer USUARIO.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    RESET ROLE;
+    IF v_rol IS DISTINCT FROM 'rol_visitante' THEN
+        RAISE EXCEPTION 'ERROR: rol_anonimo no pudo autenticar al visitante.' USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier SEG] rol_anonimo inicia sesión (obtiene %) pero no lee la tabla USUARIO', v_rol;
+END
+$$;
+
 -- ============================================================================
 -- BLOQUE 3: PRUEBAS DE TRIGGERS Y SPs — MÓDULO D (Marian Reverol)
 -- ============================================================================
