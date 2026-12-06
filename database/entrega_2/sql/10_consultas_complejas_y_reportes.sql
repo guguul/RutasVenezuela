@@ -66,15 +66,15 @@ SELECT
          ELSE p.reserva
     END AS reserva,
     COUNT(*) AS total_emitidas,
-    COUNT(*) FILTER (WHERE p.estado_credencial = 'Emitida'
-                       AND p.fecha_hora_visita >= CURRENT_DATE::TIMESTAMP) AS vigentes,
-    COUNT(*) FILTER (WHERE p.estado_credencial = 'Canjeada')  AS canjeadas,
-    COUNT(*) FILTER (WHERE p.estado_credencial = 'Cancelada') AS canceladas,
-    COUNT(*) FILTER (WHERE p.estado_credencial = 'Vencida')   AS vencidas,
-    COALESCE(SUM(p.nro_beneficiarios) FILTER (WHERE p.estado_credencial = 'Canjeada'), 0)   AS personas_atendidas,
-    COALESCE(SUM(p.monto_abonado)     FILTER (WHERE p.estado_credencial <> 'Cancelada'), 0) AS monto_facturado_bs,
-    ROUND(100.0 * COUNT(*) FILTER (WHERE p.estado_credencial = 'Canjeada')
-          / NULLIF(COUNT(*) FILTER (WHERE p.estado_credencial IN ('Canjeada', 'Vencida')), 0), 2) AS tasa_redencion_pct
+    SUM(CASE WHEN p.estado_credencial = 'Emitida'
+              AND p.fecha_hora_visita >= CURRENT_DATE::TIMESTAMP THEN 1 ELSE 0 END) AS vigentes,
+    SUM(CASE WHEN p.estado_credencial = 'Canjeada'  THEN 1 ELSE 0 END) AS canjeadas,
+    SUM(CASE WHEN p.estado_credencial = 'Cancelada' THEN 1 ELSE 0 END) AS canceladas,
+    SUM(CASE WHEN p.estado_credencial = 'Vencida'   THEN 1 ELSE 0 END) AS vencidas,
+    SUM(CASE WHEN p.estado_credencial = 'Canjeada'   THEN p.nro_beneficiarios ELSE 0 END) AS personas_atendidas,
+    SUM(CASE WHEN p.estado_credencial <> 'Cancelada' THEN p.monto_abonado     ELSE 0 END) AS monto_facturado_bs,
+    ROUND(100.0 * SUM(CASE WHEN p.estado_credencial = 'Canjeada' THEN 1 ELSE 0 END)
+          / NULLIF(SUM(CASE WHEN p.estado_credencial IN ('Canjeada', 'Vencida') THEN 1 ELSE 0 END), 0), 2) AS tasa_redencion_pct
 FROM pase p
 GROUP BY ROLLUP (p.tipo_reserva, p.reserva)
 ORDER BY GROUPING(p.tipo_reserva), p.tipo_reserva, GROUPING(p.reserva), monto_facturado_bs DESC, p.reserva;
@@ -168,9 +168,8 @@ SELECT
     COALESCE(STRING_AGG(DISTINCT sc.tipologia_servicio, ', ' ORDER BY sc.tipologia_servicio),
              'Sin servicios') AS tipologias_ofertadas,
     COALESCE(ROUND(AVG(sc.precio_referencial_bs), 2), 0.00) AS tarifa_promedio_bs,
-    COUNT(DISTINCT ep.codigo_promocional) FILTER (
-        WHERE CURRENT_DATE BETWEEN ep.fecha_activacion AND ep.fecha_vencimiento
-    ) AS experiencias_promocionales_activas
+    COUNT(DISTINCT CASE WHEN CURRENT_DATE BETWEEN ep.fecha_activacion AND ep.fecha_vencimiento
+                        THEN ep.codigo_promocional END) AS experiencias_promocionales_activas
 FROM COMERCIO_ALIADO ca
 LEFT JOIN SERVICIO_COMERCIAL sc ON sc.id_usuario_comercio = ca.id_usuario
 LEFT JOIN EXPERIENCIA_PROMOCIONAL ep ON ep.id_usuario_comercio = ca.id_usuario

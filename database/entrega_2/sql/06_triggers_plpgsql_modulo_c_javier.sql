@@ -8,7 +8,6 @@
 --      * fn_autenticar_actor (inicio de sesión por identificador + contraseña)
 --      * fn_servicios_en_ruta (CC-09, servicios a lo largo de una ruta)
 --      * fn_verificar_credencial (CC-06, autenticidad de un pase digital)
---      * fn_actor_actual y fn_servidor_sin_actor (actor de la sesión para RLS)
 --   2. Procedimientos Almacenados transaccionales (CRUD-05 y CRUD-06):
 --      * sp_registrar_visitante / guia / comercio / institucion (alta atómica 7A)
 --      * sp_cambiar_clave y sp_cambiar_estado_cuenta (gestión de cuentas)
@@ -268,11 +267,6 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 BEGIN
-    IF fn_actor_actual() IS NOT NULL AND p_id_usuario IS DISTINCT FROM fn_actor_actual() THEN
-        RAISE EXCEPTION 'Seguridad: el actor id=% solo puede cambiar su propia contraseña.', fn_actor_actual()
-            USING ERRCODE = 'insufficient_privilege';
-    END IF;
-
     IF NOT EXISTS (
         SELECT 1 FROM USUARIO
          WHERE id_usuario = p_id_usuario
@@ -286,45 +280,6 @@ BEGIN
        SET clave_hash = fn_hash_clave(p_clave_nueva)
      WHERE id_usuario = p_id_usuario;
 END;
-$$;
-
--- ----------------------------------------------------------------------------
--- IDENTIDAD DEL ACTOR EN LA SESIÓN (seguridad por filas, sección H de 08)
--- Autor: Javier Bonilla (Seguridad)
--- fn_actor_actual devuelve el id del actor que opera en la sesión:
---   * Cuenta personal (usr_guia_carlos, usr_visitante_portal, ...): el actor
---     que le asigna CUENTA_ACTOR. No se puede cambiar desde la sesión.
---   * Servidor web: el actor que inició sesión en la aplicación, que el
---     servidor fija en cada transacción con set_config('rv.id_usuario', id, true).
---   * NULL si no hay un actor identificado.
--- SECURITY DEFINER porque ningún rol de negocio lee CUENTA_ACTOR.
--- ----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION fn_actor_actual()
-RETURNS BIGINT
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public, pg_temp
-AS $$
-    SELECT CASE
-               WHEN EXISTS (SELECT 1 FROM CUENTA_ACTOR ca WHERE ca.nombre_cuenta = session_user)
-                   THEN (SELECT ca.id_usuario FROM CUENTA_ACTOR ca WHERE ca.nombre_cuenta = session_user)
-               ELSE NULLIF(current_setting('rv.id_usuario', true), '')::BIGINT
-           END;
-$$;
-
--- TRUE cuando la sesión es el servidor web (usr_admin_rv) usando el selector
--- de rol sin un actor identificado. El servidor ya tiene rol_admin_bd y puede
--- leer todo sin cambiar de rol, así que no gana acceso nuevo; solo evita que
--- las pantallas que todavía no identifican al actor dejen de funcionar (por
--- ejemplo, la reseña verificada del Módulo D revisa si el visitante tiene
--- pase). Las cuentas personales nunca cumplen esta condición.
-CREATE OR REPLACE FUNCTION fn_servidor_sin_actor()
-RETURNS BOOLEAN
-LANGUAGE sql
-STABLE
-AS $$
-    SELECT session_user = 'usr_admin_rv' AND fn_actor_actual() IS NULL;
 $$;
 
 -- Baja lógica o suspensión de una cuenta (no borra historial de credenciales).
@@ -353,10 +308,6 @@ $$;
 CREATE OR REPLACE FUNCTION fn_validar_jerarquia_usuario_7a()
 RETURNS TRIGGER
 LANGUAGE plpgsql
--- SECURITY DEFINER: la validación debe ver todas las subclases aunque quien
--- actualiza (por ejemplo, un visitante con su perfil) solo vea sus filas (RLS).
-SECURITY DEFINER
-SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_id_usuario BIGINT;
@@ -557,37 +508,41 @@ BEGIN
 
     RETURN QUERY
     WITH escalas AS (
+        -- Minutos acumulados al llegar a cada escala: suma de las anteriores.
         SELECT sr.num_secuencia AS escala,
                sr.id_hito,
-               (COALESCE(SUM(sr.tiempo_escala) OVER (
-                    ORDER BY sr.num_secuencia
-                    ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0))::INTEGER AS min_acumulados
+               (SELECT COALESCE(SUM(ant.tiempo_escala), 0)
+                  FROM SECUENCIA_RUTA ant
+                 WHERE ant.id_ruta = sr.id_ruta
+                   AND ant.num_secuencia < sr.num_secuencia)::INTEGER AS min_acumulados
           FROM SECUENCIA_RUTA sr
          WHERE sr.id_ruta = p_id_ruta
+           AND sr.num_secuencia >= p_desde_secuencia
     ),
-    primera_escala AS (
-        -- Si el comercio coincide con varias escalas, cuenta la primera.
-        SELECT DISTINCT ON (sc.codigo_servicio)
-               sc.codigo_servicio AS codigo, sc.nombre_servicio AS nombre, sc.tipologia_servicio AS tipologia,
-               ca.razon_social AS comercio,
-               ca.nombre_par || ' (' || ca.nombre_mun || ', ' || ca.cod_estado || ')' AS ubicacion,
-               e.escala, h.nombre AS hito, e.min_acumulados,
-               TO_CHAR(ca.hora_apertura, 'HH24:MI') || ' - ' || TO_CHAR(ca.hora_cierre, 'HH24:MI') AS horario,
-               sc.precio_referencial_bs AS precio
+    escala_del_comercio AS (
+        -- Si el comercio está en la parroquia de varias escalas, cuenta la primera.
+        SELECT ca.id_usuario AS id_comercio, MIN(e.escala) AS escala
           FROM escalas e
           JOIN HITO h ON h.id_hito = e.id_hito
           JOIN COMERCIO_ALIADO ca
-            ON (ca.cod_estado, ca.nombre_mun, ca.nombre_par) = (h.cod_estado, h.nombre_mun, h.nombre_par)
-          JOIN USUARIO u ON u.id_usuario = ca.id_usuario AND u.estado_cuenta = 'Activa'
-          JOIN SERVICIO_COMERCIAL sc ON sc.id_usuario_comercio = ca.id_usuario
-         WHERE e.escala >= p_desde_secuencia
-           AND (p_tipologia IS NULL OR sc.tipologia_servicio = p_tipologia)
-         ORDER BY sc.codigo_servicio, e.escala
+            ON ca.cod_estado = h.cod_estado
+           AND ca.nombre_mun = h.nombre_mun
+           AND ca.nombre_par = h.nombre_par
+         GROUP BY ca.id_usuario
     )
-    SELECT pe.codigo, pe.nombre, pe.tipologia, pe.comercio, pe.ubicacion, pe.escala, pe.hito,
-           pe.min_acumulados, pe.min_acumulados - v_minutos_posicion, pe.horario, pe.precio
-      FROM primera_escala pe
-     ORDER BY pe.min_acumulados, pe.precio;
+    SELECT sc.codigo_servicio, sc.nombre_servicio, sc.tipologia_servicio, ca.razon_social,
+           ca.nombre_par || ' (' || ca.nombre_mun || ', ' || ca.cod_estado || ')',
+           e.escala, h.nombre, e.min_acumulados, e.min_acumulados - v_minutos_posicion,
+           TO_CHAR(ca.hora_apertura, 'HH24:MI') || ' - ' || TO_CHAR(ca.hora_cierre, 'HH24:MI'),
+           sc.precio_referencial_bs
+      FROM escala_del_comercio ec
+      JOIN escalas e             ON e.escala = ec.escala
+      JOIN HITO h                ON h.id_hito = e.id_hito
+      JOIN COMERCIO_ALIADO ca    ON ca.id_usuario = ec.id_comercio
+      JOIN USUARIO u             ON u.id_usuario = ca.id_usuario AND u.estado_cuenta = 'Activa'
+      JOIN SERVICIO_COMERCIAL sc ON sc.id_usuario_comercio = ca.id_usuario
+     WHERE p_tipologia IS NULL OR sc.tipologia_servicio = p_tipologia
+     ORDER BY e.min_acumulados, sc.precio_referencial_bs;
 END;
 $$;
 
@@ -775,12 +730,6 @@ DECLARE
     v_servicio VARCHAR(8) := UPPER(TRIM(p_codigo_servicio));
     v_comercio BIGINT     := p_id_comercio_validador;
 BEGIN
-    -- Con un actor identificado en la sesión, solo compra a su propio nombre.
-    IF fn_actor_actual() IS NOT NULL AND p_id_visitante IS DISTINCT FROM fn_actor_actual() THEN
-        RAISE EXCEPTION 'Seguridad: el visitante id=% solo puede comprar pases a su nombre.', fn_actor_actual()
-            USING ERRCODE = 'insufficient_privilege';
-    END IF;
-
     IF v_servicio IS NOT NULL AND v_comercio IS NULL AND p_id_guia_validador IS NULL THEN
         SELECT sc.id_usuario_comercio INTO v_comercio
           FROM SERVICIO_COMERCIAL sc
@@ -813,18 +762,16 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_codigo    VARCHAR(11) := UPPER(TRIM(p_codigo));
-    v_estado    VARCHAR(10);
-    v_visita    TIMESTAMP;
-    v_visitante BIGINT;
+    v_codigo VARCHAR(11) := UPPER(TRIM(p_codigo));
+    v_estado VARCHAR(10);
+    v_visita TIMESTAMP;
 BEGIN
-    SELECT c.estado_credencial, c.fecha_hora_visita, c.id_usuario INTO v_estado, v_visita, v_visitante
+    SELECT c.estado_credencial, c.fecha_hora_visita INTO v_estado, v_visita
       FROM CREDENCIAL_ACCESO c
      WHERE c.codigo_verificacion = v_codigo
        FOR UPDATE;
 
-    -- Con un actor identificado, un pase ajeno se trata como inexistente.
-    IF NOT FOUND OR (fn_actor_actual() IS NOT NULL AND v_visitante IS DISTINCT FROM fn_actor_actual()) THEN
+    IF NOT FOUND THEN
         RAISE EXCEPTION 'No existe el pase %.', v_codigo
             USING ERRCODE = 'P0001';
     END IF;
@@ -879,12 +826,6 @@ BEGIN
     IF v_estado <> 'Emitida' THEN
         RAISE EXCEPTION 'RL-C08: El pase % no puede canjearse porque está "%".', v_codigo, v_estado
             USING ERRCODE = 'P0001';
-    END IF;
-
-    -- Con un actor identificado, solo canjea en su propio nombre.
-    IF fn_actor_actual() IS NOT NULL AND p_id_validador IS DISTINCT FROM fn_actor_actual() THEN
-        RAISE EXCEPTION 'Seguridad: el validador id=% solo puede canjear en su propio nombre.', fn_actor_actual()
-            USING ERRCODE = 'insufficient_privilege';
     END IF;
 
     IF p_id_validador IS DISTINCT FROM v_validador THEN

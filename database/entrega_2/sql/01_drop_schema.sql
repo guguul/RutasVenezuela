@@ -24,7 +24,6 @@ DROP TABLE IF EXISTS INCIDENCIA CASCADE;
 DROP TABLE IF EXISTS EXPERIENCIA_PROMOCIONAL CASCADE;
 
 -- 3. Eliminación de tablas del Módulo C (Javier Bonilla)
-DROP TABLE IF EXISTS CUENTA_ACTOR CASCADE;
 DROP TABLE IF EXISTS SERVICIO_COMERCIAL CASCADE;
 DROP TABLE IF EXISTS CREDENCIAL_ACCESO CASCADE;
 DROP TABLE IF EXISTS INSTITUCION CASCADE;
@@ -94,8 +93,7 @@ BEGIN
                'sp_revocar_credencial', 'fn_hash_clave', 'fn_autenticar_actor', 'sp_cambiar_clave',
                'sp_cambiar_estado_cuenta', 'fn_validar_guia_con_idioma', 'fn_servicios_en_ruta',
                'fn_validar_emision_credencial', 'sp_cancelar_credencial', 'fn_verificar_credencial',
-               'fn_validar_canje_credencial', 'sp_canjear_credencial', 'sp_vencer_credenciales',
-               'fn_actor_actual', 'fn_servidor_sin_actor'
+               'fn_validar_canje_credencial', 'sp_canjear_credencial', 'sp_vencer_credenciales'
            )
     LOOP
         EXECUTE format('DROP ROUTINE IF EXISTS %s CASCADE', r.firma);
