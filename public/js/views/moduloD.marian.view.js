@@ -1,14 +1,19 @@
-/**
- * CAPA VISTA FRONTEND (MVC) — Módulo D: Experiencias, Incidencias, Prórrogas y Evaluaciones
- * Responsable / Autor: Marian Reverol (INFO-02012 — UCAB)
- * Cubre CRUD-07 (EXPERIENCIA_PROMOCIONAL clave compuesta {titulo_exp, fecha_activacion}),
- * CRUD-08 (Incidencias XOR + Prórrogas + Cierre Institucional) y CRUD-09 (Evaluaciones + CC-08).
- */
-window.ModuloDView = {
-  state: { page: 1, limit: 6, sortBy: 'fecha_est_resolucion', sortDir: 'ASC', q: '', estado: '', severidad: '' },
+// Vista frontend del Modulo D - Marian Reverol
+// Maneja CRUD-07 (experiencias), CRUD-08 (incidencias y prorrogas) y CRUD-09 (evaluaciones)
 
-  async mount(container) {
-    container.innerHTML = `
+window.ModuloDView = {
+  state: {
+    page: 1,
+    limit: 6,
+    sortBy: 'fecha_est_resolucion',
+    sortDir: 'ASC',
+    q: '',
+    estado: '',
+    severidad: ''
+  },
+
+  async mount(contenedor) {
+    contenedor.innerHTML = `
       <div class="card">
         <h2>CRUD-08 (Marian Reverol): Monitor de Incidencias XOR y Entidad Débil PRÓRROGA</h2>
         <div class="toolbar">
@@ -39,7 +44,12 @@ window.ModuloDView = {
           <input name="num_reporte" placeholder="Código (ej. INC-2026-099)" required />
           <input name="fecha_est_resolucion" type="date" value="2026-12-28" required />
           <input name="narrativa" placeholder="Descripción de la anomalía" required />
-          <select name="nivel_severidad"><option value="Alta">Alta</option><option value="Media">Media</option><option value="Baja">Baja</option><option value="Critica">Critica</option></select>
+          <select name="nivel_severidad">
+            <option value="Alta">Alta</option>
+            <option value="Media">Media</option>
+            <option value="Baja">Baja</option>
+            <option value="Critica">Critica</option>
+          </select>
           <input name="id_usuario_reportante" type="number" value="1" placeholder="ID Reportante" required />
           <select id="dXorTipo">
             <option value="via">Afecta Vía (XOR)</option>
@@ -84,10 +94,16 @@ window.ModuloDView = {
           <input name="id_usuario_visitante" type="number" value="1" placeholder="ID Visitante" required />
           <input name="calificacion" type="number" min="1" max="5" value="5" placeholder="Estrellas (1..5)" required />
           <input name="seguridad_percibida" type="number" min="1" max="5" value="5" placeholder="Seguridad (1..5)" required />
-          <select id="dEvalTipo"><option value="ruta">Evalúa Ruta</option><option value="hito">Evalúa Hito</option></select>
+          <select id="dEvalTipo">
+            <option value="ruta">Evalúa Ruta</option>
+            <option value="hito">Evalúa Hito</option>
+          </select>
           <input id="dEvalIdObj" type="number" value="1" placeholder="ID Ruta o Hito" required />
           <input name="opinion" placeholder="Comentario" required />
-          <select name="marca_verificada"><option value="true">Verificada (TRUE)</option><option value="false">No verificada</option></select>
+          <select name="marca_verificada">
+            <option value="true">Verificada (TRUE)</option>
+            <option value="false">No verificada</option>
+          </select>
           <button type="submit" class="btn-primary">Publicar Evaluación</button>
         </form>
         <div class="toolbar">
@@ -98,6 +114,7 @@ window.ModuloDView = {
       </div>
     `;
 
+    // Eventos de filtros y formularios
     document.getElementById('dBtnBuscar').onclick = () => {
       this.state.page = 1;
       this.state.q = document.getElementById('dSearchQ').value;
@@ -106,72 +123,103 @@ window.ModuloDView = {
       this.loadIncidencias();
     };
 
-    document.getElementById('dFormIncidencia').onsubmit = async (e) => {
-      e.preventDefault();
-      const fd = Object.fromEntries(new FormData(e.target).entries());
-      const xorTipo = document.getElementById('dXorTipo').value;
-      const xorVal = document.getElementById('dXorValor').value;
-      if (xorTipo === 'via') fd.id_via = xorVal; else fd.id_hito = xorVal;
+    document.getElementById('dFormIncidencia').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const datosForm = Object.fromEntries(new FormData(ev.target).entries());
+      const tipoAfectado = document.getElementById('dXorTipo').value;
+      const idAfectado = document.getElementById('dXorValor').value;
+
+      if (tipoAfectado === 'via') {
+        datosForm.id_via = idAfectado;
+      } else {
+        datosForm.id_hito = idAfectado;
+      }
+
       try {
-        await ApiClient.request('/api/modulo-d/incidencias', { method: 'POST', body: JSON.stringify(fd) });
+        await ApiClient.request('/api/modulo-d/incidencias', {
+          method: 'POST',
+          body: JSON.stringify(datosForm)
+        });
         ApiClient.showAlert('Incidencia reportada correctamente.');
-        e.target.reset();
+        ev.target.reset();
         this.loadIncidencias();
-      } catch (err) { ApiClient.showAlert(err.message, true); }
+      } catch (error) {
+        ApiClient.showAlert(error.message, true);
+      }
     };
 
-    document.getElementById('dFormProrroga').onsubmit = async (e) => {
-      e.preventDefault();
-      const fd = Object.fromEntries(new FormData(e.target).entries());
+    document.getElementById('dFormProrroga').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const datosForm = Object.fromEntries(new FormData(ev.target).entries());
       try {
-        await ApiClient.request(`/api/modulo-d/incidencias/${encodeURIComponent(fd.num_reporte)}/prorrogas`, {
+        await ApiClient.request(`/api/modulo-d/incidencias/${encodeURIComponent(datosForm.num_reporte)}/prorrogas`, {
           method: 'POST',
-          body: JSON.stringify(fd)
+          body: JSON.stringify(datosForm)
         });
         ApiClient.showAlert('Prórroga secuencial registrada y fecha estimada sincronizada.');
         this.loadIncidencias();
-      } catch (err) { ApiClient.showAlert(err.message, true); }
+      } catch (error) {
+        ApiClient.showAlert(error.message, true);
+      }
     };
 
-    document.getElementById('dFormExp').onsubmit = async (e) => {
-      e.preventDefault();
+    document.getElementById('dFormExp').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const datosForm = Object.fromEntries(new FormData(ev.target).entries());
       try {
         await ApiClient.request('/api/modulo-d/experiencias', {
           method: 'POST',
-          body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries()))
+          body: JSON.stringify(datosForm)
         });
         ApiClient.showAlert('Experiencia promocional creada con clave compuesta {titulo_exp, fecha_activacion}.');
-        e.target.reset();
+        ev.target.reset();
         this.loadExperiencias();
-      } catch (err) { ApiClient.showAlert(err.message, true); }
+      } catch (error) {
+        ApiClient.showAlert(error.message, true);
+      }
     };
 
-    document.getElementById('dFormEval').onsubmit = async (e) => {
-      e.preventDefault();
-      const fd = Object.fromEntries(new FormData(e.target).entries());
-      fd.marca_verificada = fd.marca_verificada === 'true';
-      const tipo = document.getElementById('dEvalTipo').value;
-      const idObj = document.getElementById('dEvalIdObj').value;
-      if (tipo === 'ruta') fd.id_ruta = idObj; else fd.id_hito = idObj;
+    document.getElementById('dFormEval').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const datosForm = Object.fromEntries(new FormData(ev.target).entries());
+      datosForm.marca_verificada = datosForm.marca_verificada === 'true';
+
+      const tipoDestino = document.getElementById('dEvalTipo').value;
+      const idDestino = document.getElementById('dEvalIdObj').value;
+      if (tipoDestino === 'ruta') {
+        datosForm.id_ruta = idDestino;
+      } else {
+        datosForm.id_hito = idDestino;
+      }
+
       try {
-        await ApiClient.request('/api/modulo-d/evaluaciones', { method: 'POST', body: JSON.stringify(fd) });
+        await ApiClient.request('/api/modulo-d/evaluaciones', {
+          method: 'POST',
+          body: JSON.stringify(datosForm)
+        });
         ApiClient.showAlert('Evaluación registrada correctamente.');
-        e.target.reset();
-      } catch (err) { ApiClient.showAlert(err.message, true); }
+        ev.target.reset();
+      } catch (error) {
+        ApiClient.showAlert(error.message, true);
+      }
     };
 
     document.getElementById('dBtnCC07').onclick = async () => {
       try {
-        const res = await ApiClient.request('/api/modulo-d/experiencias-cc07');
-        document.getElementById('dQueryOutput').textContent = JSON.stringify(res.data, null, 2);
-      } catch (err) { ApiClient.showAlert(err.message, true); }
+        const respuesta = await ApiClient.request('/api/modulo-d/experiencias-cc07');
+        document.getElementById('dQueryOutput').textContent = JSON.stringify(respuesta.data, null, 2);
+      } catch (error) {
+        ApiClient.showAlert(error.message, true);
+      }
     };
 
     document.getElementById('dBtnCC08').onclick = async () => {
       try {
-        const res = await ApiClient.request('/api/modulo-d/evaluaciones-cc08');
-        document.getElementById('dQueryOutput').textContent = JSON.stringify(res.data, null, 2);
-      } catch (err) { ApiClient.showAlert(err.message, true); }
+        const respuesta = await ApiClient.request('/api/modulo-d/evaluaciones-cc08');
+        document.getElementById('dQueryOutput').textContent = JSON.stringify(respuesta.data, null, 2);
+      } catch (error) {
+        ApiClient.showAlert(error.message, true);
+      }
     };
 
     await this.loadIncidencias();
@@ -179,69 +227,90 @@ window.ModuloDView = {
   },
 
   async loadIncidencias() {
-    const qs = new URLSearchParams(this.state).toString();
-    const wrap = document.getElementById('dIncidenciasTable');
+    const parametros = new URLSearchParams(this.state).toString();
+    const contenedorTabla = document.getElementById('dIncidenciasTable');
+
     try {
-      const res = await ApiClient.request(`/api/modulo-d/incidencias?${qs}`);
-      const rows = res.data || [];
-      const arrow = (col) => (this.state.sortBy === col ? (this.state.sortDir === 'ASC' ? ' ▲' : ' ▼') : '');
-      wrap.innerHTML = `
+      const respuesta = await ApiClient.request(`/api/modulo-d/incidencias?${parametros}`);
+      const lista = respuesta.data || [];
+      const flechaOrden = (columna) => (
+        this.state.sortBy === columna ? (this.state.sortDir === 'ASC' ? ' ▲' : ' ▼') : ''
+      );
+
+      contenedorTabla.innerHTML = `
         <table>
           <thead>
             <tr>
-              <th data-sort="num_reporte">N° Reporte${arrow('num_reporte')}</th>
+              <th data-sort="num_reporte">N° Reporte${flechaOrden('num_reporte')}</th>
               <th>Afectado (XOR)</th>
-              <th data-sort="nivel_severidad">Severidad${arrow('nivel_severidad')}</th>
-              <th data-sort="estado_incidencia">Estado${arrow('estado_incidencia')}</th>
-              <th data-sort="fecha_est_resolucion">Resolución Est.${arrow('fecha_est_resolucion')}</th>
+              <th data-sort="nivel_severidad">Severidad${flechaOrden('nivel_severidad')}</th>
+              <th data-sort="estado_incidencia">Estado${flechaOrden('estado_incidencia')}</th>
+              <th data-sort="fecha_est_resolucion">Resolución Est.${flechaOrden('fecha_est_resolucion')}</th>
               <th>Prórrogas / Acción</th>
             </tr>
           </thead>
           <tbody>
-            ${rows.map((i) => `
+            ${lista.map((inc) => `
               <tr>
-                <td><strong>${i.num_reporte}</strong></td>
-                <td>${i.tipo_afectado}: ${i.elemento_afectado}</td>
-                <td>${i.nivel_severidad}</td>
-                <td>${i.estado_incidencia}</td>
-                <td>${String(i.fecha_est_resolucion).slice(0, 10)}</td>
+                <td><strong>${inc.num_reporte}</strong></td>
+                <td>${inc.tipo_afectado}: ${inc.elemento_afectado}</td>
+                <td>${inc.nivel_severidad}</td>
+                <td>${inc.estado_incidencia}</td>
+                <td>${String(inc.fecha_est_resolucion).slice(0, 10)}</td>
                 <td>
-                  <button class="btn-outline" style="padding:3px 7px;font-size:0.75rem;" onclick="ModuloDView.verProrrogas('${i.num_reporte}')">Prórrogas (${i.total_prorrogas})</button>
-                  ${i.estado_incidencia !== 'Cerrada'
-                    ? `<button class="btn-secondary" style="padding:3px 7px;font-size:0.75rem;" onclick="ModuloDView.cerrarIncidencia('${i.num_reporte}')">Cerrar (IPC)</button>`
+                  <button class="btn-outline" style="padding:3px 7px;font-size:0.75rem;" onclick="ModuloDView.verProrrogas('${inc.num_reporte}')">Prórrogas (${inc.total_prorrogas})</button>
+                  ${inc.estado_incidencia !== 'Cerrada'
+                    ? `<button class="btn-secondary" style="padding:3px 7px;font-size:0.75rem;" onclick="ModuloDView.cerrarIncidencia('${inc.num_reporte}')">Cerrar (IPC)</button>`
                     : ''}
                 </td>
               </tr>`).join('')}
           </tbody>
         </table>
         <div class="pagination">
-          <span>Página ${res.page} (${res.total} incidencias)</span>
+          <span>Página ${respuesta.page} (${respuesta.total} incidencias)</span>
           <div>
-            <button id="dPrev" class="btn-outline" ${res.page <= 1 ? 'disabled' : ''}>Anterior</button>
-            <button id="dNext" class="btn-outline" ${res.page * res.limit >= res.total ? 'disabled' : ''}>Siguiente</button>
+            <button id="dPrev" class="btn-outline" ${respuesta.page <= 1 ? 'disabled' : ''}>Anterior</button>
+            <button id="dNext" class="btn-outline" ${respuesta.page * respuesta.limit >= respuesta.total ? 'disabled' : ''}>Siguiente</button>
           </div>
         </div>
       `;
-      wrap.querySelectorAll('th[data-sort]').forEach((th) => {
-        th.onclick = () => {
-          const col = th.dataset.sort;
-          this.state.sortDir = (this.state.sortBy === col && this.state.sortDir === 'ASC') ? 'DESC' : 'ASC';
-          this.state.sortBy = col;
+
+      contenedorTabla.querySelectorAll('th[data-sort]').forEach((cabecera) => {
+        cabecera.onclick = () => {
+          const columna = cabecera.dataset.sort;
+          this.state.sortDir = (this.state.sortBy === columna && this.state.sortDir === 'ASC') ? 'DESC' : 'ASC';
+          this.state.sortBy = columna;
           this.loadIncidencias();
         };
       });
-      document.getElementById('dPrev').onclick = () => { if (this.state.page > 1) { this.state.page--; this.loadIncidencias(); } };
-      document.getElementById('dNext').onclick = () => { if (res.page * res.limit < res.total) { this.state.page++; this.loadIncidencias(); } };
-    } catch (err) { wrap.innerHTML = `<p style="color:#b91c1c;">${err.message}</p>`; }
+
+      document.getElementById('dPrev').onclick = () => {
+        if (this.state.page > 1) {
+          this.state.page--;
+          this.loadIncidencias();
+        }
+      };
+
+      document.getElementById('dNext').onclick = () => {
+        if (respuesta.page * respuesta.limit < respuesta.total) {
+          this.state.page++;
+          this.loadIncidencias();
+        }
+      };
+    } catch (error) {
+      contenedorTabla.innerHTML = `<p style="color:#b91c1c;">${error.message}</p>`;
+    }
   },
 
   async verProrrogas(num) {
     try {
-      const res = await ApiClient.request(`/api/modulo-d/incidencias/${encodeURIComponent(num)}/prorrogas`);
-      const pre = document.getElementById('dProrrogasOut');
-      pre.style.display = 'block';
-      pre.textContent = `Historial de Prórrogas (${num}):\n` + JSON.stringify(res.data, null, 2);
-    } catch (err) { ApiClient.showAlert(err.message, true); }
+      const respuesta = await ApiClient.request(`/api/modulo-d/incidencias/${encodeURIComponent(num)}/prorrogas`);
+      const cajaProrrogas = document.getElementById('dProrrogasOut');
+      cajaProrrogas.style.display = 'block';
+      cajaProrrogas.textContent = `Historial de Prórrogas (${num}):\n` + JSON.stringify(respuesta.data, null, 2);
+    } catch (error) {
+      ApiClient.showAlert(error.message, true);
+    }
   },
 
   async cerrarIncidencia(num) {
@@ -252,29 +321,42 @@ window.ModuloDView = {
       });
       ApiClient.showAlert(`Incidencia "${num}" cerrada institucionalmente.`);
       this.loadIncidencias();
-    } catch (err) { ApiClient.showAlert(err.message, true); }
+    } catch (error) {
+      ApiClient.showAlert(error.message, true);
+    }
   },
 
   async loadExperiencias() {
-    const wrap = document.getElementById('dExpTable');
+    const tablaExp = document.getElementById('dExpTable');
     try {
-      const res = await ApiClient.request('/api/modulo-d/experiencias');
-      wrap.innerHTML = `
+      const respuesta = await ApiClient.request('/api/modulo-d/experiencias');
+      tablaExp.innerHTML = `
         <table>
-          <thead><tr><th>Título (PK1)</th><th>Activación (PK2)</th><th>Código</th><th>Ruta</th><th>Precio Bs</th><th>Desc.</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Título (PK1)</th>
+              <th>Activación (PK2)</th>
+              <th>Código</th>
+              <th>Ruta</th>
+              <th>Precio Bs</th>
+              <th>Desc.</th>
+            </tr>
+          </thead>
           <tbody>
-            ${(res.data || []).map((e) => `
+            ${(respuesta.data || []).map((exp) => `
               <tr>
-                <td><strong>${e.titulo_exp}</strong></td>
-                <td>${String(e.fecha_activacion).slice(0, 10)}</td>
-                <td>${e.codigo_promocional}</td>
-                <td>${e.nombre_ruta}</td>
-                <td>${e.precio_consolidado_bs}</td>
-                <td>${e.porcentaje_descuento}%</td>
+                <td><strong>${exp.titulo_exp}</strong></td>
+                <td>${String(exp.fecha_activacion).slice(0, 10)}</td>
+                <td>${exp.codigo_promocional}</td>
+                <td>${exp.nombre_ruta}</td>
+                <td>${exp.precio_consolidado_bs}</td>
+                <td>${exp.porcentaje_descuento}%</td>
               </tr>`).join('')}
           </tbody>
         </table>
       `;
-    } catch (err) { wrap.innerHTML = `<p style="color:#b91c1c;">${err.message}</p>`; }
+    } catch (error) {
+      tablaExp.innerHTML = `<p style="color:#b91c1c;">${error.message}</p>`;
+    }
   }
 };

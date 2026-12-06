@@ -1,67 +1,56 @@
--- ============================================================================
--- PROYECTO: RutasVenezuela (INFO-02012 — UCAB)
--- ARCHIVO: 04_ddl_tablas_modulo_d_marian.sql
--- RESPONSABLE / AUTOR: Marian Reverol (Módulo D — 4 Tablas)
--- DESCRIPCIÓN:
---   * Módulo D (4 tablas): EXPERIENCIA_PROMOCIONAL, INCIDENCIA, PRORROGA
---     (entidad débil de INCIDENCIA — Paso 2 Navathe) y EVALUACION.
--- RESTRICCIONES DECLARATIVAS: RL-D01 (XOR vía vs hito), RL-D03 (vigencia y
---   descuentos), RL-D04 (escalas 1..5) y parte declarativa de RL-D05.
--- ============================================================================
+-- Tablas del Modulo D - Marian Reverol
+-- Proyecto RutasVenezuela (UCAB)
 
--- 27. EXPERIENCIA_PROMOCIONAL (Entidad Fuerte — Paso 1 y Paso 4 Navathe)
--- Clave Primaria Compuesta = {titulo_exp, fecha_activacion} (corrección ERE)
--- Implementa RL-D03 / RE-23 (fechas, precio > 0, descuento en (0, 100], cupo > 0)
+-- 1. Experiencias promocionales
+-- Usa clave compuesta (titulo_exp y fecha_activacion) y valida precio, descuento, cupo y vigencia (RL-D03)
 CREATE TABLE EXPERIENCIA_PROMOCIONAL (
-    titulo_exp            VARCHAR(150)  NOT NULL,
-    fecha_activacion      DATE          NOT NULL,
-    descripcion           TEXT          NOT NULL,
-    codigo_promocional    VARCHAR(30)   NOT NULL,
+    titulo_exp VARCHAR(150) NOT NULL,
+    fecha_activacion DATE NOT NULL,
+    descripcion TEXT NOT NULL,
+    codigo_promocional VARCHAR(30) NOT NULL,
     precio_consolidado_bs NUMERIC(12,2) NOT NULL,
-    porcentaje_descuento  NUMERIC(5,2)  NOT NULL,
-    cupo_maximo           INTEGER       NOT NULL,
-    fecha_vencimiento     DATE          NOT NULL,
-    id_usuario_comercio   BIGINT        NOT NULL,
-    id_ruta               BIGINT        NOT NULL,
+    porcentaje_descuento NUMERIC(5,2) NOT NULL,
+    cupo_maximo INTEGER NOT NULL,
+    fecha_vencimiento DATE NOT NULL,
+    id_usuario_comercio BIGINT NOT NULL,
+    id_ruta BIGINT NOT NULL,
+
     CONSTRAINT pk_experiencia_promocional PRIMARY KEY (titulo_exp, fecha_activacion),
     CONSTRAINT uq_experiencia_codigo UNIQUE (codigo_promocional),
     CONSTRAINT fk_exp_comercio FOREIGN KEY (id_usuario_comercio)
-        REFERENCES COMERCIO_ALIADO (id_usuario)
-        ON DELETE RESTRICT,
+        REFERENCES COMERCIO_ALIADO (id_usuario) ON DELETE RESTRICT,
     CONSTRAINT fk_exp_ruta FOREIGN KEY (id_ruta)
-        REFERENCES RUTA (id_ruta)
-        ON DELETE RESTRICT,
-    CONSTRAINT chk_exp_precio CHECK (precio_consolidado_bs > 0), -- RL-D03
-    CONSTRAINT chk_exp_descuento CHECK (                          -- RL-D03
-        porcentaje_descuento > 0 AND porcentaje_descuento <= 100.00
-    ),
+        REFERENCES RUTA (id_ruta) ON DELETE RESTRICT,
+
+    -- Precio, descuento y cupo deben ser positivos y el vencimiento despues de activar
+    CONSTRAINT chk_exp_precio CHECK (precio_consolidado_bs > 0),
+    CONSTRAINT chk_exp_descuento CHECK (porcentaje_descuento > 0 AND porcentaje_descuento <= 100.00),
     CONSTRAINT chk_exp_cupo CHECK (cupo_maximo > 0),
-    CONSTRAINT chk_exp_vigencia CHECK (fecha_vencimiento > fecha_activacion) -- RL-D03
+    CONSTRAINT chk_exp_vigencia CHECK (fecha_vencimiento > fecha_activacion)
 );
 
--- 28. INCIDENCIA (Entidad Fuerte — Paso 1 y Paso 4 Navathe)
--- Implementa RL-D01 / RE-21 (Exclusión Mutua XOR estricta entre id_via e id_hito)
+-- 2. Incidencias reportadas
+-- Cada reporte apunta solo a una via o solo a un hito, nunca a los dos ni a ninguno (RL-D01)
 CREATE TABLE INCIDENCIA (
-    num_reporte           VARCHAR(30) NOT NULL,
-    fecha_deteccion       DATE        NOT NULL DEFAULT CURRENT_DATE,
-    hora_deteccion        TIME        NOT NULL DEFAULT CURRENT_TIME,
-    fecha_est_resolucion  DATE        NOT NULL,
-    narrativa             TEXT        NOT NULL,
-    estado_incidencia     VARCHAR(25) NOT NULL DEFAULT 'Reportada',
-    nivel_severidad       VARCHAR(15) NOT NULL,
-    id_usuario_reportante BIGINT      NOT NULL,
-    id_via                BIGINT,
-    id_hito               BIGINT,
+    num_reporte VARCHAR(30) NOT NULL,
+    fecha_deteccion DATE NOT NULL DEFAULT CURRENT_DATE,
+    hora_deteccion TIME NOT NULL DEFAULT CURRENT_TIME,
+    fecha_est_resolucion DATE NOT NULL,
+    narrativa TEXT NOT NULL,
+    estado_incidencia VARCHAR(25) NOT NULL DEFAULT 'Reportada',
+    nivel_severidad VARCHAR(15) NOT NULL,
+    id_usuario_reportante BIGINT NOT NULL,
+    id_via BIGINT,
+    id_hito BIGINT,
+
     CONSTRAINT pk_incidencia PRIMARY KEY (num_reporte),
     CONSTRAINT fk_incidencia_usuario FOREIGN KEY (id_usuario_reportante)
-        REFERENCES USUARIO (id_usuario)
-        ON DELETE RESTRICT,
+        REFERENCES USUARIO (id_usuario) ON DELETE RESTRICT,
     CONSTRAINT fk_incidencia_via FOREIGN KEY (id_via)
-        REFERENCES VIA (id_via)
-        ON DELETE SET NULL,
+        REFERENCES VIA (id_via) ON DELETE SET NULL,
     CONSTRAINT fk_incidencia_hito FOREIGN KEY (id_hito)
-        REFERENCES HITO (id_hito)
-        ON DELETE SET NULL,
+        REFERENCES HITO (id_hito) ON DELETE SET NULL,
+
     CONSTRAINT chk_incidencia_fechas CHECK (fecha_est_resolucion >= fecha_deteccion),
     CONSTRAINT chk_incidencia_estado CHECK (
         estado_incidencia IN ('Reportada', 'En Verificacion', 'En Reparacion', 'Resuelta', 'Cerrada')
@@ -69,53 +58,54 @@ CREATE TABLE INCIDENCIA (
     CONSTRAINT chk_incidencia_severidad CHECK (
         nivel_severidad IN ('Baja', 'Media', 'Alta', 'Critica')
     ),
-    CONSTRAINT chk_incidencia_xor CHECK ( -- RL-D01 / RE-21
+    -- XOR estricto entre id_via e id_hito
+    CONSTRAINT chk_incidencia_xor CHECK (
         (id_via IS NOT NULL AND id_hito IS NULL)
         OR (id_via IS NULL AND id_hito IS NOT NULL)
     )
 );
 
--- 29. PRORROGA (Entidad Débil de INCIDENCIA — Paso 2 Navathe)
--- PK Compuesta = {num_reporte, num_prorroga}. Progresividad validada vía Trigger (RL-D02)
+-- 3. Prorrogas de incidencias
+-- Depende directamente de INCIDENCIA; la validacion de fechas progresivas esta en el trigger (RL-D02)
 CREATE TABLE PRORROGA (
-    num_reporte       VARCHAR(30) NOT NULL,
-    num_prorroga      SMALLINT    NOT NULL,
-    nueva_fecha_resol DATE        NOT NULL,
-    justificacion     TEXT        NOT NULL,
-    fecha_solicitud   DATE        NOT NULL DEFAULT CURRENT_DATE,
+    num_reporte VARCHAR(30) NOT NULL,
+    num_prorroga SMALLINT NOT NULL,
+    nueva_fecha_resol DATE NOT NULL,
+    justificacion TEXT NOT NULL,
+    fecha_solicitud DATE NOT NULL DEFAULT CURRENT_DATE,
+
     CONSTRAINT pk_prorroga PRIMARY KEY (num_reporte, num_prorroga),
     CONSTRAINT fk_prorroga_incidencia FOREIGN KEY (num_reporte)
-        REFERENCES INCIDENCIA (num_reporte)
-        ON DELETE CASCADE,
+        REFERENCES INCIDENCIA (num_reporte) ON DELETE CASCADE,
     CONSTRAINT chk_prorroga_num CHECK (num_prorroga >= 1),
     CONSTRAINT chk_prorroga_fecha CHECK (nueva_fecha_resol > fecha_solicitud)
 );
 
--- 30. EVALUACION (Entidad Fuerte — Paso 1 y Paso 4 Navathe)
--- Implementa RL-D04 / RE-24 (escalas 1..5) y exclusividad XOR de objeto evaluado (RL-D05)
+-- 4. Evaluaciones y resenas de visitantes
+-- Escala de 1 a 5 (RL-D04) y evalua exclusivamente una ruta o un hito (RL-D05)
 CREATE TABLE EVALUACION (
-    codigo_resena        BIGINT   GENERATED BY DEFAULT AS IDENTITY,
-    calificacion         SMALLINT NOT NULL,
-    seguridad_percibida  SMALLINT NOT NULL,
-    fecha_emision        DATE     NOT NULL DEFAULT CURRENT_DATE,
-    opinion              TEXT,
-    marca_verificada     BOOLEAN  NOT NULL DEFAULT FALSE,
-    id_usuario_visitante BIGINT   NOT NULL,
-    id_ruta              BIGINT,
-    id_hito              BIGINT,
+    codigo_resena BIGINT GENERATED BY DEFAULT AS IDENTITY,
+    calificacion SMALLINT NOT NULL,
+    seguridad_percibida SMALLINT NOT NULL,
+    fecha_emision DATE NOT NULL DEFAULT CURRENT_DATE,
+    opinion TEXT,
+    marca_verificada BOOLEAN NOT NULL DEFAULT FALSE,
+    id_usuario_visitante BIGINT NOT NULL,
+    id_ruta BIGINT,
+    id_hito BIGINT,
+
     CONSTRAINT pk_evaluacion PRIMARY KEY (codigo_resena),
     CONSTRAINT fk_eval_visitante FOREIGN KEY (id_usuario_visitante)
-        REFERENCES VISITANTE (id_usuario)
-        ON DELETE CASCADE,
+        REFERENCES VISITANTE (id_usuario) ON DELETE CASCADE,
     CONSTRAINT fk_eval_ruta FOREIGN KEY (id_ruta)
-        REFERENCES RUTA (id_ruta)
-        ON DELETE CASCADE,
+        REFERENCES RUTA (id_ruta) ON DELETE CASCADE,
     CONSTRAINT fk_eval_hito FOREIGN KEY (id_hito)
-        REFERENCES HITO (id_hito)
-        ON DELETE CASCADE,
-    CONSTRAINT chk_eval_calificacion CHECK (calificacion BETWEEN 1 AND 5),         -- RL-D04
-    CONSTRAINT chk_eval_seguridad CHECK (seguridad_percibida BETWEEN 1 AND 5),     -- RL-D04
-    CONSTRAINT chk_eval_objeto_xor CHECK ( -- RL-D05: evalúa exclusivamente una ruta o un hito
+        REFERENCES HITO (id_hito) ON DELETE CASCADE,
+
+    CONSTRAINT chk_eval_calificacion CHECK (calificacion BETWEEN 1 AND 5),
+    CONSTRAINT chk_eval_seguridad CHECK (seguridad_percibida BETWEEN 1 AND 5),
+    -- XOR entre ruta e hito evaluado
+    CONSTRAINT chk_eval_objeto_xor CHECK (
         (id_ruta IS NOT NULL AND id_hito IS NULL)
         OR (id_ruta IS NULL AND id_hito IS NOT NULL)
     )

@@ -1,93 +1,110 @@
-/**
- * CAPA CONTROLADOR (MVC) — Módulo D: Experiencias, Incidencias, Prórrogas y Reseñas
- * Responsable / Autor: Marian Reverol (INFO-02012 — UCAB)
- */
-const model = require('../models/moduloD.marian.model');
+// Controlador del Modulo D - Marian Reverol
+// Conecta las rutas HTTP con las consultas del modelo
+
+const modeloD = require('../models/moduloD.marian.model');
 const { handleAsync, sendCsv } = require('./controllerUtils');
 
+// Incidencias y prorrogas
 exports.getIncidencias = handleAsync(async (req, res) => {
-  const result = await model.listarIncidencias(req.query);
-  res.json({ ok: true, ...result });
+  const resultado = await modeloD.listarIncidencias(req.query);
+  res.json({ ok: true, ...resultado });
 });
 
 exports.postIncidencia = handleAsync(async (req, res) => {
-  const pgRole = req.headers['x-pg-role'] || 'rol_visitante';
-  const data = await model.crearIncidencia(req.body, pgRole);
-  res.status(201).json({ ok: true, data });
+  const rolPg = req.headers['x-pg-role'] || 'rol_visitante';
+  const creada = await modeloD.crearIncidencia(req.body, rolPg);
+  res.status(201).json({ ok: true, data: creada });
 });
 
 exports.getProrrogas = handleAsync(async (req, res) => {
-  const data = await model.listarProrrogas(req.params.num_reporte);
-  res.json({ ok: true, data });
+  const listaProrrogas = await modeloD.listarProrrogas(req.params.num_reporte);
+  res.json({ ok: true, data: listaProrrogas });
 });
 
 exports.postProrroga = handleAsync(async (req, res) => {
-  const pgRole = req.headers['x-pg-role'] || 'rol_institucion';
-  const result = await model.solicitarProrroga({ ...req.body, num_reporte: req.params.num_reporte }, pgRole);
-  res.status(201).json({ ok: true, ...result });
+  const rolPg = req.headers['x-pg-role'] || 'rol_institucion';
+  const cuerpoProrroga = { ...req.body, num_reporte: req.params.num_reporte };
+  const resultado = await modeloD.solicitarProrroga(cuerpoProrroga, rolPg);
+  res.status(201).json({ ok: true, ...resultado });
 });
 
 exports.postCerrarIncidencia = handleAsync(async (req, res) => {
-  const pgRole = req.headers['x-pg-role'] || 'rol_institucion';
-  const result = await model.cerrarIncidenciaInstitucional(req.params.num_reporte, req.body.id_usuario_ente, pgRole);
-  res.json({ ok: true, ...result });
+  const rolPg = req.headers['x-pg-role'] || 'rol_institucion';
+  const resultado = await modeloD.cerrarIncidenciaInstitucional(
+    req.params.num_reporte,
+    req.body.id_usuario_ente,
+    rolPg
+  );
+  res.json({ ok: true, ...resultado });
 });
 
+// Experiencias promocionales
 exports.getExperiencias = handleAsync(async (req, res) => {
-  const data = await model.listarExperiencias();
-  res.json({ ok: true, data });
+  const listaExp = await modeloD.listarExperiencias();
+  res.json({ ok: true, data: listaExp });
 });
 
 exports.postExperiencia = handleAsync(async (req, res) => {
-  const pgRole = req.headers['x-pg-role'] || 'rol_comercio';
-  const data = await model.crearExperiencia(req.body, pgRole);
-  res.status(201).json({ ok: true, data });
+  const rolPg = req.headers['x-pg-role'] || 'rol_comercio';
+  const nuevaExp = await modeloD.crearExperiencia(req.body, rolPg);
+  res.status(201).json({ ok: true, data: nuevaExp });
 });
 
 exports.deleteExperiencia = handleAsync(async (req, res) => {
-  const pgRole = req.headers['x-pg-role'] || 'rol_comercio';
+  const rolPg = req.headers['x-pg-role'] || 'rol_comercio';
   const { titulo_exp, fecha_activacion } = req.body;
-  const ok = await model.eliminarExperiencia(titulo_exp, fecha_activacion, pgRole);
-  if (!ok) return res.status(404).json({ ok: false, error: { message: 'Experiencia no encontrada' } });
+  const eliminada = await modeloD.eliminarExperiencia(titulo_exp, fecha_activacion, rolPg);
+
+  if (!eliminada) {
+    return res.status(404).json({ ok: false, error: { message: 'Experiencia no encontrada' } });
+  }
   res.json({ ok: true, deleted: true });
 });
 
 exports.getExperienciasCC07 = handleAsync(async (req, res) => {
-  const data = await model.listarExperienciasCC07();
-  res.json({ ok: true, data });
+  const vigentes = await modeloD.listarExperienciasCC07();
+  res.json({ ok: true, data: vigentes });
 });
 
+// Evaluaciones y reputacion
 exports.getEvaluaciones = handleAsync(async (req, res) => {
-  const data = await model.listarEvaluaciones();
-  res.json({ ok: true, data });
+  const listaEval = await modeloD.listarEvaluaciones();
+  res.json({ ok: true, data: listaEval });
 });
 
 exports.postEvaluacion = handleAsync(async (req, res) => {
-  const pgRole = req.headers['x-pg-role'] || 'rol_visitante';
-  const data = await model.crearEvaluacion(req.body, pgRole);
-  res.status(201).json({ ok: true, data });
+  const rolPg = req.headers['x-pg-role'] || 'rol_visitante';
+  const nuevaEval = await modeloD.crearEvaluacion(req.body, rolPg);
+  res.status(201).json({ ok: true, data: nuevaEval });
 });
 
 exports.getEvaluacionesCC08 = handleAsync(async (req, res) => {
-  const data = await model.listarEvaluacionesCC08();
-  res.json({ ok: true, data });
+  const ranking = await modeloD.listarEvaluacionesCC08();
+  res.json({ ok: true, data: ranking });
 });
 
 exports.getResumenReputacion = handleAsync(async (req, res) => {
-  const data = await model.obtenerResumenReputacion(req.params.tipo, req.params.id);
-  res.json({ ok: true, data });
+  const resumen = await modeloD.obtenerResumenReputacion(req.params.tipo, req.params.id);
+  res.json({ ok: true, data: resumen });
 });
 
+// Reportes REP-03 y REP-04 (con descarga CSV opcional)
 exports.getReporteREP03 = handleAsync(async (req, res) => {
-  const pgRole = req.headers['x-pg-role'] || null;
-  const data = await model.obtenerReporteREP03(pgRole);
-  if (req.query.format === 'csv') return sendCsv(res, 'REP03_rendimiento_experiencias.csv', data);
-  res.json({ ok: true, data });
+  const rolPg = req.headers['x-pg-role'] || null;
+  const filas = await modeloD.obtenerReporteREP03(rolPg);
+
+  if (req.query.format === 'csv') {
+    return sendCsv(res, 'REP03_rendimiento_experiencias.csv', filas);
+  }
+  res.json({ ok: true, data: filas });
 });
 
 exports.getReporteREP04 = handleAsync(async (req, res) => {
-  const pgRole = req.headers['x-pg-role'] || null;
-  const data = await model.obtenerReporteREP04(pgRole);
-  if (req.query.format === 'csv') return sendCsv(res, 'REP04_semaforo_incidencias.csv', data);
-  res.json({ ok: true, data });
+  const rolPg = req.headers['x-pg-role'] || null;
+  const filas = await modeloD.obtenerReporteREP04(rolPg);
+
+  if (req.query.format === 'csv') {
+    return sendCsv(res, 'REP04_semaforo_incidencias.csv', filas);
+  }
+  res.json({ ok: true, data: filas });
 });
