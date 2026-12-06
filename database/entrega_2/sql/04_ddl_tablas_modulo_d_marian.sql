@@ -1,3 +1,4 @@
+-- Modulo D - Tablas principales (Marian R)
 -- ============================================================================
 -- PROYECTO: RutasVenezuela (INFO-02012 — UCAB)
 -- ARCHIVO: 04_ddl_tablas_modulo_d_marian.sql
@@ -12,6 +13,7 @@
 -- 27. EXPERIENCIA_PROMOCIONAL (Entidad Fuerte — Paso 1 y Paso 4 Navathe)
 -- Clave Primaria Compuesta = {titulo_exp, fecha_activacion} (corrección ERE)
 -- Implementa RL-D03 / RE-23 (fechas, precio > 0, descuento en (0, 100], cupo > 0)
+-- Usa clave compuesta con titulo y fecha
 CREATE TABLE EXPERIENCIA_PROMOCIONAL (
     titulo_exp            VARCHAR(150)  NOT NULL,
     fecha_activacion      DATE          NOT NULL,
@@ -77,6 +79,7 @@ CREATE TABLE INCIDENCIA (
 
 -- 29. PRORROGA (Entidad Débil de INCIDENCIA — Paso 2 Navathe)
 -- PK Compuesta = {num_reporte, num_prorroga}. Progresividad validada vía Trigger (RL-D02)
+-- Depende directamente de incidencia
 CREATE TABLE PRORROGA (
     num_reporte       VARCHAR(30) NOT NULL,
     num_prorroga      SMALLINT    NOT NULL,
