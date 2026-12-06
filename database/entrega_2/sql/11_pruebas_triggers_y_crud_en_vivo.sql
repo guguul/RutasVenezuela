@@ -660,10 +660,12 @@ BEGIN
     RAISE NOTICE '[OK Javier PRIV] El visitante compra el pase % con sp_emitir_credencial, pero no edita la tabla ni canjea', v_cod;
 
     -- Antes del login: rol_anonimo se registra como visitante, pero no puede
-    -- registrar guías (eso lo hace el administrador)
+    -- registrar guías (eso lo hace el administrador). La totalidad 7A se revisa
+    -- aquí mismo, con rol_anonimo, como ocurre al COMMIT en la aplicación web.
     SET LOCAL ROLE rol_anonimo;
     CALL sp_registrar_visitante('anonimo.prueba@rutas.ve', 'ClaveSegura#2026', 'Cedula', '31222333', 'Ana',
          'Prueba', 'Venezuela', 'Español', '+58 412 1234567', NULL, 'Ninguna', v_id);
+    SET CONSTRAINTS trg_rlc05_totalidad_usuario IMMEDIATE;
     RESET ROLE;
     IF v_id IS NULL
        OR has_function_privilege('rol_anonimo', (SELECT p.oid FROM pg_proc p WHERE p.proname = 'sp_registrar_guia'), 'EXECUTE') THEN

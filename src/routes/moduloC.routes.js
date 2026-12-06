@@ -6,7 +6,18 @@ const ctrl = require('../controllers/moduloC.javier.controller');
 
 const router = express.Router();
 
+// Sesión de los actores (login con fn_autenticar_actor)
+router.post('/sesion', ctrl.postSesion);
+router.get('/sesion', ctrl.getSesion);
+router.delete('/sesion', ctrl.deleteSesion);
+
+// CRUD-05: padrón de actores
 router.get('/usuarios', ctrl.getUsuarios);
+router.get('/usuarios/:id', ctrl.getUsuario);
+router.put('/usuarios/:id', ctrl.putUsuario);
+router.patch('/usuarios/:id/estado', ctrl.patchEstadoCuenta);
+router.patch('/usuarios/:id/clave', ctrl.patchClave);
+router.delete('/usuarios/:id', ctrl.deleteUsuario);
 router.post('/visitantes', ctrl.postVisitante);
 router.post('/guias', ctrl.postGuia);
 router.post('/comercios', ctrl.postComercio);

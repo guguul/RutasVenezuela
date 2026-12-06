@@ -308,6 +308,11 @@ $$;
 CREATE OR REPLACE FUNCTION fn_validar_jerarquia_usuario_7a()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+-- SECURITY DEFINER: la totalidad se revisa al COMMIT (trigger diferido) con el
+-- rol de quien hizo la operación. Un visitante que se registra solo opera con
+-- rol_anonimo, que no lee USUARIO ni las subclases.
+SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_id_usuario BIGINT;

@@ -4,94 +4,272 @@
  */
 const { pool, withTransaction, queryWithRole } = require('../config/db');
 
+// Convierte '' o undefined en NULL para que PostgreSQL aplique sus valores por defecto.
+const valor = (x) => (x === undefined || x === null || x === '' ? null : x);
+
+// Acepta una lista ['Español', 'Inglés'] o un texto 'Español, Inglés'.
+const lista = (x) => {
+  if (Array.isArray(x)) return x;
+  return String(x || '').split(',').map((s) => s.trim()).filter(Boolean);
+};
+
+// ----------------------------------------------------------------------------
+// SESIÓN: inicio de sesión de los actores con fn_autenticar_actor.
+// Antes del login la aplicación opera con rol_anonimo, que solo puede
+// autenticarse y registrar visitantes. withTransaction de db.js acepta solo los
+// roles de los actores, por eso aquí se abre la transacción a mano.
+// ----------------------------------------------------------------------------
+async function comoAnonimo(callback) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL ROLE rol_anonimo');
+    const result = await callback(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// Devuelve { id_usuario, tipo_usuario, nombre_mostrar, email, rol_bd } o null
+// si el identificador o la contraseña no coinciden (o la cuenta no está activa).
+async function autenticarActor({ tipo_actor, identificador, identificador2, clave }) {
+  return comoAnonimo(async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM fn_autenticar_actor($1, $2, $3, $4)',
+      [tipo_actor, identificador, valor(identificador2), clave]
+    );
+    return rows[0] || null;
+  });
+}
+
+// ----------------------------------------------------------------------------
+// CRUD-05: Padrón de actores (USUARIO y sus subclases, Opción 7A).
+// Cada operación corre con el rol de PostgreSQL de quien la pide, así los
+// privilegios de 08_seguridad_rbac_e_indices.sql deciden qué puede hacer.
+// ----------------------------------------------------------------------------
 const ACTOR_SORT_WHITELIST = {
   id_usuario: 'u.id_usuario',
-  email: 'u.email',
+  nombre: 'nombre',
   tipo_usuario: 'u.tipo_usuario',
+  email: 'u.email',
+  estado_cuenta: 'u.estado_cuenta',
   fecha_registro: 'u.fecha_registro'
 };
 
-async function listarUsuarios({ q = '', tipo_usuario = '', page = 1, limit = 8, sortBy = 'id_usuario', sortDir = 'ASC' }) {
+const SUBCLASE = {
+  Visitante: 'VISITANTE',
+  Guia: 'GUIA',
+  Comercio: 'COMERCIO_ALIADO',
+  Institucion: 'INSTITUCION'
+};
+
+// Listado con búsqueda (correo, nombre o identificador), filtros por tipo y
+// estado, orden por columna y paginado.
+async function listarUsuarios({ q = '', tipo_usuario = '', estado_cuenta = '', page = 1, limit = 8, sortBy = 'id_usuario', sortDir = 'ASC' }, pgRole) {
   const safeSort = ACTOR_SORT_WHITELIST[sortBy] || 'u.id_usuario';
   const safeDir = String(sortDir).toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
-  const offset = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
+  const safeLimit = Math.min(50, Math.max(1, Number(limit) || 8));
+  const safePage = Math.max(1, Number(page) || 1);
+  const offset = (safePage - 1) * safeLimit;
 
   const sql = `
-    SELECT u.id_usuario, u.email, u.telefono, u.fecha_registro, u.tipo_usuario,
-           COALESCE(v.nombre_completo, ca.razon_social, inst.denominacion_ente, g.nro_rtn) AS perfil_resumen,
-           g.nro_rtn, g.anos_experiencia, g.tarifa_horaria_bs, g.zona_asignada,
-           ca.rif_comercio, ca.categoria_comercial, ca.aforo_maximo,
-           inst.rif_institucional, inst.nivel_territorial,
+    SELECT u.id_usuario, u.tipo_usuario,
+           COALESCE(v.nombre_completo, g.nombre_completo, ca.razon_social, i.denominacion_oficial) AS nombre,
+           COALESCE(v.tipo_doc || ' ' || v.num_doc, g.nro_rtn, ca.rif_comercio, i.rif_institucion) AS identificador,
+           u.email, u.estado_cuenta, u.fecha_registro,
            COUNT(*) OVER() AS total_registros
       FROM USUARIO u
-      LEFT JOIN VISITANTE v ON v.id_usuario = u.id_usuario
-      LEFT JOIN GUIA g ON g.id_usuario = u.id_usuario
+      LEFT JOIN VISITANTE v        ON v.id_usuario = u.id_usuario
+      LEFT JOIN GUIA g             ON g.id_usuario = u.id_usuario
       LEFT JOIN COMERCIO_ALIADO ca ON ca.id_usuario = u.id_usuario
-      LEFT JOIN INSTITUCION inst ON inst.id_usuario = u.id_usuario
+      LEFT JOIN INSTITUCION i      ON i.id_usuario = u.id_usuario
      WHERE ($1 = '' OR LOWER(u.email) LIKE LOWER('%' || $1 || '%')
-                   OR LOWER(COALESCE(v.nombre_completo, ca.razon_social, inst.denominacion_ente, g.nro_rtn, '')) LIKE LOWER('%' || $1 || '%'))
+                    OR LOWER(COALESCE(v.nombre_completo, g.nombre_completo, ca.razon_social, i.denominacion_oficial))
+                       LIKE LOWER('%' || $1 || '%')
+                    OR LOWER(COALESCE(v.num_doc, g.nro_rtn, ca.rif_comercio, i.rif_institucion))
+                       LIKE LOWER('%' || $1 || '%'))
        AND ($2 = '' OR u.tipo_usuario = $2)
-     ORDER BY ${safeSort} ${safeDir}
-     LIMIT $3 OFFSET $4;
+       AND ($3 = '' OR u.estado_cuenta = $3)
+     ORDER BY ${safeSort} ${safeDir}, u.id_usuario
+     LIMIT $4 OFFSET $5;
   `;
-  const { rows } = await pool.query(sql, [q.trim(), tipo_usuario.trim(), Number(limit), offset]);
+  const { rows } = await queryWithRole(
+    sql,
+    [String(q).trim(), String(tipo_usuario).trim(), String(estado_cuenta).trim(), safeLimit, offset],
+    pgRole
+  );
   const total = rows.length ? Number(rows[0].total_registros) : 0;
-  return { data: rows, total, page: Number(page), limit: Number(limit) };
+  return { data: rows, total, page: safePage, limit: safeLimit };
 }
 
-async function registrarVisitante(payload, pgRole = 'rol_admin_bd') {
+// Ficha de un actor: datos de USUARIO (sin clave_hash), su subclase y, si es
+// guía, sus idiomas y especialidades. null si no existe.
+async function obtenerUsuario(id_usuario, pgRole) {
   return withTransaction(async (client) => {
-    await client.query(
-      `CALL sp_registrar_visitante($1,$2,$3,$4,$5,$6,$7,$8)`,
+    const { rows } = await client.query(
+      `SELECT id_usuario, email, fecha_registro, estado_cuenta, tipo_usuario
+         FROM USUARIO WHERE id_usuario = $1`,
+      [Number(id_usuario)]
+    );
+    if (!rows.length) return null;
+    const usuario = rows[0];
+
+    const perfil = await client.query(
+      `SELECT * FROM ${SUBCLASE[usuario.tipo_usuario]} WHERE id_usuario = $1`,
+      [usuario.id_usuario]
+    );
+    usuario.perfil = perfil.rows[0] || null;
+
+    if (usuario.tipo_usuario === 'Guia') {
+      const idiomas = await client.query(
+        'SELECT idioma FROM GUIA_IDIOMA WHERE id_usuario = $1 ORDER BY idioma', [usuario.id_usuario]
+      );
+      const especialidades = await client.query(
+        'SELECT especialidad FROM GUIA_ESPECIALIDAD WHERE id_usuario = $1 ORDER BY especialidad', [usuario.id_usuario]
+      );
+      usuario.idiomas = idiomas.rows.map((r) => r.idioma);
+      usuario.especialidades = especialidades.rows.map((r) => r.especialidad);
+    }
+    return usuario;
+  }, pgRole, true);
+}
+
+// Alta de visitante: el propio visitante se registra antes de iniciar sesión,
+// por eso corre con rol_anonimo (sp_registrar_visitante es SECURITY DEFINER).
+async function registrarVisitante(p) {
+  return comoAnonimo(async (client) => {
+    const { rows } = await client.query(
+      'CALL sp_registrar_visitante($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL)',
       [
-        payload.email, payload.telefono || null, payload.cedula_pasaporte,
-        payload.nombre_completo, payload.pais_origen, payload.idioma_principal,
-        payload.grupo_sanguineo || null, payload.accesibilidad_motriz || 'Ninguna'
+        p.email, p.clave, p.tipo_doc, p.num_doc, p.nombres, p.apellidos, p.pais_origen,
+        p.idioma_nativo, p.telefono_emergencia, valor(p.grupo_sanguineo), valor(p.necesidad_accesibilidad) || 'Ninguna'
       ]
     );
-    return { created: true };
+    return { id_usuario: Number(rows[0].p_id_usuario) };
+  });
+}
+
+// Guías, comercios e instituciones los registra el administrador.
+async function registrarGuia(p, pgRole) {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      'CALL sp_registrar_guia($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL)',
+      [
+        p.email, p.clave, p.nombre_completo, p.nro_rtn, p.cod_licencia, p.acreditacion_oficial,
+        Number(p.anos_trayectoria || 0), p.tarifa_horaria, p.zona_asignada,
+        lista(p.idiomas), lista(p.especialidades)
+      ]
+    );
+    return { id_usuario: Number(rows[0].p_id_usuario) };
   }, pgRole);
 }
 
-async function registrarGuia(payload, pgRole = 'rol_admin_bd') {
+async function registrarComercio(p, pgRole) {
   return withTransaction(async (client) => {
-    await client.query(
-      `CALL sp_registrar_guia($1,$2,$3,$4,$5,$6,$7)`,
+    const { rows } = await client.query(
+      'CALL sp_registrar_comercio($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULL)',
       [
-        payload.email, payload.telefono || null, payload.nro_rtn,
-        payload.codigo_licencia, Number(payload.anos_experiencia || 0),
-        payload.tarifa_horaria_bs, payload.zona_asignada
+        p.email, p.clave, p.rif_comercio, p.razon_social, p.categoria_comercial, Number(p.aforo_max),
+        p.num_permiso_sanitario, p.hora_apertura, p.hora_cierre, p.cod_estado, p.nombre_mun, p.nombre_par,
+        valor(p.cuenta_bancaria)
       ]
     );
-    return { created: true };
+    return { id_usuario: Number(rows[0].p_id_usuario) };
   }, pgRole);
 }
 
-async function registrarComercio(payload, pgRole = 'rol_admin_bd') {
+async function registrarInstitucion(p, pgRole) {
   return withTransaction(async (client) => {
-    await client.query(
-      `CALL sp_registrar_comercio($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    const { rows } = await client.query(
+      'CALL sp_registrar_institucion($1, $2, $3, $4, $5, $6, $7, NULL)',
       [
-        payload.email, payload.telefono || null, payload.rif_comercio,
-        payload.razon_social, payload.categoria_comercial, Number(payload.aforo_maximo),
-        payload.permiso_sanitario, payload.horario_operativo, payload.cuenta_bancaria || null
+        p.email, p.clave, p.rif_institucion, p.denominacion_oficial, p.nivel_competencia,
+        p.funcionario_enlace, p.decreto_adscripcion
       ]
     );
-    return { created: true };
+    return { id_usuario: Number(rows[0].p_id_usuario) };
   }, pgRole);
 }
 
-async function registrarInstitucion(payload, pgRole = 'rol_admin_bd') {
+// Modificación de datos de contacto y de perfil. Solo cambia los campos que
+// llegan; los identificadores (documento, RTN, RIF) no se modifican.
+async function actualizarUsuario(id_usuario, p, pgRole) {
   return withTransaction(async (client) => {
-    await client.query(
-      `CALL sp_registrar_institucion($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [
-        payload.email, payload.telefono || null, payload.rif_institucional,
-        payload.denominacion_ente, payload.nivel_territorial,
-        payload.funcionario_enlace, payload.cargo_funcionario, payload.gaceta_decreto
-      ]
+    const id = Number(id_usuario);
+    const { rows } = await client.query(
+      'UPDATE USUARIO SET email = COALESCE($2, email) WHERE id_usuario = $1 RETURNING tipo_usuario',
+      [id, valor(p.email)]
     );
-    return { created: true };
+    if (!rows.length) return null;
+    const tipo = rows[0].tipo_usuario;
+
+    if (tipo === 'Visitante') {
+      await client.query(
+        `UPDATE VISITANTE
+            SET pais_origen = COALESCE($2, pais_origen),
+                idioma_nativo = COALESCE($3, idioma_nativo),
+                telefono_emergencia = COALESCE($4, telefono_emergencia),
+                grupo_sanguineo = COALESCE($5, grupo_sanguineo),
+                necesidad_accesibilidad = COALESCE($6, necesidad_accesibilidad)
+          WHERE id_usuario = $1`,
+        [id, valor(p.pais_origen), valor(p.idioma_nativo), valor(p.telefono_emergencia),
+         valor(p.grupo_sanguineo), valor(p.necesidad_accesibilidad)]
+      );
+    } else if (tipo === 'Guia') {
+      await client.query(
+        `UPDATE GUIA
+            SET acreditacion_oficial = COALESCE($2, acreditacion_oficial),
+                anos_trayectoria = COALESCE($3, anos_trayectoria),
+                tarifa_horaria = COALESCE($4, tarifa_horaria),
+                zona_asignada = COALESCE($5, zona_asignada)
+          WHERE id_usuario = $1`,
+        [id, valor(p.acreditacion_oficial), valor(p.anos_trayectoria), valor(p.tarifa_horaria), valor(p.zona_asignada)]
+      );
+    } else if (tipo === 'Comercio') {
+      await client.query(
+        `UPDATE COMERCIO_ALIADO
+            SET categoria_comercial = COALESCE($2, categoria_comercial),
+                aforo_max = COALESCE($3, aforo_max),
+                num_permiso_sanitario = COALESCE($4, num_permiso_sanitario),
+                hora_apertura = COALESCE($5, hora_apertura),
+                hora_cierre = COALESCE($6, hora_cierre),
+                cuenta_bancaria = COALESCE($7, cuenta_bancaria)
+          WHERE id_usuario = $1`,
+        [id, valor(p.categoria_comercial), valor(p.aforo_max), valor(p.num_permiso_sanitario),
+         valor(p.hora_apertura), valor(p.hora_cierre), valor(p.cuenta_bancaria)]
+      );
+    } else {
+      await client.query(
+        `UPDATE INSTITUCION
+            SET nivel_competencia = COALESCE($2, nivel_competencia),
+                funcionario_enlace = COALESCE($3, funcionario_enlace),
+                decreto_adscripcion = COALESCE($4, decreto_adscripcion)
+          WHERE id_usuario = $1`,
+        [id, valor(p.nivel_competencia), valor(p.funcionario_enlace), valor(p.decreto_adscripcion)]
+      );
+    }
+    return { id_usuario: id, tipo_usuario: tipo };
+  }, pgRole);
+}
+
+// Activa, suspende o da de baja (Inactiva) una cuenta. No borra nada: el
+// historial de pases del actor se conserva.
+async function cambiarEstadoCuenta(id_usuario, estado_cuenta, pgRole) {
+  return withTransaction(async (client) => {
+    await client.query('CALL sp_cambiar_estado_cuenta($1, $2)', [Number(id_usuario), estado_cuenta]);
+    return { id_usuario: Number(id_usuario), estado_cuenta };
+  }, pgRole);
+}
+
+async function cambiarClave(id_usuario, clave_actual, clave_nueva, pgRole) {
+  return withTransaction(async (client) => {
+    await client.query('CALL sp_cambiar_clave($1, $2, $3)', [Number(id_usuario), clave_actual, clave_nueva]);
+    return { id_usuario: Number(id_usuario) };
   }, pgRole);
 }
 
@@ -194,11 +372,16 @@ async function obtenerReporteREP05(pgRole = null) {
 }
 
 module.exports = {
+  autenticarActor,
   listarUsuarios,
+  obtenerUsuario,
   registrarVisitante,
   registrarGuia,
   registrarComercio,
   registrarInstitucion,
+  actualizarUsuario,
+  cambiarEstadoCuenta,
+  cambiarClave,
   listarDirectorioGuiasCC05,
   listarCredenciales,
   emitirCredencial,
