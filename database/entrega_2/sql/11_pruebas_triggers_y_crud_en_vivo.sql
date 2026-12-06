@@ -618,7 +618,8 @@ BEGIN
     RAISE NOTICE '[OK Javier PRIV] El visitante ve la ficha pública de guías y comercios, sin licencia ni cuenta bancaria';
 
     -- Columnas: el comercio crea servicios y cambia precios, pero no elige el
-    -- código ni pasa el servicio a otro comercio
+    -- código ni pasa el servicio a otro comercio (actúa como el comercio 7)
+    PERFORM set_config('rv.id_usuario', '7', true);
     SET LOCAL ROLE rol_comercio;
     UPDATE SERVICIO_COMERCIAL SET precio_referencial_bs = 330.00 WHERE codigo_servicio = 'SRV-0001';
     BEGIN
@@ -638,6 +639,7 @@ BEGIN
     VALUES (7, 'Servicio creado por el comercio', 'Gastronomia', 100.00)
     RETURNING codigo_servicio INTO v_srv;
     RESET ROLE;
+    PERFORM set_config('rv.id_usuario', '', true);
     RAISE NOTICE '[OK Javier PRIV] El comercio crea % y cambia precios, pero no elige el código ni cambia el dueño', v_srv;
 
     -- Pases: el visitante no escribe directo en CREDENCIAL_ACCESO ni canjea;
@@ -680,6 +682,92 @@ BEGIN
             'Reportada', 'Baja', 1, 1, NULL);
     RESET ROLE;
     RAISE NOTICE '[OK Javier PRIV] El visitante reporta incidencias; el trigger del Módulo D solo lee id y tipo de USUARIO';
+END
+$$;
+ROLLBACK;
+
+-- Pruebas de seguridad por filas (RLS) del Módulo C (Javier Bonilla). El
+-- actor se fija como lo hará el servidor web: set_config('rv.id_usuario', ...).
+-- Todo se deshace con ROLLBACK.
+BEGIN;
+DO $$
+DECLARE
+    v_esperado INTEGER;
+    v_cnt      INTEGER;
+    v_ajenos   INTEGER;
+    v_cod      VARCHAR(11);
+BEGIN
+    -- Sin actor identificado, el visitante no ve pases (falla cerrado)
+    SET LOCAL ROLE rol_visitante;
+    SELECT COUNT(*) INTO v_cnt FROM CREDENCIAL_ACCESO;
+    RESET ROLE;
+    IF v_cnt <> 0 THEN
+        RAISE EXCEPTION 'ERROR: sin actor identificado el visitante vio % pases.', v_cnt USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier RLS] Sin actor identificado el visitante no ve ningún pase';
+
+    -- El visitante 1 ve solo sus pases y solo su perfil
+    SELECT COUNT(*) INTO v_esperado FROM CREDENCIAL_ACCESO WHERE id_usuario = 1;
+    PERFORM set_config('rv.id_usuario', '1', true);
+    SET LOCAL ROLE rol_visitante;
+    SELECT COUNT(*), COUNT(*) FILTER (WHERE id_usuario <> 1) INTO v_cnt, v_ajenos FROM CREDENCIAL_ACCESO;
+    IF v_cnt <> v_esperado OR v_ajenos <> 0 OR (SELECT COUNT(*) FROM VISITANTE) <> 1 THEN
+        RAISE EXCEPTION 'ERROR: el visitante 1 vio % pases (% ajenos) y no solo su perfil.', v_cnt, v_ajenos
+            USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier RLS] El visitante 1 ve solo sus % pases y solo su perfil', v_cnt;
+
+    -- Actualiza su teléfono de emergencia; el perfil de otro visitante no lo toca
+    UPDATE VISITANTE SET telefono_emergencia = '+58 414 5550000' WHERE id_usuario = 1;
+    GET DIAGNOSTICS v_cnt = ROW_COUNT;
+    UPDATE VISITANTE SET telefono_emergencia = '+58 414 5550000' WHERE id_usuario = 2;
+    GET DIAGNOSTICS v_ajenos = ROW_COUNT;
+    IF v_cnt <> 1 OR v_ajenos <> 0 THEN
+        RAISE EXCEPTION 'ERROR: el visitante 1 actualizó % perfil(es) propio(s) y % ajeno(s).', v_cnt, v_ajenos
+            USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier RLS] El visitante actualiza su teléfono de emergencia, pero no el de otro visitante';
+
+    -- Con actor identificado, no compra pases a nombre de otro visitante
+    BEGIN
+        CALL sp_emitir_credencial(2, (CURRENT_DATE + 1) + TIME '09:00', 162.00, 1, NULL, 'SRV-0009', NULL, NULL, v_cod);
+        RAISE EXCEPTION 'ERROR: el visitante 1 compró un pase a nombre del visitante 2.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN insufficient_privilege THEN
+        RAISE NOTICE '[OK Javier RLS] %', SQLERRM;
+    END;
+    RESET ROLE;
+
+    -- El comercio 7 ve solo los pases que valida y no toca servicios ajenos
+    SELECT COUNT(*) INTO v_esperado FROM CREDENCIAL_ACCESO WHERE id_usuario_comercio = 7;
+    PERFORM set_config('rv.id_usuario', '7', true);
+    SET LOCAL ROLE rol_comercio;
+    SELECT COUNT(*) INTO v_cnt FROM CREDENCIAL_ACCESO;
+    UPDATE SERVICIO_COMERCIAL SET precio_referencial_bs = 1.00 WHERE codigo_servicio = 'SRV-0004';
+    GET DIAGNOSTICS v_ajenos = ROW_COUNT;
+    IF v_cnt <> v_esperado OR v_ajenos <> 0 THEN
+        RAISE EXCEPTION 'ERROR: el comercio 7 vio % pases (se esperaban %) y cambió % servicio(s) ajeno(s).',
+            v_cnt, v_esperado, v_ajenos USING ERRCODE = 'assert_failure';
+    END IF;
+    BEGIN
+        INSERT INTO SERVICIO_COMERCIAL (id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_referencial_bs)
+        VALUES (8, 'Servicio a nombre de otro comercio', 'Gastronomia', 100.00);
+        RAISE EXCEPTION 'ERROR: el comercio 7 creó un servicio a nombre del comercio 8.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    RESET ROLE;
+    RAISE NOTICE '[OK Javier RLS] El comercio 7 ve solo los % pases que valida y no crea ni cambia servicios ajenos', v_cnt;
+
+    -- La institución ve todos los pases (auditoría)
+    PERFORM set_config('rv.id_usuario', '10', true);
+    SET LOCAL ROLE rol_institucion;
+    SELECT COUNT(*) INTO v_cnt FROM CREDENCIAL_ACCESO;
+    RESET ROLE;
+    IF v_cnt <> (SELECT COUNT(*) FROM CREDENCIAL_ACCESO) THEN
+        RAISE EXCEPTION 'ERROR: la institución no ve todos los pases.' USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier RLS] La institución ve los % pases para auditoría', v_cnt;
+    PERFORM set_config('rv.id_usuario', '', true);
 END
 $$;
 ROLLBACK;

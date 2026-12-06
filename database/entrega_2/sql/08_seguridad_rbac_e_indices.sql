@@ -266,6 +266,67 @@ GRANT EXECUTE ON PROCEDURE sp_emitir_credencial, sp_cancelar_credencial TO rol_v
 GRANT EXECUTE ON PROCEDURE sp_canjear_credencial TO rol_guia, rol_comercio;
 
 -- ----------------------------------------------------------------------------
+-- H. SEGURIDAD POR FILAS (RLS) DEL MÓDULO C — Javier Bonilla
+-- Los privilegios dicen qué tablas y columnas usa cada rol; las políticas
+-- dicen qué filas. El actor de la sesión lo da fn_actor_actual().
+--   CREDENCIAL_ACCESO   visitante: sus pases. Guía y comercio: los pases que
+--                       les toca validar. Institución: todos (auditoría).
+--   SERVICIO_COMERCIAL  todos leen el catálogo; el comercio crea, cambia y
+--                       borra solo sus servicios.
+--   VISITANTE           el visitante ve y actualiza solo su perfil; la
+--                       institución ve todos.
+-- Sin actor identificado no se ve ninguna fila propia (falla cerrado), salvo
+-- el servidor web en el caso que explica fn_servidor_sin_actor.
+-- rol_admin_bd ve todo. El dueño de las tablas (quien corre estos scripts) y
+-- los procedimientos SECURITY DEFINER no pasan por RLS: esos procedimientos
+-- validan sus reglas y comprueban que el actor de la sesión sea el interesado.
+-- ----------------------------------------------------------------------------
+GRANT EXECUTE ON FUNCTION fn_actor_actual, fn_servidor_sin_actor
+    TO rol_institucion, rol_guia, rol_comercio, rol_visitante;
+GRANT SELECT ON CREDENCIAL_ACCESO TO rol_guia, rol_comercio;
+GRANT SELECT ON VISITANTE TO rol_visitante;
+GRANT UPDATE (idioma_nativo, telefono_emergencia, grupo_sanguineo, necesidad_accesibilidad)
+    ON VISITANTE TO rol_visitante;
+
+ALTER TABLE CREDENCIAL_ACCESO ENABLE ROW LEVEL SECURITY;
+CREATE POLICY pol_credencial_admin ON CREDENCIAL_ACCESO
+    FOR ALL TO rol_admin_bd USING (TRUE) WITH CHECK (TRUE);
+CREATE POLICY pol_credencial_institucion ON CREDENCIAL_ACCESO
+    FOR SELECT TO rol_institucion USING (TRUE);
+CREATE POLICY pol_credencial_visitante ON CREDENCIAL_ACCESO
+    FOR SELECT TO rol_visitante
+    USING (id_usuario = fn_actor_actual() OR fn_servidor_sin_actor());
+CREATE POLICY pol_credencial_validador ON CREDENCIAL_ACCESO
+    FOR SELECT TO rol_guia, rol_comercio
+    USING (COALESCE(id_usuario_comercio, id_usuario_guia) = fn_actor_actual());
+
+ALTER TABLE SERVICIO_COMERCIAL ENABLE ROW LEVEL SECURITY;
+CREATE POLICY pol_servicio_admin ON SERVICIO_COMERCIAL
+    FOR ALL TO rol_admin_bd USING (TRUE) WITH CHECK (TRUE);
+CREATE POLICY pol_servicio_catalogo ON SERVICIO_COMERCIAL
+    FOR SELECT TO rol_institucion, rol_guia, rol_comercio, rol_visitante USING (TRUE);
+CREATE POLICY pol_servicio_alta ON SERVICIO_COMERCIAL
+    FOR INSERT TO rol_comercio WITH CHECK (id_usuario_comercio = fn_actor_actual());
+CREATE POLICY pol_servicio_cambio ON SERVICIO_COMERCIAL
+    FOR UPDATE TO rol_comercio
+    USING (id_usuario_comercio = fn_actor_actual())
+    WITH CHECK (id_usuario_comercio = fn_actor_actual());
+CREATE POLICY pol_servicio_baja ON SERVICIO_COMERCIAL
+    FOR DELETE TO rol_comercio USING (id_usuario_comercio = fn_actor_actual());
+
+ALTER TABLE VISITANTE ENABLE ROW LEVEL SECURITY;
+CREATE POLICY pol_visitante_admin ON VISITANTE
+    FOR ALL TO rol_admin_bd USING (TRUE) WITH CHECK (TRUE);
+CREATE POLICY pol_visitante_institucion ON VISITANTE
+    FOR SELECT TO rol_institucion USING (TRUE);
+CREATE POLICY pol_visitante_propio ON VISITANTE
+    FOR SELECT TO rol_visitante USING (id_usuario = fn_actor_actual());
+CREATE POLICY pol_visitante_editar ON VISITANTE
+    FOR UPDATE TO rol_visitante
+    USING (id_usuario = fn_actor_actual())
+    WITH CHECK (id_usuario = fn_actor_actual());
+
+-- ----------------------------------------------------------------------------
 -- 4. ÍNDICES B+ ESTRATÉGICOS PARA CONSULTAS COMPLEJAS (CC-01 a CC-08)
 -- ----------------------------------------------------------------------------
 -- Módulos A y B (Gabriel)

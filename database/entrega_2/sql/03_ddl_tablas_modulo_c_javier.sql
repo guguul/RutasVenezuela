@@ -12,6 +12,8 @@
 --   * SERVICIO_COMERCIAL (entidad SERVICIO e interrelación OFRECE).
 --   * CREDENCIAL_ACCESO (pase digital con ADQUIERE, ACCEDE_A, CUBRE,
 --     COMPRUEBA y VALIDA).
+--   * CUENTA_ACTOR (tabla de seguridad, fuera del ERE: cuenta personal de
+--     PostgreSQL -> actor, para la seguridad por filas).
 -- RESTRICCIONES DECLARATIVAS: claves primarias, claves alternas (UNIQUE),
 --   integridad referencial y dominios (CHECK).
 -- ============================================================================
@@ -270,4 +272,21 @@ CREATE TABLE CREDENCIAL_ACCESO (
     CONSTRAINT chk_credencial_servicio_comercio CHECK (
         codigo_servicio IS NULL OR id_usuario_comercio IS NOT NULL                              -- RL-C09
     )
+);
+
+-- ----------------------------------------------------------------------------
+-- CUENTA_ACTOR (tabla de seguridad; no forma parte del ERE)
+-- Vincula cada cuenta personal de PostgreSQL (usr_guia_carlos, ...) con el
+-- actor que representa. fn_actor_actual la usa en la seguridad por filas: el
+-- actor de una cuenta personal sale de aquí y no se puede cambiar desde la
+-- sesión. Solo el administrador lee esta tabla.
+-- ----------------------------------------------------------------------------
+CREATE TABLE CUENTA_ACTOR (
+    nombre_cuenta VARCHAR(63) NOT NULL,
+    id_usuario    BIGINT      NOT NULL,
+    CONSTRAINT pk_cuenta_actor PRIMARY KEY (nombre_cuenta),
+    CONSTRAINT uq_cuenta_actor_usuario UNIQUE (id_usuario),
+    CONSTRAINT fk_cuenta_actor_usuario FOREIGN KEY (id_usuario)
+        REFERENCES USUARIO (id_usuario) ON DELETE CASCADE,
+    CONSTRAINT chk_cuenta_actor_nombre CHECK (nombre_cuenta ~ '^usr_[a-z0-9_]+$')
 );

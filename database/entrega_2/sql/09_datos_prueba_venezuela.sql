@@ -281,6 +281,14 @@ INSERT INTO INSTITUCION (id_usuario, rif_institucion, denominacion_oficial, nive
 (24, 'G-20009876-0', 'Corporación Merideña de Turismo (CORMETUR)',           'Estadal',   'Lic. Andrés Peña',      'Decreto Estadal N° 045-2024');
 
 
+-- Cuentas personales de PostgreSQL (creadas en 08) y el actor que representa
+-- cada una, para la seguridad por filas (fn_actor_actual).
+INSERT INTO CUENTA_ACTOR (nombre_cuenta, id_usuario) VALUES
+('usr_visitante_portal', 1),
+('usr_guia_carlos',      4),
+('usr_comercio_cacao',   7),
+('usr_ipc_patrimonio',  10);
+
 -- Servicios (entidad SERVICIO): cada uno lo ofrece un único comercio (OFRECE).
 INSERT INTO SERVICIO_COMERCIAL (codigo_servicio, id_usuario_comercio, nombre_servicio, tipologia_servicio, descripcion_servicio, precio_referencial_bs, descuento_pct_con_pase) VALUES
 ('SRV-0001', 7,  'Degustación de Cacao Criollo de Chuao',         'Gastronomia',             'Cata guiada de 4 tabletas artesanales y bebida caliente.',        320.00, 15.00),
