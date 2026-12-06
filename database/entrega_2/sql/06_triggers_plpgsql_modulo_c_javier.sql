@@ -14,6 +14,7 @@
 --      * sp_emitir_credencial (emite el pase y genera su código)
 --      * sp_cancelar_credencial (cancela un pase antes de la visita)
 --      * sp_canjear_credencial (canje único por el validador asignado)
+--      * sp_vencer_credenciales (vence los pases no canjeados el día de la visita)
 --   3. Triggers PL/pgSQL:
 --      * RL-C05 / RE-20 (disyunción y totalidad 7A en USUARIO)
 --      * RL-C07 (todo guía domina al menos un idioma, verificación diferida)
@@ -873,5 +874,27 @@ BEGIN
       LEFT JOIN COMERCIO_ALIADO ca    ON ca.id_usuario = c.id_usuario_comercio
       LEFT JOIN GUIA g                ON g.id_usuario = c.id_usuario_guia
      WHERE c.codigo_verificacion = UPPER(TRIM(p_codigo));
+END;
+$$;
+
+-- Vencimiento de pases (RL-C01): un pase que sigue "Emitida" cuando ya terminó
+-- el día de su visita pasa a "Vencida", porque RL-C08 solo permite canjearlo
+-- ese día. Devuelve en p_vencidas cuántos pases venció. Es idempotente: si se
+-- corre dos veces el mismo día, la segunda no vence nada. Se ejecuta una vez
+-- al día desde la aplicación (este servidor no tiene pg_cron).
+-- La condición compara con la medianoche de hoy para aprovechar el índice
+-- idx_credencial_visita (estado_credencial, fecha_hora_visita).
+CREATE OR REPLACE PROCEDURE sp_vencer_credenciales(
+    INOUT p_vencidas INTEGER DEFAULT NULL
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE CREDENCIAL_ACCESO
+       SET estado_credencial = 'Vencida'
+     WHERE estado_credencial = 'Emitida'
+       AND fecha_hora_visita < CURRENT_DATE::TIMESTAMP;
+
+    GET DIAGNOSTICS p_vencidas = ROW_COUNT;
 END;
 $$;

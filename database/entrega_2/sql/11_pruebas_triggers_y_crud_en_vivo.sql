@@ -428,6 +428,73 @@ BEGIN
 END
 $$;
 
+-- Pruebas de vencimiento (sp_vencer_credenciales) y de REP-02. Van dentro de
+-- una transacción que se deshace al final, para que los pases de prueba no
+-- cambien según el día en que se corra el script.
+--   * RV-TESTVEN1: visita el 06/11 (ya pasó) y sigue "Emitida" -> debe vencer.
+--   * RV-TESTVEN2: visita hoy a las 23:59 -> todavía puede canjearse, no vence.
+BEGIN;
+DO $$
+DECLARE
+    v_vencidas INTEGER;
+    v_estado1  VARCHAR(10);
+    v_estado2  VARCHAR(10);
+    v_total    INTEGER;
+    v_suma     INTEGER;
+    v_tasa     NUMERIC;
+    v_tasa_esp NUMERIC;
+BEGIN
+    INSERT INTO CREDENCIAL_ACCESO (codigo_verificacion, id_usuario, fecha_emision, fecha_hora_visita,
+                                   monto_abonado, nro_beneficiarios, id_hito, codigo_servicio,
+                                   id_usuario_comercio, id_usuario_guia)
+    VALUES ('RV-TESTVEN1', 2, '2026-11-01 10:00', '2026-11-06 12:00', 150.00, 1, 5, NULL, NULL, 4),
+           ('RV-TESTVEN2', 2, CURRENT_DATE::TIMESTAMP, CURRENT_DATE + TIME '23:59', 162.00, 1, NULL, 'SRV-0009', 20, NULL);
+
+    CALL sp_vencer_credenciales(v_vencidas);
+    SELECT c.estado_credencial INTO v_estado1 FROM CREDENCIAL_ACCESO c WHERE c.codigo_verificacion = 'RV-TESTVEN1';
+    SELECT c.estado_credencial INTO v_estado2 FROM CREDENCIAL_ACCESO c WHERE c.codigo_verificacion = 'RV-TESTVEN2';
+    IF v_estado1 IS DISTINCT FROM 'Vencida' OR v_estado2 IS DISTINCT FROM 'Emitida' OR v_vencidas < 1 THEN
+        RAISE EXCEPTION 'ERROR: vencimiento incorrecto (pase pasado "%", pase de hoy "%", vencidos %).',
+            v_estado1, v_estado2, v_vencidas USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier VENC] % pase(s) vencido(s); el pase con visita hoy sigue "Emitida"', v_vencidas;
+
+    CALL sp_vencer_credenciales(v_vencidas);
+    IF v_vencidas <> 0 THEN
+        RAISE EXCEPTION 'ERROR: la segunda ejecución del día venció % pase(s).', v_vencidas
+            USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier VENC] Segunda ejecución del mismo día no vence nada';
+
+    -- Un pase vencido ya no se canjea (estado final)
+    BEGIN
+        CALL sp_canjear_credencial('RV-TESTVEN1', 4, '2026-11-06 12:05');
+        RAISE EXCEPTION 'ERROR: se canjeó un pase vencido.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier VENC] %', SQLERRM;
+    END;
+
+    -- REP-02: la fila TOTAL cuenta todos los pases, los subtotales suman lo
+    -- mismo y la tasa es canjeadas / (canjeadas + vencidas)
+    SELECT r.total_emitidas, r.tasa_redencion_pct INTO v_total, v_tasa
+      FROM vw_rep02_redencion_credenciales r WHERE r.tipo_reserva = 'TOTAL';
+    SELECT SUM(r.total_emitidas) INTO v_suma
+      FROM vw_rep02_redencion_credenciales r WHERE r.reserva LIKE 'Subtotal %';
+    SELECT ROUND(100.0 * COUNT(*) FILTER (WHERE c.estado_credencial = 'Canjeada')
+                 / NULLIF(COUNT(*) FILTER (WHERE c.estado_credencial IN ('Canjeada', 'Vencida')), 0), 2)
+      INTO v_tasa_esp
+      FROM CREDENCIAL_ACCESO c;
+    IF v_total IS DISTINCT FROM (SELECT COUNT(*) FROM CREDENCIAL_ACCESO)::INTEGER
+       OR v_suma IS DISTINCT FROM v_total
+       OR v_tasa IS DISTINCT FROM v_tasa_esp THEN
+        RAISE EXCEPTION 'ERROR: REP-02 no cuadra (total %, suma de subtotales %, tasa % y se esperaba %).',
+            v_total, v_suma, v_tasa, v_tasa_esp USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier REP-02] % pases en total, subtotales cuadran y tasa de redención de % %%', v_total, v_tasa;
+END
+$$;
+ROLLBACK;
+
 -- Prueba transaccional de Stored Procedures de Javier Bonilla (con ROLLBACK)
 BEGIN;
     CALL sp_registrar_visitante(
@@ -477,6 +544,7 @@ $$;
 -- Prueba de lectura de los 5 Reportes Estratégicos (REP-01 a REP-05)
 SELECT * FROM vw_rep01_matriz_intermodalidad;
 SELECT * FROM vw_rep02_redencion_credenciales;
+SELECT * FROM vw_rep02_detalle_credenciales;
 SELECT * FROM vw_rep03_rendimiento_experiencias;
 SELECT * FROM vw_rep04_semaforo_incidencias;
 SELECT * FROM vw_rep05_monitoreo_comercios_y_servicios;

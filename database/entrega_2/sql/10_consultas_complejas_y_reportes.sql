@@ -37,18 +37,70 @@ GROUP BY p.cod_terminal, p.nombre_parada, p.modalidad, p.estado_operativo,
          p.accesibilidad, p.tarifa_bs, v.nombre_via, v.tipo_infraestructura, v.tipo_condicion
 ORDER BY rutas_que_transbordan DESC, hitos_cercanos_500m DESC;
 
--- REP-02 (Javier Bonilla — Módulo C): Emisión y redención de pases digitales
--- por tipo de reserva (hito o servicio) y estado del pase
+-- REP-02 (Javier Bonilla — Módulo C): Facturación, emisión y tasa de redención
+-- de pases digitales por hito o servicio reservado, con subtotal por tipo de
+-- reserva y total general (GROUP BY ROLLUP). Rol interesado: institución
+-- (operaciones y taquillas), para saber cuánto se vende y cuánto se usa.
+--   * vigentes: pases "Emitida" cuya visita es hoy o después.
+--   * personas_atendidas: beneficiarios de los pases canjeados.
+--   * monto_facturado_bs: lo abonado en pases que no se cancelaron.
+--   * tasa_redencion_pct: canjeadas / (canjeadas + vencidas); de los pases
+--     cuya visita ya pasó, qué porcentaje se usó. NULL si todavía no hay.
 CREATE OR REPLACE VIEW vw_rep02_redencion_credenciales AS
+WITH pase AS (
+    SELECT CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Servicio' END AS tipo_reserva,
+           COALESCE(h.nombre, sc.nombre_servicio || ' — ' || ofer.razon_social) AS reserva,
+           c.estado_credencial,
+           c.fecha_hora_visita,
+           c.nro_beneficiarios,
+           c.monto_abonado
+      FROM CREDENCIAL_ACCESO c
+      LEFT JOIN HITO h                ON h.id_hito = c.id_hito
+      LEFT JOIN SERVICIO_COMERCIAL sc ON sc.codigo_servicio = c.codigo_servicio
+      LEFT JOIN COMERCIO_ALIADO ofer  ON ofer.id_usuario = sc.id_usuario_comercio
+)
 SELECT
-    CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Servicio' END AS tipo_reserva,
-    c.estado_credencial,
-    COUNT(*)                 AS total_credenciales,
-    SUM(c.nro_beneficiarios) AS total_beneficiarios,
-    SUM(c.monto_abonado)     AS monto_total_bs
-FROM CREDENCIAL_ACCESO c
-GROUP BY CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Servicio' END, c.estado_credencial
-ORDER BY tipo_reserva, c.estado_credencial;
+    CASE WHEN GROUPING(p.tipo_reserva) = 1 THEN 'TOTAL' ELSE p.tipo_reserva END AS tipo_reserva,
+    CASE WHEN GROUPING(p.tipo_reserva) = 1 THEN 'Todas las reservas'
+         WHEN GROUPING(p.reserva) = 1      THEN 'Subtotal ' || p.tipo_reserva
+         ELSE p.reserva
+    END AS reserva,
+    COUNT(*) AS total_emitidas,
+    COUNT(*) FILTER (WHERE p.estado_credencial = 'Emitida'
+                       AND p.fecha_hora_visita >= CURRENT_DATE::TIMESTAMP) AS vigentes,
+    COUNT(*) FILTER (WHERE p.estado_credencial = 'Canjeada')  AS canjeadas,
+    COUNT(*) FILTER (WHERE p.estado_credencial = 'Cancelada') AS canceladas,
+    COUNT(*) FILTER (WHERE p.estado_credencial = 'Vencida')   AS vencidas,
+    COALESCE(SUM(p.nro_beneficiarios) FILTER (WHERE p.estado_credencial = 'Canjeada'), 0)   AS personas_atendidas,
+    COALESCE(SUM(p.monto_abonado)     FILTER (WHERE p.estado_credencial <> 'Cancelada'), 0) AS monto_facturado_bs,
+    ROUND(100.0 * COUNT(*) FILTER (WHERE p.estado_credencial = 'Canjeada')
+          / NULLIF(COUNT(*) FILTER (WHERE p.estado_credencial IN ('Canjeada', 'Vencida')), 0), 2) AS tasa_redencion_pct
+FROM pase p
+GROUP BY ROLLUP (p.tipo_reserva, p.reserva)
+ORDER BY GROUPING(p.tipo_reserva), p.tipo_reserva, GROUPING(p.reserva), monto_facturado_bs DESC, p.reserva;
+
+-- Detalle de REP-02: un renglón por pase (código, reserva, titular, validador,
+-- visita, beneficiarios, monto, estado y hora de canje), como en el mockup.
+CREATE OR REPLACE VIEW vw_rep02_detalle_credenciales AS
+SELECT c.codigo_verificacion,
+       CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Servicio' END AS tipo_reserva,
+       COALESCE(h.nombre, sc.nombre_servicio)                              AS reserva,
+       v.nombre_completo || ' (' || v.tipo_doc || ' ' || v.num_doc || ')' AS visitante_titular,
+       COALESCE(ca.razon_social, g.nombre_completo)                        AS validador,
+       c.fecha_hora_visita,
+       c.nro_beneficiarios,
+       c.monto_abonado,
+       c.estado_credencial,
+       c.fecha_hora_canje
+  FROM CREDENCIAL_ACCESO c
+  JOIN VISITANTE v                ON v.id_usuario = c.id_usuario
+  LEFT JOIN HITO h                ON h.id_hito = c.id_hito
+  LEFT JOIN SERVICIO_COMERCIAL sc ON sc.codigo_servicio = c.codigo_servicio
+  LEFT JOIN COMERCIO_ALIADO ca    ON ca.id_usuario = c.id_usuario_comercio
+  LEFT JOIN GUIA g                ON g.id_usuario = c.id_usuario_guia
+ ORDER BY c.fecha_hora_visita DESC;
+
+GRANT SELECT ON vw_rep02_detalle_credenciales TO rol_admin_bd, rol_institucion;
 
 -- REP-03 (Marian Reverol — Módulo D): Rendimiento Comercial y Vigencia de Experiencias
 CREATE OR REPLACE VIEW vw_rep03_rendimiento_experiencias AS

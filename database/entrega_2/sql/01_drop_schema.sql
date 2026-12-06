@@ -14,6 +14,7 @@ DROP VIEW IF EXISTS vw_rep05_monitoreo_comercios_y_servicios CASCADE;
 DROP VIEW IF EXISTS vw_rep04_semaforo_incidencias CASCADE;
 DROP VIEW IF EXISTS vw_rep03_rendimiento_experiencias CASCADE;
 DROP VIEW IF EXISTS vw_rep02_redencion_credenciales CASCADE;
+DROP VIEW IF EXISTS vw_rep02_detalle_credenciales CASCADE;
 DROP VIEW IF EXISTS vw_rep01_matriz_intermodalidad CASCADE;
 
 -- 2. Eliminación de tablas del Módulo D (Marian Reverol)
@@ -92,7 +93,7 @@ BEGIN
                'sp_revocar_credencial', 'fn_hash_clave', 'fn_autenticar_actor', 'sp_cambiar_clave',
                'sp_cambiar_estado_cuenta', 'fn_validar_guia_con_idioma', 'fn_servicios_en_ruta',
                'fn_validar_emision_credencial', 'sp_cancelar_credencial', 'fn_verificar_credencial',
-               'fn_validar_canje_credencial', 'sp_canjear_credencial'
+               'fn_validar_canje_credencial', 'sp_canjear_credencial', 'sp_vencer_credenciales'
            )
     LOOP
         EXECUTE format('DROP ROUTINE IF EXISTS %s CASCADE', r.firma);
