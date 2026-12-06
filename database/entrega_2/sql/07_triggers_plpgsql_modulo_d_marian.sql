@@ -1,34 +1,18 @@
--- ============================================================================
--- PROYECTO: RutasVenezuela (INFO-02012 — UCAB)
--- ARCHIVO: 07_triggers_plpgsql_modulo_d_marian.sql
--- RESPONSABLE / AUTOR: Marian Reverol (Módulo D)
--- DESCRIPCIÓN:
---   1. Función de negocio:
---      * fn_resumen_reputacion_destino (soporta CC-08 / CRUD-09)
---   2. Procedimientos Almacenados transaccionales (CRUD-08):
---      * sp_solicitar_prorroga_incidencia
---      * sp_cerrar_incidencia_institucional
---   3. Triggers PL/pgSQL:
---      * RL-D02 / RE-22 (secuencialidad y plazo progresivo en PRORROGA)
---      * Flujo institucional de estados en INCIDENCIA
---      * RL-D05 / RE-25 (verificación antifraude en EVALUACION)
--- ============================================================================
+-- Funciones, procedimientos y triggers del Modulo D - Marian Reverol
+-- Proyecto RutasVenezuela (UCAB)
 
--- ----------------------------------------------------------------------------
--- FUNCIÓN DE NEGOCIO (CC-08): fn_resumen_reputacion_destino
--- Calcula métricas agregadas verificadas para una Ruta o un Hito específico.
--- Autor: Marian Reverol (Módulo D)
--- ----------------------------------------------------------------------------
+-- Funcion para sacar el resumen de reputacion de una ruta o un hito
+-- Solo toma en cuenta evaluaciones con marca_verificada = TRUE
 CREATE OR REPLACE FUNCTION fn_resumen_reputacion_destino(
     p_tipo_objeto VARCHAR(10),
-    p_id_objeto   BIGINT
+    p_id_objeto BIGINT
 )
 RETURNS TABLE (
-    tipo_objeto          VARCHAR(10),
-    id_objeto            BIGINT,
-    total_verificadas    BIGINT,
-    promedio_estrellas   NUMERIC(4,2),
-    promedio_seguridad   NUMERIC(4,2)
+    tipo_objeto VARCHAR(10),
+    id_objeto BIGINT,
+    total_verificadas BIGINT,
+    promedio_estrellas NUMERIC(4,2),
+    promedio_seguridad NUMERIC(4,2)
 )
 LANGUAGE plpgsql
 STABLE
@@ -37,19 +21,19 @@ BEGIN
     IF UPPER(p_tipo_objeto) = 'RUTA' THEN
         RETURN QUERY
         SELECT 'RUTA'::VARCHAR(10), p_id_objeto,
-               COUNT(*)::BIGINT,
-               COALESCE(ROUND(AVG(ev.calificacion), 2), 0.00),
-               COALESCE(ROUND(AVG(ev.seguridad_percibida), 2), 0.00)
-          FROM EVALUACION ev
-         WHERE ev.id_ruta = p_id_objeto AND ev.marca_verificada = TRUE;
+            COUNT(*)::BIGINT,
+            COALESCE(ROUND(AVG(ev.calificacion), 2), 0.00),
+            COALESCE(ROUND(AVG(ev.seguridad_percibida), 2), 0.00)
+        FROM EVALUACION ev
+        WHERE ev.id_ruta = p_id_objeto AND ev.marca_verificada = TRUE;
     ELSIF UPPER(p_tipo_objeto) = 'HITO' THEN
         RETURN QUERY
         SELECT 'HITO'::VARCHAR(10), p_id_objeto,
-               COUNT(*)::BIGINT,
-               COALESCE(ROUND(AVG(ev.calificacion), 2), 0.00),
-               COALESCE(ROUND(AVG(ev.seguridad_percibida), 2), 0.00)
-          FROM EVALUACION ev
-         WHERE ev.id_hito = p_id_objeto AND ev.marca_verificada = TRUE;
+            COUNT(*)::BIGINT,
+            COALESCE(ROUND(AVG(ev.calificacion), 2), 0.00),
+            COALESCE(ROUND(AVG(ev.seguridad_percibida), 2), 0.00)
+        FROM EVALUACION ev
+        WHERE ev.id_hito = p_id_objeto AND ev.marca_verificada = TRUE;
     ELSE
         RAISE EXCEPTION 'Tipo de objeto "%" inválido. Use "RUTA" o "HITO".', p_tipo_objeto
             USING ERRCODE = 'P0001';
@@ -57,26 +41,23 @@ BEGIN
 END;
 $$;
 
--- ----------------------------------------------------------------------------
--- PROCEDIMIENTO ALMACENADO (CRUD-08): sp_solicitar_prorroga_incidencia
--- Calcula automáticamente el correlativo ordinal de la entidad débil PRORROGA.
--- Autor: Marian Reverol (Módulo D)
--- ----------------------------------------------------------------------------
+-- Procedimiento para registrar una prorroga calculando el siguiente numero automatico
 CREATE OR REPLACE PROCEDURE sp_solicitar_prorroga_incidencia(
-    p_num_reporte       VARCHAR(30),
+    p_num_reporte VARCHAR(30),
     p_nueva_fecha_resol DATE,
-    p_justificacion     TEXT,
-    p_fecha_solicitud   DATE DEFAULT CURRENT_DATE
+    p_justificacion TEXT,
+    p_fecha_solicitud DATE DEFAULT CURRENT_DATE
 )
 LANGUAGE plpgsql
 AS $$
 DECLARE
     v_siguiente SMALLINT;
 BEGIN
+    -- Busca el ultimo numero de prorroga de ese reporte y le suma 1
     SELECT COALESCE(MAX(num_prorroga), 0) + 1
-      INTO v_siguiente
-      FROM PRORROGA
-     WHERE num_reporte = p_num_reporte;
+    INTO v_siguiente
+    FROM PRORROGA
+    WHERE num_reporte = p_num_reporte;
 
     INSERT INTO PRORROGA (
         num_reporte, num_prorroga, nueva_fecha_resol, justificacion, fecha_solicitud
@@ -86,13 +67,9 @@ BEGIN
 END;
 $$;
 
--- ----------------------------------------------------------------------------
--- PROCEDIMIENTO ALMACENADO (CRUD-08): sp_cerrar_incidencia_institucional
--- Valida que el cierre definitivo sea ejecutado únicamente por una INSTITUCION.
--- Autor: Marian Reverol (Módulo D)
--- ----------------------------------------------------------------------------
+-- Procedimiento para cerrar una incidencia, solo permitido para una institucion
 CREATE OR REPLACE PROCEDURE sp_cerrar_incidencia_institucional(
-    p_num_reporte     VARCHAR(30),
+    p_num_reporte VARCHAR(30),
     p_id_usuario_ente BIGINT
 )
 LANGUAGE plpgsql
@@ -101,7 +78,7 @@ DECLARE
     v_es_ente BOOLEAN;
 BEGIN
     SELECT EXISTS(SELECT 1 FROM INSTITUCION WHERE id_usuario = p_id_usuario_ente)
-      INTO v_es_ente;
+    INTO v_es_ente;
 
     IF NOT v_es_ente THEN
         RAISE EXCEPTION 'Autorización denegada: Solo una Institución Pública puede cerrar formalmente la incidencia "%".',
@@ -110,8 +87,8 @@ BEGIN
     END IF;
 
     UPDATE INCIDENCIA
-       SET estado_incidencia = 'Cerrada'
-     WHERE num_reporte = p_num_reporte;
+    SET estado_incidencia = 'Cerrada'
+    WHERE num_reporte = p_num_reporte;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'La incidencia "%" no existe.', p_num_reporte
@@ -120,26 +97,23 @@ BEGIN
 END;
 $$;
 
--- ----------------------------------------------------------------------------
--- RL-D02 / RE-22: Secuencialidad y Plazo Progresivo en la Entidad Débil PRORROGA
--- Autor: Marian Reverol (Módulo D)
--- ----------------------------------------------------------------------------
--- Revisa que cada prorroga sea consecutiva y extienda la fecha estimada
+-- Trigger de prorroga progresiva (RL-D02)
+-- Revisa que la incidencia exista, no este cerrada y que cada prorroga sea consecutiva y con fecha mayor
 CREATE OR REPLACE FUNCTION fn_validar_prorroga_progresiva()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 DECLARE
-    v_estado_inc      VARCHAR(25);
-    v_fecha_est       DATE;
-    v_max_num         SMALLINT;
+    v_estado_inc VARCHAR(25);
+    v_fecha_est DATE;
+    v_max_num SMALLINT;
     v_ultima_prorroga DATE;
 BEGIN
     SELECT estado_incidencia, fecha_est_resolucion
-      INTO v_estado_inc, v_fecha_est
-      FROM INCIDENCIA
-     WHERE num_reporte = NEW.num_reporte
-       FOR UPDATE;
+    INTO v_estado_inc, v_fecha_est
+    FROM INCIDENCIA
+    WHERE num_reporte = NEW.num_reporte
+    FOR UPDATE;
 
     IF v_estado_inc IS NULL THEN
         RAISE EXCEPTION 'RL-D02: La incidencia "%" no existe.', NEW.num_reporte
@@ -158,11 +132,12 @@ BEGIN
             USING ERRCODE = 'P0001';
     END IF;
 
+    -- En inserts revisa que el correlativo vaya en orden y supere la prorroga anterior
     IF TG_OP = 'INSERT' THEN
         SELECT COALESCE(MAX(num_prorroga), 0), MAX(nueva_fecha_resol)
-          INTO v_max_num, v_ultima_prorroga
-          FROM PRORROGA
-         WHERE num_reporte = NEW.num_reporte;
+        INTO v_max_num, v_ultima_prorroga
+        FROM PRORROGA
+        WHERE num_reporte = NEW.num_reporte;
 
         IF NEW.num_prorroga <> (v_max_num + 1) THEN
             RAISE EXCEPTION 'RL-D02: El número de prórroga debe ser consecutivo (% esperado, % recibido) para "%".',
@@ -177,9 +152,10 @@ BEGIN
         END IF;
     END IF;
 
+    -- Actualiza la fecha estimada de la incidencia con la nueva fecha aprobada
     UPDATE INCIDENCIA
-       SET fecha_est_resolucion = NEW.nueva_fecha_resol
-     WHERE num_reporte = NEW.num_reporte;
+    SET fecha_est_resolucion = NEW.nueva_fecha_resol
+    WHERE num_reporte = NEW.num_reporte;
 
     RETURN NEW;
 END;
@@ -190,10 +166,8 @@ CREATE TRIGGER trg_rld02_prorroga_progresiva
     FOR EACH ROW
     EXECUTE FUNCTION fn_validar_prorroga_progresiva();
 
--- ----------------------------------------------------------------------------
--- Flujo de Validación de Incidencias (Estado preliminar e inmutabilidad cierre)
--- Autor: Marian Reverol (Módulo D)
--- ----------------------------------------------------------------------------
+-- Trigger para el flujo de estados de una incidencia
+-- Visitantes y guias siempre arrancan en 'Reportada', y una incidencia 'Cerrada' no se puede reabrir
 CREATE OR REPLACE FUNCTION fn_validar_flujo_incidencia()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -203,7 +177,8 @@ DECLARE
 BEGIN
     IF TG_OP = 'INSERT' THEN
         SELECT tipo_usuario INTO v_tipo_rep
-          FROM USUARIO WHERE id_usuario = NEW.id_usuario_reportante;
+        FROM USUARIO
+        WHERE id_usuario = NEW.id_usuario_reportante;
 
         IF v_tipo_rep IN ('Visitante', 'Guia') AND NEW.estado_incidencia <> 'Reportada' THEN
             RAISE EXCEPTION 'Flujo Incidencia: Un reporte generado por un "%" debe iniciar en estado preliminar "Reportada".',
@@ -227,23 +202,20 @@ CREATE TRIGGER trg_flujo_incidencia
     FOR EACH ROW
     EXECUTE FUNCTION fn_validar_flujo_incidencia();
 
--- ----------------------------------------------------------------------------
--- RL-D05 / RE-25: Integridad Antifraude en Evaluaciones Turísticas
--- Autor: Marian Reverol (Módulo D)
--- ----------------------------------------------------------------------------
--- Exige credencial del visitante para evaluaciones verificadas y bloquea hitos cerrados
+-- Trigger para validar evaluaciones verificadas (RL-D05)
+-- Exige que el visitante tenga credencial para marcar la resena como verificada y bloquea hitos cerrados permanente
 CREATE OR REPLACE FUNCTION fn_validar_evaluacion_verificada()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 DECLARE
     v_tiene_credencial BOOLEAN;
-    v_estado_hito      VARCHAR(25);
+    v_estado_hito VARCHAR(25);
 BEGIN
     IF NEW.marca_verificada = TRUE THEN
         SELECT EXISTS (
             SELECT 1 FROM CREDENCIAL_ACCESO
-             WHERE id_usuario = NEW.id_usuario_visitante
+            WHERE id_usuario = NEW.id_usuario_visitante
         ) INTO v_tiene_credencial;
 
         IF NOT v_tiene_credencial THEN
@@ -254,7 +226,10 @@ BEGIN
     END IF;
 
     IF NEW.id_hito IS NOT NULL THEN
-        SELECT estado_op INTO v_estado_hito FROM HITO WHERE id_hito = NEW.id_hito;
+        SELECT estado_op INTO v_estado_hito
+        FROM HITO
+        WHERE id_hito = NEW.id_hito;
+
         IF v_estado_hito = 'Cerrado permanente' THEN
             RAISE EXCEPTION 'RL-D05: No se admiten nuevas evaluaciones para un hito en estado "Cerrado permanente" (id=%).',
                 NEW.id_hito
