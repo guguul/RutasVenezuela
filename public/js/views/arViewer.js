@@ -30,12 +30,12 @@ window.ArViewer = {
       this.stream = null;
     }
     if (this.video) this.video.srcObject = null;
-    const badge = document.getElementById('arCamStatus');
-    if (badge) badge.textContent = 'Fondo: Horizonte Geodésico 360° (cámara apagada)';
+    const badge = document.getElementById('arCamStatus') || document.getElementById('mockArCamBadge');
+    if (badge) badge.textContent = 'Horizonte Geodésico 360°';
   },
 
   async startCamera() {
-    const badge = document.getElementById('arCamStatus');
+    const badge = document.getElementById('arCamStatus') || document.getElementById('mockArCamBadge');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       if (badge) badge.textContent = 'WebRTC no disponible en este navegador — usando Horizonte 360°';
       return;
@@ -170,8 +170,8 @@ window.ArViewer = {
     const resize = () => {
       if (!this.canvas) return;
       const rect = this.canvas.getBoundingClientRect();
-      this.canvas.width = Math.max(480, Math.round(rect.width || 720));
-      this.canvas.height = Math.max(360, Math.round(rect.height || 420));
+      this.canvas.width = Math.max(320, Math.round(rect.width || 392));
+      this.canvas.height = Math.max(320, Math.round(rect.height || 420));
     };
     resize();
 
@@ -287,17 +287,18 @@ window.ArViewer = {
           ctx.stroke();
         });
 
-        // Etiqueta flotante RA del Anclaje
-        const label = `${a.hito} • ${a.cod_recurso} (${dist.toFixed(1)} m)`;
-        ctx.font = 'bold 12px Segoe UI, sans-serif';
-        const tw = ctx.measureText(label).width + 16;
+        // Etiqueta flotante RA del Anclaje (compacta en pantalla móvil vertical)
+        const shortName = w < 460 ? String(a.hito || '').split('—')[0].split('(')[0].trim().slice(0, 18) : a.hito;
+        const label = w < 460 ? `${shortName} · ${a.cod_recurso} (${dist.toFixed(1)}m)` : `${a.hito} • ${a.cod_recurso} (${dist.toFixed(1)} m)`;
+        ctx.font = w < 460 ? 'bold 10px Segoe UI, sans-serif' : 'bold 12px Segoe UI, sans-serif';
+        const tw = ctx.measureText(label).width + 14;
         const lx = Math.max(8, Math.min(w - tw - 8, screenX - tw / 2));
-        const ly = Math.max(42, screenY - scale * 1.15 - 28);
+        const ly = Math.max(w < 460 ? 132 : 42, screenY - scale * 1.15 - 28);
         ctx.fillStyle = 'rgba(2, 132, 199, 0.90)';
-        ctx.fillRect(lx, ly, tw, 22);
+        ctx.fillRect(lx, ly, tw, 20);
         ctx.fillStyle = '#fff';
         ctx.textAlign = 'left';
-        ctx.fillText(label, lx + 8, ly + 15);
+        ctx.fillText(label, lx + 7, ly + 14);
 
         this.lastClickRegions.push({ x: lx, y: ly, w: tw, h: 48, anchor: a });
       });
@@ -309,8 +310,10 @@ window.ArViewer = {
         ctx.fillText('Ningún anclaje RA dentro del radio efectivo desde esta coordenada GPS.', w / 2, h / 2 - 28);
       }
 
-      // Radar Minimap superior derecho
-      const rx0 = w - 64, ry0 = 90, rRad = 44;
+      // Radar Minimap (ubicado debajo del HUD superior en pantallas verticales)
+      const rx0 = w < 460 ? w - 50 : w - 64;
+      const ry0 = w < 460 ? 174 : 90;
+      const rRad = w < 460 ? 34 : 44;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
       ctx.beginPath();
       ctx.arc(rx0, ry0, rRad, 0, Math.PI * 2);

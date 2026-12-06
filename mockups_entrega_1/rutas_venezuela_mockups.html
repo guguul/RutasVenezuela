@@ -7,8 +7,26 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
   
   <script>
+    // GENERADOR DE ILUSTRACIONES VECTORIALES PATRIMONIALES (RESPALDO 100% OFFLINE + HITOS DINÁMICOS)
+    window.makeHitoSvgDataUri = function(title, subtitle, icon, paletteIdx) {
+      const palettes = [
+        ['#1E293B', '#0F172A', '#38BDF8'],
+        ['#78350F', '#451A03', '#FDE68A'],
+        ['#064E3B', '#0F172A', '#A7F3D0'],
+        ['#1E3A8A', '#0F172A', '#BFDBFE'],
+        ['#4C1D95', '#1E1B4B', '#DDD6FE'],
+        ['#831843', '#4A044E', '#FBCFE8']
+      ];
+      const [c1, c2, accent] = palettes[Math.abs(Number(paletteIdx) || 0) % palettes.length];
+      const safeT = String(title || 'Hito Patrimonial').replace(/[<>&]/g, '');
+      const safeS = String(subtitle || 'Venezuela • Catálogo RutasVenezuela').replace(/[<>&]/g, '');
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><defs><linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="600" height="400" fill="url(#bg)"/><circle cx="300" cy="175" r="78" fill="rgba(255,255,255,0.08)" stroke="${accent}" stroke-width="2" stroke-dasharray="6 4"/><text x="300" y="198" font-size="64" text-anchor="middle">${icon || '🏛️'}</text><text x="300" y="325" fill="#FFFFFF" font-family="system-ui, sans-serif" font-weight="800" font-size="18" text-anchor="middle">${safeT.slice(0, 38)}</text><text x="300" y="352" fill="${accent}" font-family="system-ui, sans-serif" font-weight="600" font-size="13" text-anchor="middle">${safeS.slice(0, 56)}</text></svg>`;
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    };
+
     // DEFINE handleImgError ANTES DE CUALQUIER ELEMENTO <img> EN EL DOM
     window.handleImgError = function(img, type) {
       if (!img || img.dataset.hasFailed) return;
@@ -751,6 +769,119 @@
     .modal-content-p {
       padding: 24px;
     }
+
+    /* ESTILOS DE CONEXION EN VIVO POSTGRESQL + MAPA REAL + VISOR RA 3D */
+    .live-toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .live-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      background: #E6F4EA;
+      color: #008A05;
+      border: 1px solid #B7E1CD;
+    }
+    .live-status-pill.offline {
+      background: #FEF3C7;
+      color: #92400E;
+      border-color: #FDE68A;
+    }
+    .live-role-select {
+      padding: 6px 10px;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 700;
+      background: #fff;
+      cursor: pointer;
+    }
+    .live-capsule-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      outline: none;
+      padding: 2px 0;
+    }
+    .map-overlay-controls {
+      position: relative;
+      z-index: 10;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border-light);
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .region-chip-btn {
+      border: 1px solid var(--border-color);
+      background: #fff;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .region-chip-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    #mockVenezuelaMap {
+      width: 100%;
+      height: calc(100% - 54px);
+      min-height: 500px;
+      background: #e0f2fe;
+      z-index: 1;
+    }
+    .phone-screen .ar-live-video,
+    .phone-screen .ar-live-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 34px;
+    }
+    .phone-screen .ar-live-video { z-index: 1; }
+    .phone-screen .ar-live-canvas { z-index: 2; }
+    .phone-screen .ar-hud-top,
+    .phone-screen .ar-bottom-card {
+      position: relative;
+      z-index: 4;
+    }
+    .ar-controls-strip {
+      margin-top: 12px;
+      background: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .rbac-live-note {
+      background: #FFFBEB;
+      border: 1px solid #FCD34D;
+      color: #92400E;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
   </style>
 </head>
 <body>
@@ -766,11 +897,23 @@
         </div>
       </div>
 
-      <!-- SELECTOR DE NAVEGACION PARA LA REVISION DOCENTE -->
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <span style="font-size: 11px; font-weight: 800; color: var(--primary); text-transform: uppercase; background: var(--primary-light); padding: 4px 10px; border-radius: var(--radius-pill);">
-          Módulos Asignados: Gabriel
-        </span>
+      <!-- SELECTOR DE NAVEGACION Y SINCRONIZACION POSTGRESQL EN VIVO -->
+      <div class="live-toolbar-group">
+        <span id="mockDbStatus" class="live-status-pill">⏳ Conectando PostgreSQL...</span>
+        <select id="mockRoleSelect" class="live-role-select" title="Rol PostgreSQL activo (RBAC en vivo)">
+          <option value="rol_admin_bd">RBAC: rol_admin_bd</option>
+          <option value="rol_institucion">RBAC: rol_institucion</option>
+          <option value="rol_guia">RBAC: rol_guia</option>
+          <option value="rol_comercio">RBAC: rol_comercio</option>
+          <option value="rol_visitante">RBAC: rol_visitante</option>
+          <option value="rol_anonimo">RBAC: rol_anonimo</option>
+        </select>
+        <button class="btn-secondary" id="btnLiveSync" onclick="window.MockupsLiveDB && MockupsLiveDB.refreshAll()" style="padding: 6px 12px; font-size: 12px;">
+          ↻ Sincronizar BD
+        </button>
+        <a href="/" class="btn-secondary" style="padding: 6px 12px; font-size: 12px; text-decoration: none;">
+          🗄️ Consola SQL/MVC
+        </a>
         <button class="btn-primary" onclick="openModalCreateHito()" style="padding: 7px 14px; font-size: 13px;">
           ➕ Nuevo Hito (CRUD-01)
         </button>
@@ -827,22 +970,30 @@
   <!-- ======================================================== -->
   <div id="view-crud-01-split" class="view-container active">
     
-    <!-- CAPSULA DE BUSQUEDA AIRBNB -->
+    <!-- CAPSULA DE BUSQUEDA AIRBNB EN VIVO -->
     <div class="search-wrapper">
       <div class="search-capsule">
-        <div class="capsule-segment" onclick="openModalCreateHito()">
-          <span class="segment-title">1. Delimitación Territorial</span>
-          <div class="segment-desc">Estado • Municipio • Parroquia</div>
+        <div class="capsule-segment">
+          <span class="segment-title">1. Delimitación Territorial (Estado)</span>
+          <select id="mockFilterEstado" class="live-capsule-input">
+            <option value="">Toda Venezuela (Todos los Estados)</option>
+          </select>
         </div>
         <div class="capsule-segment">
-          <span class="segment-title">2. Categoría Patrimonial</span>
-          <div class="segment-desc">Monumento, Histórico, Arquitectura</div>
+          <span class="segment-title">2. Buscar Hito o Palabra Clave</span>
+          <input id="mockSearchQ" type="text" class="live-capsule-input" placeholder="Panteón, Coro, Mukumbarí, Llovizna..." />
         </div>
         <div class="capsule-segment">
           <span class="segment-title">3. Estado Operativo</span>
-          <div class="segment-desc">Solo Disponibles (Con Horarios)</div>
+          <select id="mockFilterOp" class="live-capsule-input">
+            <option value="">Todos los Estatus</option>
+            <option value="Operativo">Solo Operativos</option>
+            <option value="Restauracion">En Restauración</option>
+            <option value="Clausurado">Clausurados</option>
+            <option value="Cerrado permanente">Cerrado permanente</option>
+          </select>
         </div>
-        <button class="search-action-btn" title="Filtrar">
+        <button class="search-action-btn" id="mockBtnSearchHitos" title="Filtrar en PostgreSQL">
           <svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="white" stroke-width="4">
             <circle cx="14" cy="14" r="9"></circle>
             <line x1="21" y1="21" x2="29" y2="29"></line>
@@ -855,12 +1006,12 @@
     <div class="split-layout">
       <!-- FEED -->
       <div class="feed-column">
-        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18px;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18px; flex-wrap: wrap; gap: 8px;">
           <h2 style="font-size: 18px; font-weight: 800;">Hitos Turísticos Registrados en Venezuela <span style="background: #e0e7ff; color: #3730a3; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 9999px; border: 1px solid #c7d2fe; vertical-align: middle; margin-left: 10px;">Responsable: HU-01 (CRUD-01) • Soporta CC-01</span></h2>
-          <span style="font-size: 13px; color: var(--text-muted); font-weight: 600;">4 Puntos Activos en Catálogo</span>
+          <span id="mockHitosCount" style="font-size: 13px; color: var(--text-muted); font-weight: 600;">4 Puntos Activos en Catálogo</span>
         </div>
 
-        <div class="cards-grid">
+        <div class="cards-grid" id="mockCardsGrid">
           
           <!-- CARD 1: PANTEON -->
           <div class="listing-card" onclick="showView('crud-01-detail')">
@@ -949,29 +1100,30 @@
         </div>
       </div>
 
-      <!-- MAPA INTERACTIVO -->
-      <div class="map-column">
-        <div class="map-canvas-mock">
-          <svg width="100%" height="100%" style="opacity: 0.25;">
-            <pattern id="grid-pattern" width="30" height="30" patternUnits="userSpaceOnUse">
-              <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#333" stroke-width="0.5"/>
-            </pattern>
-            <rect width="100%" height="100%" fill="url(#grid-pattern)" />
-            <path d="M 80 120 Q 300 90 550 210 T 900 250" fill="none" stroke="#777" stroke-width="8" stroke-linecap="round"/>
-          </svg>
-
-          <!-- PINES EN EL MAPA -->
-          <div class="map-marker active" style="top: 35%; left: 48%;" onclick="showView('crud-01-detail')">
-            🏛️ Panteón Nacional • 915m
+      <!-- MAPA INTERACTIVO REAL DE VENEZUELA (LEAFLET + GEOJSON + OSM) -->
+      <div class="map-column" style="display: flex; flex-direction: column;">
+        <div class="map-overlay-controls">
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;" id="mockMapRegionsBar">
+            <button type="button" class="region-chip-btn" data-vz-region="venezuela">Todo Venezuela</button>
+            <button type="button" class="region-chip-btn" data-vz-region="caracas">Caracas</button>
+            <button type="button" class="region-chip-btn" data-vz-region="merida">Mérida</button>
+            <button type="button" class="region-chip-btn" data-vz-region="falcon">Falcón</button>
+            <button type="button" class="region-chip-btn" data-vz-region="bolivar">Bolívar</button>
           </div>
-          <div class="map-marker" style="top: 22%; left: 25%;">
-            ⛪ Catedral de Coro
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <select id="mockMapRutaSel" style="padding: 4px 8px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 11px; font-weight: 700;">
+              <option value="">Trazar Ruta en Mapa...</option>
+            </select>
+            <label style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; cursor: pointer;">
+              <input id="mockMapShowParadas" type="checkbox" checked /> Paradas 🚌
+            </label>
           </div>
-          <div class="map-marker" style="top: 68%; left: 32%;">
-            🚠 Mukumbarí Mérida
-          </div>
-          <div class="map-marker" style="top: 52%; left: 42%;">
-            🕊️ Virgen de la Paz (1600m)
+        </div>
+        <div id="mockVenezuelaMap">
+          <div class="map-canvas-mock">
+            <div class="map-marker active" style="top: 35%; left: 48%;" onclick="showView('crud-01-detail')">
+              🏛️ Cargando Mapa Geodésico de Venezuela...
+            </div>
           </div>
         </div>
       </div>
@@ -983,7 +1135,7 @@
   <!-- VISTA 2: CC-01 FICHA INTEGRAL DE HITO (AIRBNB DETAIL)   -->
   <!-- ======================================================== -->
   <div id="view-crud-01-detail" class="view-container">
-    <div class="listing-detail-container">
+    <div class="listing-detail-container" id="mockDetailContainer">
       
       <div class="detail-header">
         <div style="font-size: 13px; color: var(--primary); font-weight: 800; text-transform: uppercase; margin-bottom: 4px;">
@@ -1111,62 +1263,64 @@
   <div id="view-crud-02-ar" class="view-container">
     <div class="ar-section-grid">
       
-      <!-- SIMULADOR SMARTPHONE AR -->
-      <div class="phone-mockup-frame">
-        <div class="phone-screen">
-          
-          <div class="ar-hud-top">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-              <span style="font-weight: 800; font-size: 12px; color: #00FF66;">● PROYECCIÓN AR ACTIVA</span>
-              <span style="font-family: var(--font-mono); font-size: 11px; color: #00E5FF !important; font-weight: 700; text-shadow: 0 0 8px rgba(0,229,255,0.5);">60 FPS • GPS LOCK</span>
-            </div>
-            <div style="font-family: var(--font-mono); font-size: 11px; line-height: 1.5; color: #FFFFFF !important; text-shadow: 0 1px 3px rgba(0,0,0,0.9);">
-              Distancia Euclidiana 3D: <strong style="color: #00FF66 !important; font-size: 12px;">16.85 m</strong><br>
-              Azimut: <strong style="color: #FFFFFF !important;">132.4° (Sureste)</strong> | Pitch: <strong style="color: #FFFFFF !important;">-3.1°</strong><br>
-              Radio Activación: <strong style="color: #00E5FF !important;">50.0 m</strong> <span style="background: rgba(0,255,102,0.25); color: #00FF66 !important; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 800; border: 1px solid rgba(0,255,102,0.6);">[EN COBERTURA CC-03]</span>
-            </div>
-            <div style="display:none;">
-              Distancia Euclidiana 3D: <strong>16.85 m</strong><br>
-              Azimut: <strong>132.4°</strong> | Pitch: <strong>-3.1°</strong><br>
-              Radio Activación: <strong>50.0 m</strong> [EN COBERTURA]
-            </div>
-          </div>
+      <!-- SIMULADOR SMARTPHONE AR CON MOTOR 3D REAL + WEBRTC -->
+      <div>
+        <div class="phone-mockup-frame">
+          <div class="phone-screen" style="background: #020617;">
+            <video id="mockArVideo" class="ar-live-video" autoplay playsinline muted></video>
+            <canvas id="mockArCanvas" class="ar-live-canvas"></canvas>
 
-          <!-- RETICULA DE ENFOQUE -->
-          <!-- RETICULA DE ENFOQUE Y MODELO HOLOGRÁFICO 3D -->
-          <div class="ar-target-reticle" style="border: 2px dashed rgba(0, 229, 255, 0.8); box-shadow: 0 0 25px rgba(0, 229, 255, 0.3);">
-            <div style="position: absolute; top: -32px; background: rgba(0, 229, 255, 0.95); color: #000000 !important; font-weight: 800; font-size: 11px; padding: 3px 10px; border-radius: 6px; font-family: var(--font-mono); letter-spacing: 0.5px; box-shadow: 0 2px 8px rgba(0,0,0,0.5);">
-              📍 ANCLAJE: ANC-CCS-01
+            <div class="ar-hud-top" id="mockArHudTop">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <span style="font-weight: 800; font-size: 12px; color: #00FF66;">● PROYECCIÓN AR EN VIVO</span>
+                <span id="mockArCamBadge" style="font-family: var(--font-mono); font-size: 10px; color: #00E5FF !important; font-weight: 700;">HORIZONTE 360° • CC-03</span>
+              </div>
+              <div id="mockArHudTelemetry" style="font-family: var(--font-mono); font-size: 11px; line-height: 1.5; color: #FFFFFF !important;">
+                Calculando telemetría espacial 3D desde PostgreSQL...
+              </div>
             </div>
-            <!-- Hologram Landmark 3D Wireframe -->
-            <svg width="80" height="80" viewBox="0 0 100 100" style="filter: drop-shadow(0 0 10px #00FF66);">
-              <polygon points="50,15 85,32 50,50 15,32" fill="rgba(0, 255, 102, 0.25)" stroke="#00FF66" stroke-width="2"/>
-              <polygon points="15,32 50,50 50,85 15,68" fill="rgba(0, 229, 255, 0.2)" stroke="#00E5FF" stroke-width="2"/>
-              <polygon points="50,50 85,32 85,68 50,85" fill="rgba(0, 229, 255, 0.3)" stroke="#00E5FF" stroke-width="2"/>
-              <circle cx="50" cy="50" r="5" fill="#FFFFFF"/>
-            </svg>
-            <div style="position: absolute; bottom: -28px; background: rgba(0,0,0,0.85); border: 1px solid rgba(0,255,102,0.6); padding: 2px 8px; border-radius: 4px; color: #FFFFFF !important; font-size: 11px; font-family: var(--font-mono); font-weight: 700; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.7);">
-              Δx:+12.4m | Δy:+2.5m | Δz:-16.8m
-            </div>
-          </div>
-          <div style="display:none;" class="ar-target-reticle-old">
-            <div style="width: 12px; height: 12px; background: #00FF66; border-radius: 50%;"></div>
-          </div>
 
-          <!-- TARJETA INFORMATIVA FLOTANTE EN AR -->
-          <div class="ar-bottom-card">
-            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;">
-              <span style="font-weight: 800; font-size: 14px;">Panteón Nacional (Modelo 3D)</span>
-              <span style="font-size: 11px; color: var(--green); font-weight: 700;">Activo: GLB v2.1</span>
+            <!-- TARJETA INFORMATIVA FLOTANTE EN AR -->
+            <div class="ar-bottom-card" id="mockArBottomCard">
+              <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;">
+                <span id="mockArCardTitle" style="font-weight: 800; font-size: 14px; color: #222;">Panteón Nacional (Modelo 3D)</span>
+                <span id="mockArCardFmt" style="font-size: 11px; color: var(--green); font-weight: 700;">GLB</span>
+              </div>
+              <p id="mockArCardDesc" style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
+                Apunte la brújula o acérquese al anclaje geoespacial CC-03.
+              </p>
+              <button class="btn-primary" id="mockArBtnAutoLook" style="width: 100%; font-size: 12px; padding: 8px; justify-content: center;">
+                🎯 Apuntar Brújula al Anclaje 3D
+              </button>
             </div>
-            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
-              Reconstrucción virtual de la nave central y monumentos conmemorativos.
-            </p>
-            <button class="btn-primary" style="width: 100%; font-size: 12px; padding: 8px; justify-content: center;">
-              Cargar Animación Histórica
-            </button>
           </div>
+        </div>
 
+        <!-- CONTROLES REALES AR (CAMARA, GPS, BRUJULA, PASOS 5M) -->
+        <div class="ar-controls-strip">
+          <div style="grid-column: 1 / -1;">
+            <label style="font-size: 10px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Teletransportar Cámara RA al Hito / Anclaje</label>
+            <select id="mockArPresetSel" style="width: 100%; margin-top: 4px; padding: 7px 10px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 12px; font-weight: 700;">
+              <option value="">Cargando anclajes de PostgreSQL...</option>
+            </select>
+          </div>
+          <button type="button" class="btn-primary" id="mockArBtnCam" style="font-size: 11px; justify-content: center; padding: 8px;">📷 Cámara WebRTC</button>
+          <button type="button" class="btn-secondary" id="mockArBtnGPS" style="font-size: 11px; justify-content: center; padding: 8px;">📍 Usar GPS Real</button>
+          <div>
+            <label style="font-size: 10px; font-weight: 800; color: var(--text-muted);">BRÚJULA (<span id="mockArHeadingVal">0°</span>)</label>
+            <input id="mockArHeading" type="range" min="0" max="360" step="1" value="0" style="width: 100%;" />
+          </div>
+          <div>
+            <label style="font-size: 10px; font-weight: 800; color: var(--text-muted);">PITCH (<span id="mockArPitchVal">4°</span>)</label>
+            <input id="mockArPitch" type="range" min="-45" max="45" step="1" value="4" style="width: 100%;" />
+          </div>
+          <div style="grid-column: 1 / -1; display: flex; gap: 6px; justify-content: space-between;">
+            <button type="button" class="region-chip-btn" data-ar-step="N">+5m N</button>
+            <button type="button" class="region-chip-btn" data-ar-step="S">+5m S</button>
+            <button type="button" class="region-chip-btn" data-ar-step="E">+5m E</button>
+            <button type="button" class="region-chip-btn" data-ar-step="O">+5m O</button>
+            <button type="button" class="region-chip-btn" id="mockArBtnCamOff">Apagar Cam</button>
+          </div>
         </div>
       </div>
 
@@ -1182,47 +1336,44 @@
         <div style="background: white; border: 1px solid var(--border-color); border-radius: 16px; padding: 20px; margin-bottom: 24px;">
           <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 12px;">Parámetros del Anclaje Seleccionado (PUNTO_ANCLAJE_RA)</h3>
           
-          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; font-size: 13px;">
+          <div id="mockArAnchorParams" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; font-size: 13px;">
             <div>
               <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">HITO ASOCIADO</label>
-              <div style="font-weight: 700;">Panteón Nacional (HTO-CCS-001)</div>
-            </div>
-            <div>
-              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">ALTITUD SOBRE SUELO</label>
-              <div style="font-weight: 700;">+2.50 metros</div>
-            </div>
-            <div>
-              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">RADIO EFECTIVO</label>
-              <div style="font-weight: 700;">50.0 metros</div>
-            </div>
-            <div>
-              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">AZIMUT (ORIENTACIÓN)</label>
-              <div style="font-weight: 700;">132.4° (Sureste)</div>
-            </div>
-            <div>
-              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">INCLINACIÓN (PITCH)</label>
-              <div style="font-weight: 700;">-3.1°</div>
-            </div>
-            <div>
-              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">ESCALA VISUAL</label>
-              <div style="font-weight: 700;">1.00 (Escala Real 1:1)</div>
+              <div style="font-weight: 700;">Cargando desde PostgreSQL...</div>
             </div>
           </div>
         </div>
+
+        <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 12px;">Anclajes Activos y Telemetría CC-03 (PUNTO_ANCLAJE_RA)</h3>
+        <table class="clean-table" style="margin-bottom: 24px;">
+          <thead>
+            <tr>
+              <th>Hito</th>
+              <th>Anclaje #</th>
+              <th>Recurso 3D</th>
+              <th>Azimut / Inclinación</th>
+              <th>Radio</th>
+              <th>Coordenadas / Acción</th>
+            </tr>
+          </thead>
+          <tbody id="mockArAnclajesBody">
+            <tr><td colspan="6">Cargando anclajes de PostgreSQL...</td></tr>
+          </tbody>
+        </table>
 
         <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 12px;">Catálogo de Recursos Digitales 3D (RECURSO_3D)</h3>
         <table class="clean-table">
           <thead>
             <tr>
               <th>ID Recurso</th>
-              <th>Descripción del Modelo</th>
+              <th>URL / Origen del Modelo</th>
               <th>Formato</th>
               <th>Peso</th>
-              <th>Versión</th>
+              <th>Regla RE-05</th>
               <th>Estado</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody id="mockRecursos3dBody">
             <tr>
               <td style="font-family: var(--font-mono); font-weight: 700;">REC-3D-091</td>
               <td>Fachada Colonial Panteón 1874</td>
@@ -1261,14 +1412,19 @@
   <div id="view-crud-03-rutas" class="view-container">
     <div style="max-width: 1400px; margin: 0 auto; padding: 32px 24px;">
       
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 12px;">
         <div>
-          <h1 style="font-size: 24px; font-weight: 800;">CRUD-03: Planificador y Creador Dinámico de Rutas <span style="background: #e0e7ff; color: #3730a3; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 9999px; border: 1px solid #c7d2fe; vertical-align: middle; margin-left: 10px;">Responsable: HU-03 (CRUD-03) • Soporta CC-02</span></h1>
-          <p style="color: var(--text-muted); font-size: 14px;">Definición secuencial paso a paso del trayecto y asignación de baquianos acreditados.</p>
+          <h1 style="font-size: 24px; font-weight: 800;">CRUD-03: Planificador y Explorador de Rutas 7A <span style="background: #e0e7ff; color: #3730a3; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 9999px; border: 1px solid #c7d2fe; vertical-align: middle; margin-left: 10px;">Responsable: HU-03 (CRUD-03) • Soporta CC-02</span></h1>
+          <p style="color: var(--text-muted); font-size: 14px;">Secuencia XOR (Hito o Parada), trazado geográfico en mapa y recomendador accesible PMR (CC-02).</p>
         </div>
-        <button class="btn-primary" onclick="alert('Ruta serializada y guardada en base de datos bajo orden correlativo.');">
-          💾 Guardar Secuencia de Ruta
-        </button>
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+          <select id="mockRutaSel" style="padding: 9px 14px; border: 1px solid var(--border-color); border-radius: 10px; font-size: 13px; font-weight: 700;">
+            <option value="1">Cargando rutas...</option>
+          </select>
+          <button class="btn-secondary" id="mockBtnVerRutaMapa" style="padding: 9px 14px; font-size: 12px;">
+            🗺️ Trazar Ruta en el Mapa
+          </button>
+        </div>
       </div>
 
       <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 32px;">
@@ -1278,6 +1434,7 @@
           <h2 style="font-size: 17px; font-weight: 800; margin-bottom: 16px;">
             Desarrollo del Trayecto (Tabla Asociativa SECUENCIA_RUTA)
           </h2>
+          <div id="mockRutaSeqList">
 
           <!-- PASO 1 -->
           <div style="display: flex; gap: 16px; padding: 16px; border: 1px solid var(--border-light); border-radius: 12px; margin-bottom: 12px; background: var(--bg-body);">
@@ -1330,14 +1487,40 @@
             </div>
           </div>
 
-          <button class="btn-secondary" style="width: 100%; border-style: dashed; justify-content: center;">
-            ➕ Insertar Nuevo Paso Intermedio en la Secuencia
-          </button>
+          </div>
+
+          <div id="mockRutaSeqAddBox" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-light);">
+            <h3 style="font-size: 14px; font-weight: 800; margin-bottom: 10px;">➕ Insertar Nueva Escala XOR en PostgreSQL (SECUENCIA_RUTA)</h3>
+            <form id="mockFormAddSeq" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; align-items: end;">
+              <div>
+                <label style="font-size: 10px; font-weight: 800; color: var(--text-muted);">PASO #</label>
+                <input name="num_secuencia" id="mockSeqNum" type="number" min="1" value="6" style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 8px;" required />
+              </div>
+              <div>
+                <label style="font-size: 10px; font-weight: 800; color: var(--text-muted);">TIPO XOR (RE-06)</label>
+                <select id="mockSeqTipo" style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 8px;">
+                  <option value="hito">Hito</option>
+                  <option value="parada">Parada</option>
+                </select>
+              </div>
+              <div style="grid-column: span 2;">
+                <label style="font-size: 10px; font-weight: 800; color: var(--text-muted);">NODO DESTINO (HITO O PARADA)</label>
+                <select id="mockSeqNodo" style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 8px;"></select>
+              </div>
+              <div>
+                <label style="font-size: 10px; font-weight: 800; color: var(--text-muted);">ESCALA (MIN)</label>
+                <input name="tiempo_escala" type="number" min="0" value="20" style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 8px;" required />
+              </div>
+              <button type="submit" class="btn-primary" style="grid-column: 1 / -1; justify-content: center; padding: 10px;">
+                Guardar Escala XOR en Base de Datos
+              </button>
+            </form>
+          </div>
         </div>
 
-        <!-- METADATOS Y GUIA ASIGNADO -->
+        <!-- METADATOS Y RUTAS ACCESIBLES CC-02 -->
         <div>
-          <div style="background: white; border: 1px solid var(--border-color); border-radius: 16px; padding: 24px;">
+          <div style="background: white; border: 1px solid var(--border-color); border-radius: 16px; padding: 24px;" id="mockRutaMetaCard">
             <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 16px;">Metadatos de la Ruta</h3>
             
             <div style="margin-bottom: 14px;">
@@ -1423,7 +1606,7 @@
               <th>Estado Operativo</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody id="mockParadasTbody">
             <tr>
               <td style="font-family: var(--font-mono); font-weight: 700;">TRM-CCS-004</td>
               <td><strong>Estación Metro La Hoyada</strong></td>
@@ -1465,9 +1648,9 @@
       </div>
 
       <!-- RED DE VIAS FISICAS -->
-      <div style="background: white; border: 1px solid var(--border-color); border-radius: 16px; padding: 24px;">
-        <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 14px;">Red de Vías Físicas (VIA & CONDICION_TERRENO)</h3>
-        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
+      <div style="background: white; border: 1px solid var(--border-color); border-radius: 16px; padding: 24px; margin-bottom: 24px;">
+        <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 14px;">Red de Vías Físicas (VIA &amp; VIA_MODO_PERMITIDO RE-15)</h3>
+        <div id="mockViasGrid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
           <div style="border: 1px solid var(--border-light); border-radius: 12px; padding: 14px;">
             <div style="font-weight: 800; font-size: 14px;">Bulevar Panteón</div>
             <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Tipo: Caminería Peatonal • Desnivel: +22m</div>
@@ -1486,6 +1669,8 @@
         </div>
       </div>
 
+      <div id="mockVcvYInmediatas" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;"></div>
+
     </div>
   </div>
 
@@ -1503,13 +1688,13 @@
             <h2 style="font-size: 22px; font-weight: 800;">REP-01: Matriz de Cobertura de Transporte Intermodal y Afectación Vial <span style="background: #e0e7ff; color: #3730a3; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 9999px; border: 1px solid #c7d2fe; vertical-align: middle; margin-left: 8px;">Responsable: HU-04 (CRUD-04) • Soporta CC-04</span></h2>
             <p style="color: var(--text-muted); font-size: 13px;">Responsable: Gabriel • Rol: Funcionario de Mantenimiento / Ente Público Patrimonial</p>
           </div>
-          <span style="background: var(--warning-light); color: var(--warning); font-weight: 800; font-size: 12px; padding: 6px 12px; border-radius: var(--radius-pill);">
+          <span id="mockRep01Badge" style="background: var(--warning-light); color: var(--warning); font-weight: 800; font-size: 12px; padding: 6px 12px; border-radius: var(--radius-pill);">
             3 Incidencias Viales Activas
           </span>
         </div>
 
         <!-- CARDS KPI -->
-        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px;">
+        <div id="mockRep01Kpis" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px;">
           <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
             <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Tramos con Cierre Crítico</div>
             <div style="font-size: 26px; font-weight: 800; color: var(--warning); margin-top: 4px;">2 Tramos</div>
@@ -1531,18 +1716,16 @@
         <table class="clean-table">
           <thead>
             <tr>
-              <th>ID Reporte</th>
-              <th>Vía Física Afectada</th>
-              <th>Paradas Conectadas Inoperativas</th>
-              <th>Tipo de Obstáculo</th>
-              <th>Severidad</th>
-              <th>Horas sin Resolución</th>
-              <th>Funcionario Validador</th>
+              <th>Código Terminal</th>
+              <th>Vía Conectada / Condición</th>
+              <th>Parada Intermodal</th>
+              <th>Modalidad / Tarifa</th>
+              <th>Estado Operativo</th>
+              <th>Hitos ≤500m · Rutas</th>
+              <th>Acceso PMR</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td style="font-family: var(--font-mono); font-weight: 700;">#INC-2026-081</td>
+          <tbody id="mockRep01Body">
               <td>Av. Baralt Norte (Tramo Capitolio - Dos Pilitas)</td>
               <td><span style="color: var(--warning); font-weight: 700;">● BusCcs Dos Pilitas</span></td>
               <td>Mantenimiento de Calzada</td>
@@ -1571,7 +1754,7 @@
             <h2 style="font-size: 22px; font-weight: 800;">REP-02: Facturación, Emisión y Tasa de Redención de Boletos y Credenciales Digitales <span style="background: #e0e7ff; color: #3730a3; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 9999px; border: 1px solid #c7d2fe; vertical-align: middle; margin-left: 8px;">Responsable: HU-06 (CRUD-07) • Soporta CC-06</span></h2>
             <p style="color: var(--text-muted); font-size: 13px;">Responsable: Javier Bonilla • Rol: Gerente de Operaciones y Taquillas • Auditoría de Canje Único</p>
           </div>
-          <span style="background: var(--green-light); color: var(--green); font-weight: 800; font-size: 12px; padding: 6px 12px; border-radius: var(--radius-pill);">
+          <span id="mockRep02Badge" style="background: var(--green-light); color: var(--green); font-weight: 800; font-size: 12px; padding: 6px 12px; border-radius: var(--radius-pill);">
             Aforo Operativo al 68% (Seguro)
           </span>
         </div>
@@ -1588,7 +1771,7 @@
               <th>Estado y Validación</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody id="mockRep02Body">
             <tr>
               <td style="font-family: var(--font-mono); font-weight: 700;">CRD-2026-X99A</td>
               <td>Panteón Nacional de Venezuela</td>
@@ -1611,96 +1794,6 @@
         </table>
       </div>
 
-    </div>
-  </div>
-
-  <!-- ======================================================== -->
-  <!-- MODAL FLOTANTE: REGISTRO CRUD-01 (CASCADA TERRITORIAL)   -->
-  <!-- ======================================================== -->
-  <div class="modal-overlay" id="modal-create-hito">
-    <div class="modal-box-clean">
-      <div class="modal-bar-title">
-        <h3 style="font-size: 18px; font-weight: 800;">Registrar Nuevo Hito Turístico 3D (CRUD-01)</h3>
-        <button onclick="closeModalCreateHito()" style="background: none; border: none; font-size: 20px; cursor: pointer;">✕</button>
-      </div>
-      <div class="modal-content-p">
-        
-        <div style="margin-bottom: 16px;">
-          <label style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Nombre Oficial del Hito</label>
-          <input type="text" placeholder="Ej. Casa Natal del Libertador Simón Bolívar" style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; font-weight: 700; margin-top: 4px;">
-          <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 3px;">
-            Regla de integridad: No se permite duplicar nombres en la misma parroquia territorial.
-          </span>
-        </div>
-
-        <!-- CASCADA TERRITORIAL -->
-        <div style="background: var(--bg-body); padding: 16px; border-radius: 12px; border: 1px solid var(--border-light); margin-bottom: 16px;">
-          <div style="font-weight: 800; font-size: 13px; margin-bottom: 10px;">
-            Delimitación Territorial Jerárquica (Entidades Débiles en ERE)
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-            <div>
-              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">1. Estado (Entidad Federal)</label>
-              <select style="width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; margin-top: 4px;">
-                <option>Distrito Capital</option>
-                <option>Miranda</option>
-                <option>Falcón</option>
-                <option>Mérida</option>
-              </select>
-            </div>
-            <div>
-              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">2. Municipio</label>
-              <select style="width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; margin-top: 4px;">
-                <option>Libertador</option>
-                <option>Sucre</option>
-                <option>Chacao</option>
-              </select>
-            </div>
-          </div>
-          <div style="margin-top: 10px;">
-            <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">3. Parroquia Local</label>
-            <select style="width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; margin-top: 4px;">
-              <option>Altagracia</option>
-              <option>Catedral</option>
-              <option>San José</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- COORDENADAS 3D DECIMALES PRIMITIVAS -->
-        <div style="background: var(--blue-light); padding: 16px; border-radius: 12px; border: 1px solid #C8E1FF; margin-bottom: 16px;">
-          <div style="font-weight: 800; font-size: 13px; color: var(--blue); margin-bottom: 8px;">
-            📍 Topología Espacial 3D (Tipos Numéricos Decimales Primitivos Obligatorios)
-          </div>
-          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
-            <div>
-              <label style="font-size: 11px; font-weight: 700; color: var(--blue);">Latitud (DECIMAL)</label>
-              <input type="number" step="0.00000001" value="10.51152000" style="width: 100%; padding: 8px; border: 1px solid #B0D0FF; border-radius: 6px; margin-top: 4px;">
-            </div>
-            <div>
-              <label style="font-size: 11px; font-weight: 700; color: var(--blue);">Longitud (DECIMAL)</label>
-              <input type="number" step="0.00000001" value="-66.91261000" style="width: 100%; padding: 8px; border: 1px solid #B0D0FF; border-radius: 6px; margin-top: 4px;">
-            </div>
-            <div>
-              <label style="font-size: 11px; font-weight: 700; color: var(--blue);">Elevación (m.s.n.m.)</label>
-              <input type="number" step="0.01" value="915.20" style="width: 100%; padding: 8px; border: 1px solid #B0D0FF; border-radius: 6px; margin-top: 4px;">
-            </div>
-          </div>
-          <span style="font-size: 11px; color: var(--blue); display: block; margin-top: 4px;">
-            Nota académica: Sin extensiones espaciales GIS nativas.
-          </span>
-        </div>
-
-        <!-- BOTONES -->
-        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
-          <button class="btn-secondary" onclick="closeModalCreateHito()">Cancelar</button>
-          <button class="btn-primary" onclick="closeModalCreateHito(); alert('Hito registrado exitosamente.');">
-            Confirmar y Guardar Hito
-          </button>
-        </div>
-
-      </div>
-    
       <!-- REP-03: RENDIMIENTO COMERCIAL Y AFORO DE EXPERIENCIAS PROMOCIONALES -->
       <div style="margin-top: 48px; margin-bottom: 48px;">
         <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px;">
@@ -1709,13 +1802,13 @@
             <h2 style="font-size: 22px; font-weight: 800;">REP-03: Rendimiento Comercial, Aforo y Ocupación de Experiencias Promocionales <span style="background: #e0e7ff; color: #3730a3; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 9999px; border: 1px solid #c7d2fe; vertical-align: middle; margin-left: 8px;">Responsable: HU-07 (CRUD-06) • Soporta CC-07</span></h2>
             <p style="color: var(--text-muted); font-size: 13px;">Responsable: Marian Reverol • Rol: Coordinador de Alianzas Comerciales y Guías Comunitarios</p>
           </div>
-          <span style="background: #fef3c7; color: #b45309; font-weight: 800; font-size: 12px; padding: 6px 12px; border-radius: var(--radius-pill);">
+          <span id="mockRep03Badge" style="background: #fef3c7; color: #b45309; font-weight: 800; font-size: 12px; padding: 6px 12px; border-radius: var(--radius-pill);">
             4 Promociones Vigentes (78% Cupos Reservados)
           </span>
         </div>
 
         <!-- CARDS KPI REP-03 -->
-        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px;">
+        <div id="mockRep03Kpis" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px;">
           <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
             <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Experiencias Activas</div>
             <div style="font-size: 26px; font-weight: 800; color: #1e293b; margin-top: 4px;">4 Combos</div>
@@ -1741,67 +1834,18 @@
         <table class="clean-table">
           <thead>
             <tr>
-              <th>ID Experiencia</th>
-              <th>Título del Paquete</th>
+              <th>Código / Título</th>
               <th>Comercio Aliado</th>
-              <th>Guía Responsable</th>
-              <th>Ruta / Territorio</th>
-              <th>Precio Combo (Bs.)</th>
+              <th>Ruta Asociada</th>
+              <th>Precio Consolidado (Bs.)</th>
               <th>Descuento</th>
-              <th>Ocupación (Cupos)</th>
+              <th>Cupo Máximo</th>
               <th>Vencimiento</th>
               <th>Estado</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td><strong>EXP-101</strong></td>
-              <td>Ruta Colonial y Sabores de Antaño</td>
-              <td>Chocolatería El Rey (J-0012849)</td>
-              <td>Carlos Gómez (RTN-40182)</td>
-              <td>Casco Histórico Libertador</td>
-              <td>Bs. 1.250,00</td>
-              <td><span style="background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 4px; font-weight: 700;">20% OFF</span></td>
-              <td>28 / 30 (93%)</td>
-              <td>15/12/2026</td>
-              <td><span style="background: #dcfce7; color: #15803d; padding: 2px 8px; border-radius: 4px; font-weight: 700;">ACTIVA</span></td>
-            </tr>
-            <tr>
-              <td><strong>EXP-102</strong></td>
-              <td>Aventura Telégrafo y Ávila 3D</td>
-              <td>Teleférico Warairarepano</td>
-              <td>Elena Rivas (RTN-30114)</td>
-              <td>Parque Nal. El Ávila</td>
-              <td>Bs. 2.100,00</td>
-              <td><span style="background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 4px; font-weight: 700;">15% OFF</span></td>
-              <td>35 / 40 (88%)</td>
-              <td>30/11/2026</td>
-              <td><span style="background: #dcfce7; color: #15803d; padding: 2px 8px; border-radius: 4px; font-weight: 700;">ACTIVA</span></td>
-            </tr>
-            <tr>
-              <td><strong>EXP-103</strong></td>
-              <td>Circuito del Cacao Pariano</td>
-              <td>Hacienda Bukare (J-3019882)</td>
-              <td>Manuel Silva (RTN-51204)</td>
-              <td>Ruta Sucre Patrimonial</td>
-              <td>Bs. 1.800,00</td>
-              <td><span style="background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 4px; font-weight: 700;">25% OFF</span></td>
-              <td>22 / 25 (88%)</td>
-              <td>20/12/2026</td>
-              <td><span style="background: #dcfce7; color: #15803d; padding: 2px 8px; border-radius: 4px; font-weight: 700;">ACTIVA</span></td>
-            </tr>
-            <tr>
-              <td><strong>EXP-104</strong></td>
-              <td>Arquitectura Moderna UCV Nocturna</td>
-              <td>Café Los Galpones</td>
-              <td>Beatriz Paredes (RTN-29008)</td>
-              <td>Ciudad Universitaria</td>
-              <td>Bs. 950,00</td>
-              <td><span style="background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 4px; font-weight: 700;">30% OFF</span></td>
-              <td>13 / 30 (43%)</td>
-              <td>08/12/2026</td>
-              <td><span style="background: #dcfce7; color: #15803d; padding: 2px 8px; border-radius: 4px; font-weight: 700;">ACTIVA</span></td>
-            </tr>
+          <tbody id="mockRep03Body">
+            <tr><td colspan="8">Cargando REP-03 desde PostgreSQL...</td></tr>
           </tbody>
         </table>
       </div>
@@ -1814,91 +1858,144 @@
             <h2 style="font-size: 22px; font-weight: 800;">REP-04: Semáforo de Obstáculos Viales Críticos y Auditoría de Percepción de Seguridad <span style="background: #e0e7ff; color: #3730a3; font-weight: 800; font-size: 11px; padding: 4px 10px; border-radius: 9999px; border: 1px solid #c7d2fe; vertical-align: middle; margin-left: 8px;">Responsable: HU-08 (CRUD-08) • Soporta CC-08</span></h2>
             <p style="color: var(--text-muted); font-size: 13px;">Responsable: Marian Reverol • Rol: Alcaldía / Ente Público Patrimonial / Seguridad Ciudadana</p>
           </div>
-          <span style="background: #fee2e2; color: #dc2626; font-weight: 800; font-size: 12px; padding: 6px 12px; border-radius: var(--radius-pill);">
-            3 Alertas Viales Activas • Índice Seguridad Promedio: 4.4 / 5.0
+          <span id="mockRep04Badge" style="background: #fee2e2; color: #dc2626; font-weight: 800; font-size: 12px; padding: 6px 12px; border-radius: var(--radius-pill);">
+            3 Alertas Viales Activas
           </span>
         </div>
 
         <!-- CARDS KPI REP-04 -->
-        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px;">
-          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
-            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Incidencias Viales Críticas</div>
-            <div style="font-size: 26px; font-weight: 800; color: #dc2626; margin-top: 4px;">2 Tramos</div>
-            <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Requieren desvío inmediato de rutas</div>
-          </div>
-          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
-            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Prórrogas Vencidas</div>
-            <div style="font-size: 26px; font-weight: 800; color: #ea580c; margin-top: 4px;">1 Alerta</div>
-            <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Fecha estimada superada sin prórroga</div>
-          </div>
-          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
-            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Índice de Seguridad Percibida</div>
-            <div style="font-size: 26px; font-weight: 800; color: #16a34a; margin-top: 4px;">4.4 / 5.0</div>
-            <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Basado en 142 reseñas verificadas</div>
-          </div>
-          <div style="background: white; border: 1px solid var(--border-color); border-radius: 14px; padding: 18px;">
-            <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Fiscalizaciones en Curso</div>
-            <div style="font-size: 26px; font-weight: 800; color: #2563eb; margin-top: 4px;">3 Entes</div>
-            <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Inparques, Fundapatrimonio, MinTur</div>
-          </div>
-        </div>
+        <div id="mockRep04Kpis" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px;"></div>
 
         <table class="clean-table">
           <thead>
             <tr>
               <th>Nro. Reporte</th>
               <th>Elemento Afectado</th>
-              <th>Narrativa del Obstáculo</th>
+              <th>Tipo Elemento y Reportante</th>
               <th>Detección</th>
               <th>Fecha Est. Resolución</th>
-              <th>Prórroga</th>
+              <th>Prórrogas</th>
               <th>Severidad</th>
               <th>Estado Operativo</th>
-              <th>Seguridad Percibida</th>
-              <th>Autoridad Validadora</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td><strong>INC-401</strong></td>
-              <td>Vía: Sendero Galipán Tramo 3</td>
-              <td>Derrumbe parcial de caminería por lluvias torrenciales</td>
-              <td>28/10/2026</td>
-              <td>05/11/2026</td>
-              <td>PROR-01 (10/11)</td>
-              <td><span style="background: #fee2e2; color: #dc2626; padding: 2px 8px; border-radius: 4px; font-weight: 700;">CRÍTICO</span></td>
-              <td><span style="background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 4px; font-weight: 700;">ACTIVO</span></td>
-              <td>★ 3.2 / 5.0</td>
-              <td>Inparques (Ing. R. Méndez)</td>
-            </tr>
-            <tr>
-              <td><strong>INC-402</strong></td>
-              <td>Hito: Fachada Casa Amarilla</td>
-              <td>Mantenimiento de cornisas coloniales y andamios</td>
-              <td>15/10/2026</td>
-              <td>31/10/2026</td>
-              <td><span style="color: #dc2626; font-weight: 700;">Vencida s/ prórroga</span></td>
-              <td><span style="background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 4px; font-weight: 700;">MEDIO</span></td>
-              <td><span style="background: #fee2e2; color: #dc2626; padding: 2px 8px; border-radius: 4px; font-weight: 700;">EN MORA</span></td>
-              <td>★ 4.1 / 5.0</td>
-              <td>Fundapatrimonio (Dra. M. Goncalves)</td>
-            </tr>
-            <tr>
-              <td><strong>INC-403</strong></td>
-              <td>Vía: Bulevar Panteón (Calle Este 2)</td>
-              <td>Falla de alumbrado público nocturno en cruce peatonal</td>
-              <td>01/11/2026</td>
-              <td>04/11/2026</td>
-              <td>Ninguna</td>
-              <td><span style="background: #fef9c3; color: #854d0e; padding: 2px 8px; border-radius: 4px; font-weight: 700;">BAJO</span></td>
-              <td><span style="background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 4px; font-weight: 700;">PRELIMINAR</span></td>
-              <td>★ 4.5 / 5.0</td>
-              <td>Alcaldía Libertador (Pendiente)</td>
-            </tr>
+          <tbody id="mockRep04Body">
+            <tr><td colspan="8">Cargando REP-04 desde PostgreSQL...</td></tr>
           </tbody>
         </table>
       </div>
-</div>
+
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL FLOTANTE: REGISTRO CRUD-01 (CASCADA TERRITORIAL)   -->
+  <!-- ======================================================== -->
+  <div class="modal-overlay" id="modal-create-hito">
+    <div class="modal-box-clean">
+      <div class="modal-bar-title">
+        <h3 style="font-size: 18px; font-weight: 800;">Registrar Nuevo Hito Turístico 3D (CRUD-01)</h3>
+        <button onclick="closeModalCreateHito()" style="background: none; border: none; font-size: 20px; cursor: pointer;">✕</button>
+      </div>
+      <div class="modal-content-p">
+        
+        <div style="margin-bottom: 12px;">
+          <label style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Nombre Oficial del Hito</label>
+          <input id="mchNombre" type="text" placeholder="Ej. Basílica de Santa Teresa" style="width: 100%; padding: 11px; border: 1px solid var(--border-color); border-radius: 8px; font-weight: 700; margin-top: 4px;">
+          <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 3px;">
+            Regla de integridad RE-01: No se permite duplicar nombres en la misma parroquia territorial.
+          </span>
+        </div>
+
+        <div style="margin-bottom: 12px;">
+          <label style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Descripción Histórica / Patrimonial</label>
+          <input id="mchDesc" type="text" placeholder="Reseña del hito turístico..." style="width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; margin-top: 4px;">
+        </div>
+
+        <!-- CASCADA TERRITORIAL -->
+        <div style="background: var(--bg-body); padding: 14px; border-radius: 12px; border: 1px solid var(--border-light); margin-bottom: 14px;">
+          <div style="font-weight: 800; font-size: 13px; margin-bottom: 10px;">
+            Delimitación Territorial Jerárquica (ESTADO → MUNICIPIO → PARROQUIA)
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">1. Estado (Entidad Federal)</label>
+              <select id="mchEstado" style="width: 100%; padding: 9px; border: 1px solid var(--border-color); border-radius: 8px; margin-top: 4px;"></select>
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">2. Municipio</label>
+              <select id="mchMun" style="width: 100%; padding: 9px; border: 1px solid var(--border-color); border-radius: 8px; margin-top: 4px;"></select>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">3. Parroquia Local</label>
+              <select id="mchPar" style="width: 100%; padding: 9px; border: 1px solid var(--border-color); border-radius: 8px; margin-top: 4px;"></select>
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--text-muted);">Categoría Inicial</label>
+              <select id="mchCat" style="width: 100%; padding: 9px; border: 1px solid var(--border-color); border-radius: 8px; margin-top: 4px;"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- COORDENADAS 3D DECIMALES PRIMITIVAS -->
+        <div style="background: var(--blue-light); padding: 14px; border-radius: 12px; border: 1px solid #C8E1FF; margin-bottom: 14px;">
+          <div style="font-weight: 800; font-size: 13px; color: var(--blue); margin-bottom: 8px;">
+            📍 Topología Espacial 3D y Horario Inicial (SP sp_registrar_hito_con_horario)
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px;">
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--blue);">Latitud (0.60..12.50)</label>
+              <input id="mchLat" type="number" step="0.000001" value="10.503000" style="width: 100%; padding: 8px; border: 1px solid #B0D0FF; border-radius: 6px; margin-top: 4px;">
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--blue);">Longitud (-73.40..-59.80)</label>
+              <input id="mchLon" type="number" step="0.000001" value="-66.911000" style="width: 100%; padding: 8px; border: 1px solid #B0D0FF; border-radius: 6px; margin-top: 4px;">
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--blue);">Elevación (m.s.n.m.)</label>
+              <input id="mchElev" type="number" step="0.01" value="905.00" style="width: 100%; padding: 8px; border: 1px solid #B0D0FF; border-radius: 6px; margin-top: 4px;">
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;">
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--blue);">Acceso</label>
+              <select id="mchLibre" style="width: 100%; padding: 8px; border: 1px solid #B0D0FF; border-radius: 6px; margin-top: 4px;">
+                <option value="true">Libre</option>
+                <option value="false">Con Pase</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--blue);">Día Inicial</label>
+              <select id="mchDia" style="width: 100%; padding: 8px; border: 1px solid #B0D0FF; border-radius: 6px; margin-top: 4px;">
+                <option value="Martes">Martes</option><option value="Miercoles">Miercoles</option><option value="Jueves">Jueves</option>
+                <option value="Viernes">Viernes</option><option value="Sabado" selected>Sabado</option><option value="Domingo">Domingo</option><option value="Lunes">Lunes</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--blue);">Apertura</label>
+              <input id="mchAp" type="time" value="09:00" style="width: 100%; padding: 8px; border: 1px solid #B0D0FF; border-radius: 6px; margin-top: 4px;">
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 700; color: var(--blue);">Cierre</label>
+              <input id="mchCi" type="time" value="16:30" style="width: 100%; padding: 8px; border: 1px solid #B0D0FF; border-radius: 6px; margin-top: 4px;">
+            </div>
+          </div>
+        </div>
+
+        <div id="mchFeedback" style="font-size: 12px; font-weight: 700; margin-bottom: 10px;"></div>
+
+        <!-- BOTONES -->
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px;">
+          <button class="btn-secondary" onclick="closeModalCreateHito()">Cancelar</button>
+          <button class="btn-primary" id="mchSubmitBtn">
+            Confirmar y Guardar en PostgreSQL
+          </button>
+        </div>
+
+      </div>
+    </div>
   </div>
 
   
@@ -1915,63 +2012,55 @@
           <h2 style="font-size:22px;font-weight:800;margin-top:2px;">Directorio y Gestión de Actores Patrimoniales</h2>
           <p style="color:var(--text-muted);font-size:13px;margin-top:2px;">Padrón unificado de Guías, Visitantes, Comercios Aliados y Entes Públicos. <span style="background:#F0FFF4;color:#008A05;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;">HU-05 · CC-05</span></p>
         </div>
-        <button style="background:var(--primary);color:#fff;border:none;padding:10px 20px;border-radius:var(--radius-pill);font-weight:700;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;">
+        <button onclick="showView('crud-05-registro')" style="background:var(--primary);color:#fff;border:none;padding:10px 20px;border-radius:var(--radius-pill);font-weight:700;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;">
           <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
           Registrar Nuevo Actor / Acreditación
         </button>
       </div>
     </div>
 
-    <!-- FILTROS DE BÚSQUEDA -->
+    <!-- FILTROS DE BÚSQUEDA EN VIVO -->
     <div style="background:#fff;padding:12px 28px;border-bottom:1px solid var(--border-light);">
       <div style="max-width:1760px;margin:0 auto;display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
-        <div style="display:flex;align-items:center;gap:8px;border:1px solid var(--border-color);border-radius:var(--radius-pill);padding:8px 16px;min-width:180px;">
+        <div style="display:flex;align-items:center;gap:8px;border:1px solid var(--border-color);border-radius:var(--radius-pill);padding:6px 16px;min-width:240px;flex:1;">
           <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-          <div>
-            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Delimitación Territorial</div>
-            <div style="font-size:13px;color:var(--text-muted);">Distrito Capital • Mun. Liber…</div>
+          <div style="flex:1;">
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Buscar Actor, RIF, RTN o Zona</div>
+            <input id="mockActSearchQ" type="text" class="live-capsule-input" placeholder="Nombre, zona o identificador..." />
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;border:1px solid var(--border-color);border-radius:var(--radius-pill);padding:8px 16px;min-width:180px;">
-          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-          <div>
-            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Tipo de Actor &amp; Especialidad</div>
-            <div style="font-size:13px;color:var(--text-muted);">Todos (Guías, Baquianos,…)</div>
-          </div>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;border:1px solid var(--border-color);border-radius:var(--radius-pill);padding:8px 16px;min-width:140px;">
+        <div style="display:flex;align-items:center;gap:8px;border:1px solid var(--border-color);border-radius:var(--radius-pill);padding:6px 16px;min-width:170px;">
           <span style="font-size:12px;font-weight:700;">ES</span>
           <div>
-            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Idiomas Dominados</div>
-            <div style="font-size:13px;color:var(--text-muted);">ES • EN (C1) • FR • + Indígena</div>
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Idioma / Filtro</div>
+            <input id="mockActFilterIdioma" type="text" class="live-capsule-input" placeholder="Español, Inglés..." />
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;border:1px solid var(--border-color);border-radius:var(--radius-pill);padding:8px 16px;min-width:160px;">
-          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <div style="display:flex;align-items:center;gap:8px;border:1px solid var(--border-color);border-radius:var(--radius-pill);padding:6px 16px;min-width:150px;">
           <div>
-            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Tarifa Guianza</div>
-            <div style="font-size:13px;color:var(--text-muted);">Bs. 20 – 150 / h</div>
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Tarifa Máx. (Bs/h)</div>
+            <input id="mockActFilterTarifa" type="number" min="0" class="live-capsule-input" placeholder="Ej. 150" />
           </div>
         </div>
-        <button style="background:var(--primary);color:#fff;border:none;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">
+        <button id="mockActBtnBuscar" style="background:var(--primary);color:#fff;border:none;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;" title="Consultar en PostgreSQL">
           <svg width="16" height="16" fill="none" stroke="#fff" stroke-width="3" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
         </button>
       </div>
     </div>
 
     <!-- TABS + CONTENT -->
-    <div style="max-width:1760px;margin:0 auto;padding:20px 28px;display:grid;grid-template-columns:1fr 280px;gap:24px;align-items:start;">
+    <div style="max-width:1760px;margin:0 auto;padding:20px 28px;display:grid;grid-template-columns:1fr 290px;gap:24px;align-items:start;">
       <div>
         <!-- TABS -->
-        <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;">
-          <button style="background:#222;color:#fff;border:none;padding:8px 16px;border-radius:var(--radius-pill);font-size:13px;font-weight:700;cursor:pointer;">👤 Guías y Baquianos Acreditados <span style="background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;">38 Activos</span></button>
-          <button style="background:none;border:1px solid var(--border-color);padding:8px 16px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;color:var(--text-muted);">🏪 Comercios Aliados &amp; Posadas <span style="background:#F2F2F2;padding:2px 8px;border-radius:20px;font-size:11px;">52 Registrados</span></button>
-          <button style="background:none;border:1px solid var(--border-color);padding:8px 16px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;color:var(--text-muted);">🏛️ Entes Públicos &amp; Custodios</button>
+        <div id="mockActTabs" style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;">
+          <button id="mockActTabGuias" style="background:#222;color:#fff;border:none;padding:8px 16px;border-radius:var(--radius-pill);font-size:13px;font-weight:700;cursor:pointer;">👤 Guías y Baquianos (CC-05)</button>
+          <button id="mockActTabComercios" style="background:none;border:1px solid var(--border-color);padding:8px 16px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;color:var(--text-muted);">🏪 Comercios Aliados y Servicios</button>
+          <button id="mockActTabTodos" style="background:none;border:1px solid var(--border-color);padding:8px 16px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;color:var(--text-muted);">🏛️ Padrón Completo USUARIO (RBAC)</button>
         </div>
-        <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Visualizando: <strong>4 resultados destacados</strong> &nbsp;<span style="background:#F2F2F2;padding:3px 10px;border-radius:20px;font-size:12px;">Licencia Activa 2025/2026 ×</span> <span style="background:#F2F2F2;padding:3px 10px;border-radius:20px;font-size:12px;margin-left:4px;">Distrito Capital &amp; Mérida ×</span></p>
+        <p id="mockActCount" style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Cargando actores reales desde PostgreSQL...</p>
 
         <!-- ACTOR CARDS GRID -->
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div id="mockActoresGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
           <!-- Card 1: Guía -->
           <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
             <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;">
@@ -2087,22 +2176,15 @@
             </div>
           </div>
         </div>
-        <div style="margin-top:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
-          <span style="font-size:13px;color:var(--text-muted);">Mostrando <strong>1 – 4</strong> de <strong>104</strong> registros acreditados</span>
-          <div style="display:flex;gap:4px;">
-            <button style="border:1px solid var(--border-color);background:#fff;padding:6px 14px;border-radius:8px;font-size:13px;cursor:pointer;">Anterior</button>
-            <button style="background:#222;color:#fff;border:none;padding:6px 14px;border-radius:8px;font-size:13px;cursor:pointer;">1</button>
-            <button style="border:1px solid var(--border-color);background:#fff;padding:6px 14px;border-radius:8px;font-size:13px;cursor:pointer;">2</button>
-            <button style="border:1px solid var(--border-color);background:#fff;padding:6px 14px;border-radius:8px;font-size:13px;cursor:pointer;">3</button>
-            <button style="border:1px solid var(--border-color);background:#fff;padding:6px 14px;border-radius:8px;font-size:13px;cursor:pointer;">Siguiente</button>
-          </div>
+        <div id="mockActPager" style="margin-top:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <span id="mockActTotalLbl" style="font-size:13px;color:var(--text-muted);">Mostrando actores de PostgreSQL</span>
         </div>
       </div>
 
       <!-- PANEL LATERAL DERECHO -->
       <div style="display:flex;flex-direction:column;gap:16px;">
         <!-- KPI Auditoría -->
-        <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
+        <div id="mockActAuditBox" style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
           <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:12px;">AUDITORÍA OPERATIVA</div>
           <div style="font-size:40px;font-weight:800;color:var(--text-main);">94%</div>
           <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">▲ +3.2% · Actores con credencial RTN y solvencia municipal al día.</div>
@@ -2200,8 +2282,9 @@
       </div>
     </div>
 
-    <!-- FORMULARIO DINÁMICO — Panel por Rol -->
-    <div style="max-width:900px;margin:24px auto;padding:0 28px;">
+    <!-- FORMULARIO DINÁMICO — Panel por Rol + Pases Digitales CRUD-06 -->
+    <div style="max-width:980px;margin:24px auto;padding:0 28px;">
+      <div id="mockRegMsg" style="margin-bottom:14px;"></div>
 
             <!-- ============================================== -->
       <!-- ROL A: VISITANTE / TURISTA (MOD-TUR-01)        -->
@@ -2215,32 +2298,37 @@
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;">
             <div>
-              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Cédula de Identidad / Pasaporte</label>
-              <input type="text" value="V-25.109.842 ó PAS-A849201" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Cédula de Identidad / Pasaporte (Ej: V-30112233)</label>
+              <input id="regVisDoc" type="text" placeholder="V-30112233" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
             </div>
             <div>
               <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Nombres Completos</label>
-              <input type="text" placeholder="Ej: Valentina Andreina" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;color:var(--text-muted);">
+              <input id="regVisNom" type="text" placeholder="Ej: Valentina Andreina" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
             </div>
             <div>
               <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Apellidos Completos</label>
-              <input type="text" placeholder="Ej: Mendoza Castillo" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;color:var(--text-muted);">
+              <input id="regVisApe" type="text" placeholder="Ej: Mendoza Castillo" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
             </div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;">
             <div>
-              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">País de Origen</label>
-              <div style="border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;display:flex;align-items:center;gap:6px;">🇻🇪 Venezuela</div>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Correo Electrónico y Clave de Acceso</label>
+              <input id="regVisEmail" type="email" placeholder="turista@correo.ve" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;outline:none;margin-bottom:6px;">
+              <input id="regVisClave" type="password" value="ClaveSegura2026!" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;outline:none;">
             </div>
             <div>
-              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Idioma Nativo / Principal</label>
-              <select style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;">
-                <option>Español (Castellano)</option><option>Inglés</option><option>Francés</option>
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Idioma Nativo y País de Origen</label>
+              <select id="regVisIdioma" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;outline:none;margin-bottom:6px;">
+                <option value="Español">Español (Castellano)</option><option value="Inglés">Inglés</option><option value="Francés">Francés</option>
               </select>
+              <input id="regVisPais" type="text" value="Venezuela" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;outline:none;">
             </div>
             <div>
-              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Teléfono de Emergencia / SOS</label>
-              <input type="text" placeholder="+58 412 000-0000" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;font-size:13px;outline:none;color:var(--text-muted);">
+              <label style="font-size:12px;font-weight:700;display:block;margin-bottom:6px;">Teléfono de Emergencia / Tipo Doc</label>
+              <input id="regVisTel" type="text" value="+584121234567" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;outline:none;margin-bottom:6px;">
+              <select id="regVisTipoDoc" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;outline:none;">
+                <option value="Cedula">Cedula</option><option value="Pasaporte">Pasaporte</option>
+              </select>
             </div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
@@ -2277,7 +2365,7 @@
           <button style="display:flex;align-items:center;gap:6px;border:1px solid var(--border-color);background:#fff;padding:10px 18px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;">↺ Limpiar Formulario</button>
           <div style="display:flex;gap:10px;">
             <button style="border:1px solid var(--border-color);background:#fff;padding:10px 24px;border-radius:var(--radius-pill);font-size:13px;font-weight:600;cursor:pointer;">Cancelar</button>
-            <button style="background:var(--primary);color:#fff;border:none;padding:10px 24px;border-radius:var(--radius-pill);font-size:13px;font-weight:700;cursor:pointer;">🔖 Finalizar y Solicitar Acreditación Oficial</button>
+            <button id="btnRegVisSubmit" type="button" style="background:var(--primary);color:#fff;border:none;padding:10px 24px;border-radius:var(--radius-pill);font-size:13px;font-weight:700;cursor:pointer;">🔖 Registrar Visitante en PostgreSQL (SP)</button>
           </div>
         </div>
       </div>
@@ -2503,6 +2591,17 @@
         </div>
       </div>
 
+      <!-- SECCIÓN EN VIVO DE VERIFICACIÓN Y PASES DIGITALES CREDENCIAL_ACCESO (CC-06) -->
+      <div id="mockCredencialesCard" style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:22px;margin-top:24px;">
+        <h3 style="font-size:16px;font-weight:800;margin-bottom:10px;">🎟️ Verificador y Padrón de Credenciales Digitales (CC-06 / sp_emitir_credencial)</h3>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+          <input id="mockVerifCode" type="text" placeholder="Ej: RV-2026-0001" style="flex:1;min-width:200px;border:1px solid var(--border-color);border-radius:8px;padding:9px 12px;font-size:13px;">
+          <button id="mockBtnVerifCode" type="button" class="btn-primary" style="padding:9px 18px;font-size:12px;">🔍 Verificar Vigencia (CC-06)</button>
+        </div>
+        <div id="mockVerifOut" style="font-size:13px;margin-bottom:14px;"></div>
+        <div id="mockCredsTableWrap" style="overflow-x:auto;"></div>
+      </div>
+
     </div>
   </div>
   </div>
@@ -2547,7 +2646,7 @@
     </div>
 
     <!-- KPI CARDS -->
-    <div style="max-width:1760px;margin:20px auto;padding:0 28px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;">
+    <div id="mockRep05Kpis" style="max-width:1760px;margin:20px auto;padding:0 28px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;">
       <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;">CUPO MÁXIMO OFERTADO</div>
         <div style="font-size:36px;font-weight:800;color:var(--text-main);">1,450</div>
@@ -2576,7 +2675,7 @@
         <div style="padding:16px 20px;border-bottom:1px solid var(--border-light);display:flex;align-items:center;justify-content:space-between;">
           <div>
             <h3 style="font-weight:800;font-size:15px;">📋 Auditoría Detallada de Liquidaciones por Convenio</h3>
-            <p style="font-size:12px;color:var(--text-muted);margin-top:2px;">Mostrando 4 de 4 registros liquidados en el trimestre Q1-2026</p>
+            <p id="mockRep05Sub" style="font-size:12px;color:var(--text-muted);margin-top:2px;">Cargando desde vw_rep05_monitoreo_comercios_y_servicios...</p>
           </div>
         </div>
         <div style="overflow-x:auto;">
@@ -2584,17 +2683,15 @@
             <thead>
               <tr>
                 <th>RIF / Operador Responsable</th>
-                <th>Fecha Activación</th>
-                <th>Fecha Vencimiento</th>
-                <th>Precio Consolidado</th>
-                <th>% Desc.</th>
-                <th>Canjes / Cupo</th>
-                <th>Ingreso Total (Bs.)</th>
-                <th>Estado Liquidación</th>
-                <th>Acción</th>
+                <th>Categoría / Servicios</th>
+                <th>Tarifa Promedio</th>
+                <th>Tipologías Ofertadas</th>
+                <th>Experiencias Vigentes</th>
+                <th>Aforo Máximo</th>
+                <th>Horario de Atención</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody id="mockRep05Body">
               <tr>
                 <td><strong>Café El Techo de la Ballena</strong><br><span style="font-size:11px;color:var(--text-muted);">J-40819283-1</span></td>
                 <td>15/01/2026</td><td>31/03/2026</td>
@@ -2632,7 +2729,7 @@
                 <td><button style="border:1px solid var(--border-color);background:#fff;padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer;">Cerrar Período</button></td>
               </tr>
             </tbody>
-            <tfoot>
+            <tfoot id="mockRep05Foot">
               <tr style="background:#FAFAFA;font-weight:700;">
                 <td colspan="6"><strong>TOTAL FACTURADO EN PERÍODO</strong></td>
                 <td style="color:var(--text-main);font-size:15px;"><strong>Bs. 159,675.00</strong></td>
@@ -2717,7 +2814,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,0.08);padding:8px 14px;border-radius:8px;">
               <div style="font-size:12px;display:flex;align-items:center;gap:6px;">
                 <span style="color:#E53E3E;">📍</span> <strong>Red Geodésica Activa</strong>
-                <span style="color:#CBD5E0;">(1.482 Hitos Validados en 3D)</span>
+                <span id="authRadarCount" style="color:#CBD5E0;">(Sincronizando hitos PostgreSQL...)</span>
               </div>
               <span style="background:#22543D;color:#9AE6B4;font-size:10px;font-weight:800;padding:2px 6px;border-radius:4px;font-family:var(--font-mono);">LIVE SYNC</span>
             </div>
@@ -2773,7 +2870,7 @@
             </label>
             <div style="position:relative;display:flex;align-items:center;">
               <span style="position:absolute;left:12px;color:var(--text-muted);font-size:14px;">🪪</span>
-              <input id="auth-input-id" type="text" value="V-18492014 / LIC-PATR-2024" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:12px 12px 12px 38px;font-size:13px;font-weight:600;outline:none;">
+              <input id="auth-input-id" type="text" value="RTN-48912 / MPPTT-GUIA-4891" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:12px 12px 12px 38px;font-size:13px;font-weight:600;outline:none;">
             </div>
           </div>
 
@@ -2785,13 +2882,15 @@
             </div>
             <div style="position:relative;display:flex;align-items:center;">
               <span style="position:absolute;left:12px;color:var(--text-muted);font-size:14px;">🔑</span>
-              <input type="password" value="SuperSecretPassword2026!" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:12px 40px 12px 38px;font-size:14px;letter-spacing:2px;outline:none;">
-              <span style="position:absolute;right:12px;color:var(--text-muted);cursor:pointer;font-size:14px;" title="Ver clave">👁️</span>
+              <input id="auth-input-pass" type="password" value="RutasVzla#2026" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:12px 40px 12px 38px;font-size:14px;letter-spacing:2px;outline:none;">
+              <span style="position:absolute;right:12px;color:var(--text-muted);cursor:pointer;font-size:14px;" title="Ver clave" onclick="const p=document.getElementById('auth-input-pass');p.type=p.type==='password'?'text':'password';">👁️</span>
             </div>
           </div>
 
+          <div id="auth-status-msg" style="margin-bottom:14px;font-size:12px;font-weight:700;"></div>
+
           <!-- RECORDAR SESION -->
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
             <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--text-main);cursor:pointer;">
               <input type="checkbox" checked style="accent-color:var(--primary);width:16px;height:16px;">
               Recordar sesión en este terminal operativo
@@ -2800,8 +2899,8 @@
           </div>
 
           <!-- BOTON ENTRAR -->
-          <button onclick="alert('Autenticación exitosa como Guía Certificado (RTN-48912). Bienvenido al Ecosistema RutasVenezuela.');showView('crud-05-actores');" style="width:100%;background:linear-gradient(135deg, var(--primary) 0%, #D70466 100%);color:#FFFFFF;border:none;padding:14px;border-radius:var(--radius-pill);font-size:14px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 12px rgba(255,56,92,0.35);">
-            <span>➔</span> Ingresar al Ecosistema RV
+          <button id="auth-btn-login" type="button" style="width:100%;background:linear-gradient(135deg, var(--primary) 0%, #D70466 100%);color:#FFFFFF;border:none;padding:14px;border-radius:var(--radius-pill);font-size:14px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 12px rgba(255,56,92,0.35);">
+            <span>➔</span> Ingresar al Ecosistema RV (PostgreSQL fn_autenticar_actor)
           </button>
         </div>
 
@@ -2846,7 +2945,7 @@
           <button onclick="openModalProrroga()" style="background:#fff;border:1px solid var(--border-color);padding:9px 16px;border-radius:var(--radius-pill);font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
             ⏱️ Solicitar Prórroga Formal
           </button>
-          <button onclick="alert('Formulario de Reporte de Incidencia Inicial activado.');" style="background:var(--primary);color:#fff;border:none;padding:9px 18px;border-radius:var(--radius-pill);font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
+          <button onclick="document.getElementById('modal-new-incidencia').style.display='flex'" style="background:var(--primary);color:#fff;border:none;padding:9px 18px;border-radius:var(--radius-pill);font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
             ⚠️ Reportar Nueva Incidencia
           </button>
         </div>
@@ -2875,7 +2974,7 @@
       <div id="d-subtab-1" style="display:block;">
         
         <!-- KPIS INCIDENCIAS -->
-        <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:16px;margin-bottom:20px;">
+        <div id="mockDKpis" style="display:grid;grid-template-columns:repeat(4, 1fr);gap:16px;margin-bottom:20px;">
           <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:18px;">
             <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">INCIDENCIAS TOTALES</div>
             <div style="font-size:32px;font-weight:800;color:var(--text-main);margin-top:4px;">24</div>
@@ -2906,7 +3005,7 @@
               <p style="font-size:12px;color:var(--text-muted);margin-top:2px;">Implementa entidad regular INCIDENCIA y entidad débil dependiente PRORROGA</p>
             </div>
             <div style="display:flex;gap:8px;">
-              <input type="text" placeholder="Filtrar por vía, hito o reporte..." style="border:1px solid var(--border-color);border-radius:8px;padding:6px 12px;font-size:12px;outline:none;width:240px;">
+              <input id="mockDIncSearch" type="text" placeholder="Filtrar por vía, hito o reporte..." style="border:1px solid var(--border-color);border-radius:8px;padding:6px 12px;font-size:12px;outline:none;width:240px;">
             </div>
           </div>
           <div style="overflow-x:auto;">
@@ -2924,7 +3023,7 @@
                   <th>Acción</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody id="mockDIncBody">
                 <tr>
                   <td><strong>#INC-2026-081</strong></td>
                   <td>12/03/2026 08:30</td>
@@ -2979,7 +3078,7 @@
 
       <!-- SUBTAB 2: EXPERIENCIAS PROMOCIONALES -->
       <div id="d-subtab-2" style="display:none;">
-        <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:20px;">
+        <div id="mockDExpGrid" style="display:grid;grid-template-columns:repeat(3, 1fr);gap:20px;">
           
           <!-- Card 1 -->
           <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
@@ -3036,7 +3135,7 @@
       <div id="d-subtab-3" style="display:none;">
         <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:24px;">
           <h3 style="font-size:16px;font-weight:800;margin-bottom:16px;">⭐ Auditoría de Evaluaciones con Marca de Visita Verificada</h3>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+          <div id="mockDEvalGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
             <div style="border:1px solid var(--border-light);border-radius:8px;padding:16px;">
               <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
                 <strong>Valentina Mendoza (Turista Verificada)</strong>
@@ -3076,16 +3175,57 @@
       </div>
       <div style="margin-bottom:12px;">
         <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">Nueva Fecha Estimada de Resolución</label>
-        <input type="date" value="2026-03-25" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;">
+        <input id="modal-pror-fecha" type="date" value="2026-06-15" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;">
       </div>
       <div style="margin-bottom:16px;">
         <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">Justificación Técnica Fundamentada</label>
-        <textarea rows="3" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;">Se requiere maquinaria pesada de oruga no disponible inmediatamente para remover bloque de granito de 12 toneladas en talud superior.</textarea>
+        <textarea id="modal-pror-just" rows="3" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 12px;font-size:13px;">Se requiere maquinaria especializada e inspección de ingeniería vial antes de reapertura.</textarea>
       </div>
+      <div id="modal-pror-msg" style="font-size:12px;font-weight:700;margin-bottom:10px;"></div>
       <div style="display:flex;justify-content:flex-end;gap:10px;">
         <button onclick="closeModalProrroga()" style="border:1px solid var(--border-color);background:#fff;padding:8px 16px;border-radius:var(--radius-pill);font-size:12px;font-weight:700;cursor:pointer;">Cancelar</button>
-        <button onclick="alert('Prórroga formal registrada y vinculada a la Incidencia INC-2026-081.');closeModalProrroga();" style="background:var(--primary);color:#fff;border:none;padding:8px 18px;border-radius:var(--radius-pill);font-size:12px;font-weight:700;cursor:pointer;">Aprobar y Asignar Prórroga</button>
+        <button id="modal-pror-submit" style="background:var(--primary);color:#fff;border:none;padding:8px 18px;border-radius:var(--radius-pill);font-size:12px;font-weight:700;cursor:pointer;">Aprobar y Registrar Prórroga (SP)</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL NUEVA INCIDENCIA (MODULO D) -->
+  <div id="modal-new-incidencia" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:999;align-items:center;justify-content:center;">
+    <div style="background:#fff;border-radius:var(--radius-lg);padding:28px;max-width:560px;width:90%;box-shadow:var(--shadow-lg);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="font-size:18px;font-weight:800;">⚠️ Reportar Nueva Incidencia (CRUD-08)</h3>
+        <button onclick="document.getElementById('modal-new-incidencia').style.display='none'" style="background:none;border:none;font-size:18px;cursor:pointer;">✕</button>
+      </div>
+      <form id="mockFormNewInc" style="display:grid;gap:10px;">
+        <div>
+          <label style="font-size:11px;font-weight:800;color:var(--text-muted);">N° REPORTE ÚNICO</label>
+          <input name="num_reporte" placeholder="Ej. INC-2026-099" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 10px;" required />
+        </div>
+        <div>
+          <label style="font-size:11px;font-weight:800;color:var(--text-muted);">HITO AFECTADO (SI APLICA)</label>
+          <select name="id_hito" id="mockNewIncHito" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 10px;"></select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <label style="font-size:11px;font-weight:800;color:var(--text-muted);">SEVERIDAD</label>
+            <select name="nivel_severidad" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 10px;">
+              <option value="Alta">Alta</option><option value="Critica">Critica</option><option value="Media">Media</option><option value="Baja">Baja</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11px;font-weight:800;color:var(--text-muted);">FECHA EST. RESOLUCIÓN</label>
+            <input name="fecha_est_resolucion" type="date" value="2026-06-30" style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 10px;" required />
+          </div>
+        </div>
+        <div>
+          <label style="font-size:11px;font-weight:800;color:var(--text-muted);">NARRATIVA TÉCNICA</label>
+          <textarea name="narrativa" rows="2" placeholder="Descripción detallada del obstáculo o avería..." style="width:100%;border:1px solid var(--border-color);border-radius:8px;padding:8px 10px;" required></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px;">
+          <button type="button" onclick="document.getElementById('modal-new-incidencia').style.display='none'" style="border:1px solid var(--border-color);background:#fff;padding:8px 16px;border-radius:var(--radius-pill);font-weight:700;">Cancelar</button>
+          <button type="submit" class="btn-primary">Registrar Incidencia</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -3124,6 +3264,9 @@
     if (btnId) {
       const btn = document.getElementById(btnId);
       if (btn) btn.classList.add('active');
+    }
+    if (window.MockupsLiveDB && typeof window.MockupsLiveDB.onViewChange === 'function') {
+      window.MockupsLiveDB.onViewChange(viewId);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -3169,10 +3312,10 @@
   // SELECTOR DE PERFIL PARA LOGIN PATRIMONIAL
   function selectAuthProfile(profile) {
     const profiles = {
-      'turista': { name: 'Turista / Visitante', label: 'Cédula de Identidad o Pasaporte', placeholder: 'Ej: V-25109842 ó PAS-A849201' },
-      'guias': { name: 'Guía / Baquiano', label: 'Número RTN / Licencia de Guía Oficial', placeholder: 'Ej: RTN-48912 o LIC-PATR-2024' },
-      'comercio': { name: 'Comercio Aliado', label: 'Número RIF Jurídico Tributario', placeholder: 'Ej: J-31049281-0' },
-      'publico': { name: 'Ente Público / Mpptt', label: 'RIF Gubernamental / Código Ente', placeholder: 'Ej: G-20008492-3' }
+      'turista': { name: 'Turista / Visitante', label: 'Documento / Tipo Doc (ej: 29451022 / Cedula)', placeholder: '29451022 / Cedula', demoId: '29451022 / Cedula' },
+      'guias': { name: 'Guía / Baquiano', label: 'Número RTN / Licencia (ej: RTN-48912 / MPPTT-GUIA-4891)', placeholder: 'RTN-48912 / MPPTT-GUIA-4891', demoId: 'RTN-48912 / MPPTT-GUIA-4891' },
+      'comercio': { name: 'Comercio Aliado', label: 'Número RIF Jurídico (ej: J-40819283-1)', placeholder: 'J-40819283-1', demoId: 'J-40819283-1' },
+      'publico': { name: 'Ente Público / Mpptt', label: 'RIF Institucional (ej: G-20004512-9)', placeholder: 'G-20004512-9', demoId: 'G-20004512-9' }
     };
     Object.keys(profiles).forEach(p => {
       const btn = document.getElementById('auth-tab-' + p);
@@ -3201,7 +3344,10 @@
       const lbl = document.getElementById('auth-lbl-id');
       const input = document.getElementById('auth-input-id');
       if (lbl) lbl.textContent = info.label;
-      if (input) input.placeholder = info.placeholder;
+      if (input) {
+        input.placeholder = info.placeholder;
+        if (info.demoId) input.value = info.demoId;
+      }
     }
   }
 
@@ -3277,5 +3423,10 @@
     }
   });
 </script>
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script src="/js/data/venezuela_geo.js"></script>
+<script src="/js/views/mapVenezuela.js"></script>
+<script src="/js/views/arViewer.js"></script>
+<script src="/mockups/mockups_live_db.js"></script>
 </body>
 </html>

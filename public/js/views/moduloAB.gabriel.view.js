@@ -2,9 +2,8 @@
  * CAPA VISTA FRONTEND (MVC) — Módulos A y B
  * Responsable / Autor: Gabriel (INFO-02012 — UCAB)
  * Cubre el 100% de las 19 tablas de los Módulos A y B:
- *   - Mapa Real de Venezuela (Leaflet + GeoJSON + OSM) + Ficha Detallada CC-01
- *   - CRUD-01 Hitos, Horarios, Categorías, Eventos Culturales y Catálogo Territorial
- *   - CRUD-02 Visor de Realidad Aumentada 3D Real (WebRTC + 3D + CC-03), Anclajes y Recursos 3D
+ *   - CRUD-01 Hitos, Horarios, Categorías, Eventos Culturales, Ficha CC-01 y Catálogo Territorial
+ *   - CRUD-02 Anclajes RA, Catálogo RECURSO_3D y Motor Espacial Tabular CC-03
  *   - CRUD-03 Rutas 7A (Fija / Dinámica), Secuencia XOR y Motor CC-02
  *   - CRUD-04 Red Vial, Conexiones Viales, Modos Permitidos, Paradas e Inmediatas (CC-04)
  */
@@ -74,13 +73,12 @@ window.ModuloABView = {
   },
 
   async mount(container) {
-    if (window.ArViewer) window.ArViewer.stop();
     await this.loadCatalogs();
 
     container.innerHTML = `
       <div class="toolbar" style="margin-bottom:14px;">
-        <button class="btn-outline" data-ab-sub="hitos">CRUD-01: Mapa de Venezuela, Hitos y CC-01</button>
-        <button class="btn-outline" data-ab-sub="ra">CRUD-02: Visor RA 3D Real (CC-03) y Anclajes</button>
+        <button class="btn-outline" data-ab-sub="hitos">CRUD-01: Hitos, Eventos, Horarios y CC-01</button>
+        <button class="btn-outline" data-ab-sub="ra">CRUD-02: Anclajes RA, CC-03 y Recursos 3D</button>
         <button class="btn-outline" data-ab-sub="rutas">CRUD-03: Rutas 7A, Secuencia XOR y CC-02</button>
         <button class="btn-outline" data-ab-sub="vias">CRUD-04: Red Vial, Modos, Paradas CC-04 e Inmediatas</button>
       </div>
@@ -88,7 +86,6 @@ window.ModuloABView = {
     `;
 
     const switchSub = (key) => {
-      if (key !== 'ra' && window.ArViewer) window.ArViewer.stop();
       this.subtab = key;
       container.querySelectorAll('[data-ab-sub]').forEach((b) => {
         b.className = b.dataset.abSub === key ? 'btn-primary' : 'btn-outline';
@@ -126,37 +123,7 @@ window.ModuloABView = {
 
     ws.innerHTML = `
       <div class="card">
-        <h2>Mapa Geográfico Interactivo de Venezuela (Datos Reales PostgreSQL) y Ficha Detallada CC-01</h2>
-        <div class="toolbar">
-          <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${(window.VENEZUELA_REGIONS || []).map((r) =>
-              `<button type="button" class="btn-outline" data-region="${r.key}" style="padding:5px 10px;font-size:0.78rem;">${r.label}</button>`
-            ).join('')}
-          </div>
-          ${this.field('Trazar Ruta en Mapa', '<select id="abMapRutaSelect"><option value="">(Ninguna ruta trazada)</option></select>')}
-          <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;font-weight:600;margin-bottom:6px;">
-            <input id="abMapShowParadas" type="checkbox" style="width:auto;" checked /> Mostrar Paradas de Transporte
-          </label>
-        </div>
-
-        <div class="two-col-map">
-          <div>
-            <div id="abVenezuelaMap"></div>
-            <p style="font-size:0.78rem;color:var(--muted);margin:6px 0 0;">
-              Haz clic en cualquier hito sobre el mapa de Venezuela para consultar en vivo su Ficha Integral CC-01 desde PostgreSQL.
-              <span class="badge-op ok">Verde: Operativo</span>
-              <span class="badge-op warn">Ámbar: Restauración</span>
-              <span class="badge-op err">Rojo: Clausurado</span>
-            </p>
-          </div>
-          <div id="abFichaCC01Panel" class="ficha-card">
-            <p style="color:var(--muted);">Cargando ficha del hito...</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>CRUD-01 (Gabriel): Explorador de Hitos Patrimoniales</h2>
+        <h2>CRUD-01 (Gabriel): Explorador Tabular de Hitos Patrimoniales</h2>
         <div class="toolbar">
           ${this.field('Buscar por nombre o descripción', `<input id="abSearchQ" type="text" placeholder="Ej. Panteón, Coro, Mukumbarí..." value="${this.esc(this.state.q)}" />`)}
           ${this.field('Filtrar por Estado', `<select id="abFilterEstado"><option value="">Todos los Estados</option>${estadosOpts}</select>`)}
@@ -171,6 +138,13 @@ window.ModuloABView = {
           <div class="field-actions"><button id="abBtnBuscar" class="btn-primary">Buscar</button></div>
         </div>
         <div id="abHitosTable"></div>
+      </div>
+
+      <div class="card" id="abFichaCard">
+        <h2>CC-01 (Gabriel): Ficha Detallada del Hito en Base de Datos</h2>
+        <div id="abFichaCC01Panel" class="ficha-card" style="max-height:none;">
+          <p style="color:var(--muted);">Cargando ficha del hito desde PostgreSQL...</p>
+        </div>
       </div>
 
       <div class="card">
@@ -279,74 +253,10 @@ window.ModuloABView = {
       } catch (err) { ApiClient.showAlert(err.message, true); }
     };
 
-    await this.initMapWidget();
     await this.loadHitos();
+    await this.verFichaCC01(this.selectedHitoId || 1, false);
     await this.loadEventosYHorarios();
     this.renderTerritorioSummary();
-  },
-
-  async initMapWidget() {
-    try {
-      const [hAllRes, rAllRes] = await Promise.all([
-        ApiClient.request('/api/modulo-ab/hitos?limit=100&sortBy=id_hito&sortDir=ASC'),
-        ApiClient.request('/api/modulo-ab/rutas?limit=50').catch(() => ({ data: [] }))
-      ]);
-      const hitos = hAllRes.data || [];
-      let paradas = [];
-      try {
-        const pRes = await ApiClient.request('/api/modulo-ab/paradas');
-        paradas = pRes.data || [];
-      } catch {
-        paradas = [];
-      }
-
-      if (window.MapVenezuela) {
-        window.MapVenezuela.init('abVenezuelaMap', {
-          hitos,
-          paradas,
-          onSelectHito: (idHito) => this.verFichaCC01(idHito)
-        });
-      }
-
-      document.querySelectorAll('[data-region]').forEach((btn) => {
-        btn.onclick = () => {
-          const reg = (window.VENEZUELA_REGIONS || []).find((r) => r.key === btn.dataset.region);
-          if (reg && window.MapVenezuela) window.MapVenezuela.focusRegion(reg.center, reg.zoom);
-        };
-      });
-
-      const chkPar = document.getElementById('abMapShowParadas');
-      if (chkPar) {
-        chkPar.onchange = () => {
-          if (window.MapVenezuela) window.MapVenezuela.toggleParadas(chkPar.checked);
-        };
-      }
-
-      const selRuta = document.getElementById('abMapRutaSelect');
-      if (selRuta) {
-        const rutas = rAllRes.data || [];
-        selRuta.innerHTML = '<option value="">(Ninguna ruta trazada)</option>' +
-          rutas.map((r) => `<option value="${r.id_ruta}">#${r.id_ruta} ${this.esc(r.nombre_ruta)} (${this.esc(r.tipo_ruta)})</option>`).join('');
-        selRuta.onchange = async () => {
-          if (!selRuta.value) {
-            if (window.MapVenezuela) window.MapVenezuela.drawRouteSequence([]);
-            return;
-          }
-          try {
-            const seqRes = await ApiClient.request(`/api/modulo-ab/rutas/${selRuta.value}/secuencia`);
-            if (window.MapVenezuela) window.MapVenezuela.drawRouteSequence(seqRes.data || []);
-          } catch (err) {
-            ApiClient.showAlert(err.message, true);
-          }
-        };
-      }
-
-      const firstId = hitos.length ? hitos[0].id_hito : 1;
-      await this.verFichaCC01(this.selectedHitoId || firstId);
-    } catch (err) {
-      const panel = document.getElementById('abFichaCC01Panel');
-      if (panel) panel.innerHTML = `<p style="color:var(--err);">${this.esc(err.message)}</p>`;
-    }
   },
 
   async loadHitos() {
@@ -378,7 +288,7 @@ window.ModuloABView = {
                 <td>${r.elevacion} m</td>
                 <td>${this.estadoBadge(r.estado_op)}</td>
                 <td>
-                  <button class="btn-outline" style="padding:3px 7px;font-size:0.75rem;" onclick="ModuloABView.verFichaCC01(${r.id_hito}, true)">Ficha CC-01 + Mapa</button>
+                  <button class="btn-outline" style="padding:3px 7px;font-size:0.75rem;" onclick="ModuloABView.verFichaCC01(${r.id_hito}, true)">Ver Ficha CC-01</button>
                   <button class="btn-outline" style="padding:3px 7px;font-size:0.75rem;" onclick="ModuloABView.cambiarEstadoHito(${r.id_hito}, '${r.estado_op === 'Operativo' ? 'Restauracion' : 'Operativo'}')">Alternar Estado</button>
                   <button class="btn-secondary" style="padding:3px 7px;font-size:0.75rem;" onclick="ModuloABView.cerrarHito(${r.id_hito})">Borrado Lógico</button>
                 </td>
@@ -408,15 +318,15 @@ window.ModuloABView = {
     }
   },
 
-  async verFichaCC01(id, focusOnMap = false) {
+  async verFichaCC01(id, scrollToPanel = false) {
     this.selectedHitoId = Number(id);
     const panel = document.getElementById('abFichaCC01Panel');
     if (!panel) return;
     try {
       const res = await ApiClient.request(`/api/modulo-ab/hitos/${id}/ficha-cc01`);
       const d = res.data;
-      if (focusOnMap && window.MapVenezuela && d.latitud && d.longitud) {
-        window.MapVenezuela.focusRegion([Number(d.latitud), Number(d.longitud)], 16);
+      if (scrollToPanel) {
+        document.getElementById('abFichaCard')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
 
       const horariosHtml = (d.horarios || []).length
@@ -458,7 +368,7 @@ window.ModuloABView = {
           <strong>Anclajes RA 3D:</strong><ul style="margin:3px 0 8px 18px;padding:0;">${anclajesHtml}</ul>
           ${(d.servicios_parroquia || []).length ? `<strong>Servicios Comerciales en ${this.esc(d.nombre_par)}:</strong><ul style="margin:3px 0 8px 18px;padding:0;">${d.servicios_parroquia.map((s) => `<li>${this.esc(s.nombre_servicio)} (${this.esc(s.razon_social)}) — Bs ${s.precio_referencial_bs}</li>`).join('')}</ul>` : ''}
         </div>
-        ${firstAnchor ? `<button type="button" class="btn-primary" style="width:100%;margin-top:6px;" onclick="ModuloABView.abrirEnVisorRA(${firstAnchor.latitud_anc}, ${firstAnchor.longitud_anc}, 1.70)">Abrir Hito en Visor RA 3D Real</button>` : ''}
+        ${firstAnchor ? `<button type="button" class="btn-outline" style="margin-top:6px;" onclick="ModuloABView.abrirEnVisorRA(${firstAnchor.latitud_anc}, ${firstAnchor.longitud_anc}, 1.70)">Consultar Distancia 3D en CC-03</button>` : ''}
       `;
     } catch (err) {
       panel.innerHTML = `<p style="color:var(--err);">${this.esc(err.message)}</p>`;
@@ -561,42 +471,14 @@ window.ModuloABView = {
 
     ws.innerHTML = `
       <div class="card">
-        <h2>Visor Interactivo de Realidad Aumentada 3D (WebRTC + Proyección CC-03 PostgreSQL)</h2>
-        <div class="toolbar">
-          <button type="button" id="arBtnCam" class="btn-primary">Activar Cámara Real (WebRTC)</button>
-          <button type="button" id="arBtnCamOff" class="btn-outline">Apagar Cámara</button>
-          <button type="button" id="arBtnGPS" class="btn-outline">Usar Mi GPS Real</button>
-          <button type="button" id="arBtnAutoLook" class="btn-secondary">Apuntar Brújula al Anclaje</button>
-          <span id="arCamStatus" style="font-size:0.8rem;color:var(--muted);">Fondo: Horizonte Geodésico 360° (cámara apagada)</span>
-        </div>
-
-        <div id="arPresetsBar" class="toolbar" style="margin-bottom:8px;"></div>
-
+        <h2>CC-03 (Gabriel): Motor Espacial Tabular de Proximidad 3D (fn_calcular_distancia_3d_m)</h2>
         <div class="grid-form">
+          ${this.field('Teletransportar a Hito / Anclaje', '<select id="arPresetSelect"><option value="">Coordenada personalizada</option></select>')}
           ${this.field('Latitud del Turista (GPS)', `<input id="cc03Lat" type="number" step="0.000001" value="${this.arPos.lat.toFixed(6)}" />`)}
           ${this.field('Longitud del Turista (GPS)', `<input id="cc03Lon" type="number" step="0.000001" value="${this.arPos.lon.toFixed(6)}" />`)}
           ${this.field('Altitud del Observador (m)', `<input id="cc03Alt" type="number" step="0.01" value="${this.arPos.alt.toFixed(2)}" />`)}
-          ${this.field('Orientación Brújula (0°..360°)', `<input id="arHeading" type="range" min="0" max="360" step="1" value="0" />`, '<span id="arHeadingVal">0° (Norte)</span>')}
-          ${this.field('Inclinación / Pitch (-45°..45°)', `<input id="arPitch" type="range" min="-45" max="45" step="1" value="4" />`, '<span id="arPitchVal">4°</span>')}
-          <div class="field-actions"><button id="abRunCC03" class="btn-primary">Actualizar Telemetría CC-03</button></div>
+          <div class="field-actions"><button id="abRunCC03" class="btn-primary">Calcular Proyección CC-03 (SQL)</button></div>
         </div>
-
-        <div class="toolbar">
-          <button type="button" class="btn-outline" data-step="N">Caminar +5m Norte</button>
-          <button type="button" class="btn-outline" data-step="S">Caminar +5m Sur</button>
-          <button type="button" class="btn-outline" data-step="E">Caminar +5m Este</button>
-          <button type="button" class="btn-outline" data-step="O">Caminar +5m Oeste</button>
-        </div>
-
-        <div class="ar-stage">
-          <video id="arVideo" autoplay playsinline muted></video>
-          <canvas id="arCanvas"></canvas>
-          <div class="ar-hud-bar">
-            <span id="arHudCoords">Posición: ${this.arPos.lat.toFixed(6)}, ${this.arPos.lon.toFixed(6)} | Alt ${this.arPos.alt.toFixed(2)} m</span>
-            <span id="arHudCount">Modelos activos en radio: 0</span>
-          </div>
-        </div>
-
         <div id="abCC03Table" style="margin-top:12px;"></div>
       </div>
 
@@ -632,29 +514,16 @@ window.ModuloABView = {
       </div>
     `;
 
-    if (window.ArViewer) window.ArViewer.mount('arCanvas', 'arVideo');
-
-    const runCC03 = async (autoLook = false) => {
+    const runCC03 = async () => {
       const lat_u = Number(document.getElementById('cc03Lat').value);
       const lon_u = Number(document.getElementById('cc03Lon').value);
       const alt_u = Number(document.getElementById('cc03Alt').value);
       this.arPos = { lat: lat_u, lon: lon_u, alt: alt_u };
-      document.getElementById('arHudCoords').textContent = `Posición: ${lat_u.toFixed(6)}, ${lon_u.toFixed(6)} | Alt ${alt_u.toFixed(2)} m`;
       const out = document.getElementById('abCC03Table');
 
       try {
         const res = await ApiClient.request(`/api/modulo-ab/ra/proyeccion-cc03?lat_u=${lat_u}&lon_u=${lon_u}&alt_u=${alt_u}`);
         const rows = res.data || [];
-        document.getElementById('arHudCount').textContent = `Modelos activos en radio (PostgreSQL CC-03): ${rows.length}`;
-        if (window.ArViewer) {
-          window.ArViewer.setSceneData(rows, this.arPos);
-          if (autoLook && rows.length) {
-            const b = Math.round(window.ArViewer.bearingDeg(lat_u, lon_u, Number(rows[0].latitud_anc), Number(rows[0].longitud_anc)));
-            window.ArViewer.camera.heading = b;
-            document.getElementById('arHeading').value = b;
-            document.getElementById('arHeadingVal').textContent = `${b}°`;
-          }
-        }
         out.innerHTML = rows.length
           ? `<table><thead><tr><th>Hito</th><th>Anclaje</th><th>Recurso 3D</th><th>Azimut / Escala</th><th>Radio</th><th>Distancia 3D SQL (m)</th></tr></thead><tbody>
               ${rows.map((r) => `<tr><td><strong>${this.esc(r.hito)}</strong></td><td>#${r.num_anclaje}</td><td><code>${this.esc(r.cod_recurso)}</code> (${this.esc(r.formato)})</td><td>${r.azimut}° / x${r.escala_vis}</td><td>${r.radio_act} m</td><td><strong>${r.distancia_euclidiana_3d_m} m</strong></td></tr>`).join('')}
@@ -665,44 +534,7 @@ window.ModuloABView = {
       }
     };
 
-    document.getElementById('abRunCC03').onclick = () => runCC03(false);
-    document.getElementById('arBtnAutoLook').onclick = () => runCC03(true);
-    document.getElementById('arBtnCam').onclick = () => window.ArViewer.startCamera();
-    document.getElementById('arBtnCamOff').onclick = () => window.ArViewer.stopCamera();
-    document.getElementById('arBtnGPS').onclick = () => {
-      window.ArViewer.useDeviceGPS((lat, lon, alt) => {
-        document.getElementById('cc03Lat').value = lat;
-        document.getElementById('cc03Lon').value = lon;
-        document.getElementById('cc03Alt').value = alt;
-        runCC03(true);
-      });
-    };
-
-    document.getElementById('arHeading').oninput = (e) => {
-      const val = Number(e.target.value);
-      window.ArViewer.camera.heading = val;
-      document.getElementById('arHeadingVal').textContent = `${val}°`;
-    };
-    document.getElementById('arPitch').oninput = (e) => {
-      const val = Number(e.target.value);
-      window.ArViewer.camera.pitch = val;
-      document.getElementById('arPitchVal').textContent = `${val}°`;
-    };
-
-    document.querySelectorAll('[data-step]').forEach((btn) => {
-      btn.onclick = () => {
-        const delta = 0.000045; // ~5 metros geodésicos
-        let lat = Number(document.getElementById('cc03Lat').value);
-        let lon = Number(document.getElementById('cc03Lon').value);
-        if (btn.dataset.step === 'N') lat += delta;
-        if (btn.dataset.step === 'S') lat -= delta;
-        if (btn.dataset.step === 'E') lon += delta;
-        if (btn.dataset.step === 'O') lon -= delta;
-        document.getElementById('cc03Lat').value = lat.toFixed(6);
-        document.getElementById('cc03Lon').value = lon.toFixed(6);
-        runCC03(false);
-      };
-    });
+    document.getElementById('abRunCC03').onclick = () => runCC03();
 
     document.getElementById('abFormRA').onsubmit = async (e) => {
       e.preventDefault();
@@ -728,26 +560,26 @@ window.ModuloABView = {
 
     await this.loadAnclajes(runCC03);
     await this.loadRecursos3D();
-    await runCC03(true);
+    await runCC03();
   },
 
   async loadAnclajes(runCC03) {
     const wrap = document.getElementById('abRATable');
-    const presets = document.getElementById('arPresetsBar');
+    const presetSel = document.getElementById('arPresetSelect');
     if (!wrap) return;
     try {
       const res = await ApiClient.request('/api/modulo-ab/ra/anclajes');
       const rows = res.data || [];
-      if (presets) {
-        presets.innerHTML = '<strong style="font-size:0.8rem;">Teletransportar Cámara RA al Hito:</strong>' +
-          rows.map((a) => `<button type="button" class="btn-outline" style="padding:4px 8px;font-size:0.75rem;" data-jump-lat="${(Number(a.latitud_anc) - 0.00008).toFixed(6)}" data-jump-lon="${Number(a.longitud_anc).toFixed(6)}">${this.esc(a.nombre_hito)} (#${a.num_anclaje})</button>`).join('');
-        presets.querySelectorAll('[data-jump-lat]').forEach((b) => {
-          b.onclick = () => {
-            document.getElementById('cc03Lat').value = b.dataset.jumpLat;
-            document.getElementById('cc03Lon').value = b.dataset.jumpLon;
-            runCC03(true);
-          };
-        });
+      if (presetSel) {
+        presetSel.innerHTML = '<option value="">Coordenada personalizada</option>' +
+          rows.map((a) => `<option value="${(Number(a.latitud_anc) - 0.00008).toFixed(6)},${Number(a.longitud_anc).toFixed(6)}">#${a.id_hito} ${this.esc(a.nombre_hito)} (Anclaje #${a.num_anclaje})</option>`).join('');
+        presetSel.onchange = () => {
+          if (!presetSel.value) return;
+          const [la, lo] = presetSel.value.split(',');
+          document.getElementById('cc03Lat').value = la;
+          document.getElementById('cc03Lon').value = lo;
+          if (runCC03) runCC03();
+        };
       }
       wrap.innerHTML = `
         <table>
@@ -761,7 +593,7 @@ window.ModuloABView = {
                 <td>${a.radio_act} m</td><td>${a.altitud_suelo} m</td><td>${a.azimut}° / x${a.escala_vis}</td>
                 <td>${a.latitud_anc}, ${a.longitud_anc}</td>
                 <td>
-                  <button class="btn-outline" style="padding:3px 7px;font-size:0.74rem;" onclick="ModuloABView.enfocarAnclaje(${a.latitud_anc}, ${a.longitud_anc})">Enfocar en Visor</button>
+                  <button class="btn-outline" style="padding:3px 7px;font-size:0.74rem;" onclick="ModuloABView.enfocarAnclaje(${a.latitud_anc}, ${a.longitud_anc})">Cargar Coords</button>
                   <button class="btn-secondary" style="padding:3px 7px;font-size:0.74rem;" onclick="ModuloABView.eliminarAnclaje(${a.id_hito},${a.num_anclaje})">Eliminar</button>
                 </td>
               </tr>`).join('')}
@@ -774,7 +606,7 @@ window.ModuloABView = {
   enfocarAnclaje(lat, lon) {
     document.getElementById('cc03Lat').value = (Number(lat) - 0.00008).toFixed(6);
     document.getElementById('cc03Lon').value = Number(lon).toFixed(6);
-    document.getElementById('arBtnAutoLook').click();
+    document.getElementById('abRunCC03')?.click();
   },
 
   async loadRecursos3D() {

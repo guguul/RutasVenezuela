@@ -32,8 +32,9 @@ En este equipo ya se instaló PostgreSQL 16.6 portable en `C:\Users\Personal\pgs
    cd "C:\Users\Personal\Documents\.UCAB\5to SEMESTRE\ProyectoBD\RutasVenezuela"
    npm start
    ```
-4. **Abrir el navegador en:** `http://localhost:3000`
-   * Verifica en la barra superior derecha que la píldora muestre **`PostgreSQL OK (rutas_venezuela)`** en color verde.
+4. **Abrir ambas interfaces sincronizadas con la BD:**
+   * **Consola Tabular SQL / RBAC (`http://localhost:3000`):** Vista administrativa tabular sobre las **32 tablas**, formularios etiquetados y demostración de seguridad por roles (`SET LOCAL ROLE`). Verás en la barra superior derecha la píldora **`PostgreSQL OK (rutas_venezuela)`**.
+   * **Interfaz Visual Completa / Mockups en Vivo (`http://localhost:3000/mockups/rutas_venezuela_mockups.html`):** Mismo backend PostgreSQL con diseño Airbnb, **Mapa Real de Venezuela**, **Ficha CC-01 dinámica al clic** y **Visor RA 3D WebRTC**; cualquier cambio realizado en la consola tabular se refleja automáticamente en los mockups.
 5. **Al terminar de probar, apagar PostgreSQL limpiamente:**
    ```powershell
    & "C:\Users\Personal\pgsql_dist\pgsql\bin\pg_ctl.exe" -D "C:\Users\Personal\pgdata_rutas" stop -m fast
@@ -102,20 +103,18 @@ Esto es exactamente lo que debe ejecutarse en una máquina limpia (computadora d
 #### B. Trazabilidad de archivos en código (`RutasVenezuela/`)
 * **Base de Datos:** `02_ddl_tablas_modulo_ab_gabriel.sql` (19 tablas), `05_triggers_plpgsql_modulo_ab_gabriel.sql`, `09_datos_prueba_venezuela.sql` (Bloques 1 y 2), `10_consultas_complejas_y_reportes.sql` (`vw_rep01_matriz_intermodalidad`, `CC-01`..`CC-04`).
 * **Backend MVC:** `src/models/moduloAB.gabriel.model.js` → `src/controllers/moduloAB.gabriel.controller.js` → `src/routes/moduloAB.routes.js`.
-* **Frontend MVC:** `public/js/views/moduloAB.gabriel.view.js`, `public/js/views/mapVenezuela.js`, `public/js/views/arViewer.js` y `public/js/data/venezuela_geo.js` (pestaña **`Módulos A y B — Gabriel (Mapa, Hitos, RA 3D y Rutas)`**).
+* **Frontend MVC (Consola Tabular DB en `/`):** `public/js/views/moduloAB.gabriel.view.js` (formularios etiquetados y tablas `CRUD-01` a `CRUD-04`, `CC-01`..`CC-04` y `catálogo territorial`).
+* **Frontend Visual En Vivo (`/mockups/rutas_venezuela_mockups.html`):** `mockups_entrega_1/mockups_live_db.js` + `public/js/views/mapVenezuela.js` + `public/js/views/arViewer.js` + `public/js/data/venezuela_geo.js` (**Mapa Real de Venezuela**, **Ficha CC-01 dinámica por hito** y **Visor RA 3D WebRTC** sincronizados en tiempo real con PostgreSQL).
 
 #### C. Recorrido práctico paso a paso (Qué mostrar y qué ocurre en la BD)
-1. **`CRUD-01: Mapa Real de Venezuela, Hitos y Ficha CC-01`:**
-   * En el mapa interactivo de Leaflet aparecen graficados los **11 hitos reales** de PostgreSQL (desde Caracas hasta Mérida, Coro, Bolívar y Carúpano) y las **7 paradas intermodales**, con botones de zoom por región y trazado geográfico de rutas. Haz clic sobre cualquier marcador en el mapa para abrir la **Ficha Detallada CC-01** de ese hito (horarios, eventos culturales, paradas cercanas `<= 500m`, anclajes RA, servicios de parroquia y reputación verificada).
-   * Registra un hito en `Registrar Hito (SP)` usando las listas desplegables dependientes (`Estado → Municipio → Parroquia`) → llama a `CALL sp_registrar_hito_con_horario(...)` e inserta en `HITO`, `HITO_CLASIFICADO_CATEGORIA` y `HITO_HORARIOS_VISITA`. También puedes gestionar `EVENTO_CULTURAL` y horarios adicionales.
+1. **`Consola SQL Tabular (http://localhost:3000) — CRUD-01..04 y Territorio:`**
+   * Registra un hito en `Registrar Hito (SP)` usando las listas desplegables dependientes (`Estado → Municipio → Parroquia`) → llama a `CALL sp_registrar_hito_con_horario(...)` e inserta en `HITO`, `HITO_CLASIFICADO_CATEGORIA` y `HITO_HORARIOS_VISITA`. Gestiona también `EVENTO_CULTURAL`, horarios, `RECURSO_3D`, `CC-03` tabular, `CRUD-03` (`Secuencia XOR`, rutas 7A Fija/Dinámica, `CC-02`) y `CRUD-04` (`VIA`, `VIA_CONECTA_VIA` regla `RE-09`, modos `RE-15`, paradas `CC-04` y `HITO_PARADA_INMEDIATA` `RE-14`).
    * Prueba `Borrado Lógico` → ejecuta `DELETE /api/modulo-ab/hitos/:id` (`UPDATE HITO SET estado_op = 'Cerrado permanente'`).
-2. **`CRUD-02: Visor de Realidad Aumentada 3D Real (CC-03), Anclajes y Recursos 3D`:**
-   * Activa la cámara real (`WebRTC getUserMedia`, o usa el entorno geodésico 360°), elige un hito con los botones rápidos o usa tu GPS, gira la brújula y observa los modelos 3D proyectados en tiempo real usando telemetría live de `fn_calcular_distancia_3d_m()` (`CC-03`).
-   * Intenta registrar un anclaje con Hito `#7` (*Catedral de Santa Ana de Coro*, en `'Restauracion'`) → se dispara `trg_re02_hito_operativo_ra` (`RE-02`). En `RECURSO_3D`, intenta subir un `.obj` o `> 25 MB` para demostrar `RE-05`.
-3. **`CRUD-03: Rutas 7A, Secuencia XOR y CC-02`:**
-   * Prueba filtros, ordenamiento, paginado, **`Agregar Escala a Secuencia XOR`** (`RE-06`/`RE-10`), `sp_crear_ruta_fija_inicial`, `sp_crear_ruta_dinamica_inicial` (observando rechazo `RE-07` cuando el municipio de origen difiere del hito #1) y `CC-02`.
-4. **`CRUD-04: Red Vial, Conexiones, Modos y Paradas CC-04` + `REP-01`:**
-   * Crea vías, conecta dos vías en `VIA_CONECTA_VIA` (prueba `origen = destino` para demostrar `RE-09`), agrega modo `bus` a sendero peatonal (rechazo `RE-15`), alterna condición de vía y estado operativo de paradas (`RE-08`/`CC-04`), y vincula `HITO_PARADA_INMEDIATA` (`<= 500m` `RE-14`).
+2. **`Frontend Visual En Vivo (http://localhost:3000/mockups/rutas_venezuela_mockups.html) — Mapa Real y Ficha CC-01:`**
+   * En **CRUD-01 Split View** aparecen los **11 hitos reales** de PostgreSQL (y cualquier hito nuevo que registres) graficados sobre el **Mapa Real de Venezuela** (Leaflet + GeoJSON + OSM) junto con las **7 paradas intermodales** y trazado geográfico de rutas. Haz clic sobre cualquier marcador en el mapa o tarjeta para abrir la vista **`CC-01 Ficha Detallada`** cargada dinámicamente con ESE hito específico desde PostgreSQL.
+3. **`Visor RA 3D Real en Mockup Móvil (CRUD-02 · CC-03):`**
+   * En la pestaña **`CRUD-02 Visor RA 3D Móvil & Anclajes`** de `/mockups/rutas_venezuela_mockups.html`, activa la cámara real (`WebRTC getUserMedia`, o usa el horizonte geodésico 360°), elige cualquier hito/anclaje, gira la brújula y observa los modelos 3D proyectados en tiempo real sobre telemetría live de `fn_calcular_distancia_3d_m()` (`CC-03`).
+   * En la consola tabular `CRUD-02`, intenta registrar un anclaje con Hito `#7` (*Catedral de Santa Ana de Coro*, en `'Restauracion'`) → se dispara `trg_re02_hito_operativo_ra` (`RE-02`), o subir en `RECURSO_3D` un `.obj` o `> 25 MB` para demostrar `RE-05`.
 
 ---
 
@@ -220,8 +219,8 @@ La profesora evalúa que cada integrante sepa **asociar lo que hace la interfaz 
 
 ## PARTE 4. CHECKLIST DE PRUEBA FINAL ANTES DE CONFIRMAR ENTREGA
 - [ ] PostgreSQL 16 corriendo y `00_master_rutas_venezuela.sql` ejecutado con exit code `0`.
-- [ ] `npm start` activo y píldora verde **`PostgreSQL OK (rutas_venezuela)`** visible en `http://localhost:3000`.
-- [ ] Gabriel probó Mapa Real de Venezuela + clic en hitos -> `Ficha CC-01` + `CRUD-01`, Visor RA 3D WebRTC + `RE-02`/`RE-05` (`CRUD-02`), `CRUD-03` (`Secuencia XOR` + Ruta 7A + `CC-02`), `CRUD-04` (`RE-09`, `RE-14`, `RE-15`, `CC-04`) y `REP-01`.
+- [ ] `npm start` activo y ambas rutas probadas: Consola Tabular SQL (`http://localhost:3000`, píldora verde **`PostgreSQL OK`**) y Frontend Visual En Vivo (`http://localhost:3000/mockups/rutas_venezuela_mockups.html`).
+- [ ] Gabriel probó la consola tabular (`CRUD-01`..`04` + `CC-01`..`04` + `REP-01`) y el frontend visual en vivo (Mapa Real de Venezuela -> clic en hitos carga su `Ficha CC-01` + Visor RA 3D WebRTC `CRUD-02` + sincronización en vivo con PostgreSQL).
 - [ ] Javier probó el inicio de sesión de los 4 actores, `CRUD-05` (paginado/sort/filtros + alta de Visitante/Guía/Comercio/Institución + `CC-05`), Servicios Comerciales + `CC-09`, `CRUD-06` (comprar, cancelar, verificar `CC-06` y canjear pases), `REP-02`/`REP-05` con CSV y PDF, y la prueba negativa RBAC cambiando el rol a `rol_visitante` (`403`).
 - [ ] Marian probó `CRUD-08` (paginado/sort/filtros + crear Incidencia XOR + rechazo `RL-D02` en prórroga + crear prórroga válida + cerrar como IPC), `CRUD-07` (crear Experiencia con PK compuesta), `CRUD-09` (`CC-08`) y `REP-03`/`REP-04`.
 - [ ] Exportación CSV e `Imprimir / Exportar PDF` probados en el Centro de Reportes.
