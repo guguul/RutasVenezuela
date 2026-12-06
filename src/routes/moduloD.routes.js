@@ -1,28 +1,30 @@
-/**
- * RUTAS EXPRESS (MVC) — Módulo D (Marian Reverol)
- */
+// Rutas del Modulo D - Marian Reverol
 const express = require('express');
-const ctrl = require('../controllers/moduloD.marian.controller');
+const controladorD = require('../controllers/moduloD.marian.controller');
 
-const router = express.Router();
+const rutasModuloD = express.Router();
 
-router.get('/incidencias', ctrl.getIncidencias);
-router.post('/incidencias', ctrl.postIncidencia);
-router.get('/incidencias/:num_reporte/prorrogas', ctrl.getProrrogas);
-router.post('/incidencias/:num_reporte/prorrogas', ctrl.postProrroga);
-router.post('/incidencias/:num_reporte/cerrar', ctrl.postCerrarIncidencia);
+// Incidencias y prorrogas (CRUD-08)
+rutasModuloD.get('/incidencias', controladorD.getIncidencias);
+rutasModuloD.post('/incidencias', controladorD.postIncidencia);
+rutasModuloD.get('/incidencias/:num_reporte/prorrogas', controladorD.getProrrogas);
+rutasModuloD.post('/incidencias/:num_reporte/prorrogas', controladorD.postProrroga);
+rutasModuloD.post('/incidencias/:num_reporte/cerrar', controladorD.postCerrarIncidencia);
 
-router.get('/experiencias', ctrl.getExperiencias);
-router.post('/experiencias', ctrl.postExperiencia);
-router.delete('/experiencias', ctrl.deleteExperiencia);
-router.get('/experiencias-cc07', ctrl.getExperienciasCC07);
+// Experiencias promocionales (CRUD-07 y CC-07)
+rutasModuloD.get('/experiencias', controladorD.getExperiencias);
+rutasModuloD.post('/experiencias', controladorD.postExperiencia);
+rutasModuloD.delete('/experiencias', controladorD.deleteExperiencia);
+rutasModuloD.get('/experiencias-cc07', controladorD.getExperienciasCC07);
 
-router.get('/evaluaciones', ctrl.getEvaluaciones);
-router.post('/evaluaciones', ctrl.postEvaluacion);
-router.get('/evaluaciones-cc08', ctrl.getEvaluacionesCC08);
-router.get('/reputacion/:tipo/:id', ctrl.getResumenReputacion);
+// Evaluaciones y resumen de reputacion (CRUD-09 y CC-08)
+rutasModuloD.get('/evaluaciones', controladorD.getEvaluaciones);
+rutasModuloD.post('/evaluaciones', controladorD.postEvaluacion);
+rutasModuloD.get('/evaluaciones-cc08', controladorD.getEvaluacionesCC08);
+rutasModuloD.get('/reputacion/:tipo/:id', controladorD.getResumenReputacion);
 
-router.get('/reportes/rep03', ctrl.getReporteREP03);
-router.get('/reportes/rep04', ctrl.getReporteREP04);
+// Reportes
+rutasModuloD.get('/reportes/rep03', controladorD.getReporteREP03);
+rutasModuloD.get('/reportes/rep04', controladorD.getReporteREP04);
 
-module.exports = router;
+module.exports = rutasModuloD;
