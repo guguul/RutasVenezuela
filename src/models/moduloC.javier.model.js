@@ -4,209 +4,616 @@
  */
 const { pool, withTransaction, queryWithRole } = require('../config/db');
 
+// Convierte '' o undefined en NULL para que PostgreSQL aplique sus valores por defecto.
+const valor = (x) => (x === undefined || x === null || x === '' ? null : x);
+
+// Acepta una lista ['Español', 'Inglés'] o un texto 'Español, Inglés'.
+const lista = (x) => {
+  if (Array.isArray(x)) return x;
+  return String(x || '').split(',').map((s) => s.trim()).filter(Boolean);
+};
+
+// ----------------------------------------------------------------------------
+// SESIÓN: inicio de sesión de los actores con fn_autenticar_actor.
+// Antes del login la aplicación opera con rol_anonimo, que solo puede
+// autenticarse y registrar visitantes. withTransaction de db.js acepta solo los
+// roles de los actores, por eso aquí se abre la transacción a mano.
+// ----------------------------------------------------------------------------
+async function comoAnonimo(callback) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL ROLE rol_anonimo');
+    const result = await callback(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// Devuelve { id_usuario, tipo_usuario, nombre_mostrar, email, rol_bd } o null
+// si el identificador o la contraseña no coinciden (o la cuenta no está activa).
+async function autenticarActor({ tipo_actor, identificador, identificador2, clave }) {
+  return comoAnonimo(async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM fn_autenticar_actor($1, $2, $3, $4)',
+      [tipo_actor, identificador, valor(identificador2), clave]
+    );
+    return rows[0] || null;
+  });
+}
+
+// ----------------------------------------------------------------------------
+// CRUD-05: Padrón de actores (USUARIO y sus subclases, Opción 7A).
+// Cada operación corre con el rol de PostgreSQL de quien la pide, así los
+// privilegios de 08_seguridad_rbac_e_indices.sql deciden qué puede hacer.
+// ----------------------------------------------------------------------------
 const ACTOR_SORT_WHITELIST = {
   id_usuario: 'u.id_usuario',
-  email: 'u.email',
+  nombre: 'nombre',
   tipo_usuario: 'u.tipo_usuario',
+  email: 'u.email',
+  estado_cuenta: 'u.estado_cuenta',
   fecha_registro: 'u.fecha_registro'
 };
 
-async function listarUsuarios({ q = '', tipo_usuario = '', page = 1, limit = 8, sortBy = 'id_usuario', sortDir = 'ASC' }) {
+const SUBCLASE = {
+  Visitante: 'VISITANTE',
+  Guia: 'GUIA',
+  Comercio: 'COMERCIO_ALIADO',
+  Institucion: 'INSTITUCION'
+};
+
+// Listado con búsqueda (correo, nombre o identificador), filtros por tipo y
+// estado, orden por columna y paginado.
+async function listarUsuarios({ q = '', tipo_usuario = '', estado_cuenta = '', page = 1, limit = 8, sortBy = 'id_usuario', sortDir = 'ASC' }, pgRole) {
   const safeSort = ACTOR_SORT_WHITELIST[sortBy] || 'u.id_usuario';
   const safeDir = String(sortDir).toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
-  const offset = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
+  const safeLimit = Math.min(50, Math.max(1, Number(limit) || 8));
+  const safePage = Math.max(1, Number(page) || 1);
+  const offset = (safePage - 1) * safeLimit;
 
   const sql = `
-    SELECT u.id_usuario, u.email, u.telefono, u.fecha_registro, u.tipo_usuario,
-           COALESCE(v.nombre_completo, ca.razon_social, inst.denominacion_ente, g.nro_rtn) AS perfil_resumen,
-           g.nro_rtn, g.anos_experiencia, g.tarifa_horaria_bs, g.zona_asignada,
-           ca.rif_comercio, ca.categoria_comercial, ca.aforo_maximo,
-           inst.rif_institucional, inst.nivel_territorial,
+    SELECT u.id_usuario, u.tipo_usuario,
+           COALESCE(v.nombre_completo, g.nombre_completo, ca.razon_social, i.denominacion_oficial) AS nombre,
+           COALESCE(v.tipo_doc || ' ' || v.num_doc, g.nro_rtn, ca.rif_comercio, i.rif_institucion) AS identificador,
+           u.email, u.estado_cuenta, u.fecha_registro,
            COUNT(*) OVER() AS total_registros
       FROM USUARIO u
-      LEFT JOIN VISITANTE v ON v.id_usuario = u.id_usuario
-      LEFT JOIN GUIA g ON g.id_usuario = u.id_usuario
+      LEFT JOIN VISITANTE v        ON v.id_usuario = u.id_usuario
+      LEFT JOIN GUIA g             ON g.id_usuario = u.id_usuario
       LEFT JOIN COMERCIO_ALIADO ca ON ca.id_usuario = u.id_usuario
-      LEFT JOIN INSTITUCION inst ON inst.id_usuario = u.id_usuario
+      LEFT JOIN INSTITUCION i      ON i.id_usuario = u.id_usuario
      WHERE ($1 = '' OR LOWER(u.email) LIKE LOWER('%' || $1 || '%')
-                   OR LOWER(COALESCE(v.nombre_completo, ca.razon_social, inst.denominacion_ente, g.nro_rtn, '')) LIKE LOWER('%' || $1 || '%'))
+                    OR LOWER(COALESCE(v.nombre_completo, g.nombre_completo, ca.razon_social, i.denominacion_oficial))
+                       LIKE LOWER('%' || $1 || '%')
+                    OR LOWER(COALESCE(v.num_doc, g.nro_rtn, ca.rif_comercio, i.rif_institucion))
+                       LIKE LOWER('%' || $1 || '%'))
        AND ($2 = '' OR u.tipo_usuario = $2)
-     ORDER BY ${safeSort} ${safeDir}
+       AND ($3 = '' OR u.estado_cuenta = $3)
+     ORDER BY ${safeSort} ${safeDir}, u.id_usuario
+     LIMIT $4 OFFSET $5;
+  `;
+  const { rows } = await queryWithRole(
+    sql,
+    [String(q).trim(), String(tipo_usuario).trim(), String(estado_cuenta).trim(), safeLimit, offset],
+    pgRole
+  );
+  const total = rows.length ? Number(rows[0].total_registros) : 0;
+  return { data: rows, total, page: safePage, limit: safeLimit };
+}
+
+// Ficha de un actor: datos de USUARIO (sin clave_hash), su subclase y, si es
+// guía, sus idiomas y especialidades. null si no existe.
+async function obtenerUsuario(id_usuario, pgRole) {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `SELECT id_usuario, email, fecha_registro, estado_cuenta, tipo_usuario
+         FROM USUARIO WHERE id_usuario = $1`,
+      [Number(id_usuario)]
+    );
+    if (!rows.length) return null;
+    const usuario = rows[0];
+
+    const perfil = await client.query(
+      `SELECT * FROM ${SUBCLASE[usuario.tipo_usuario]} WHERE id_usuario = $1`,
+      [usuario.id_usuario]
+    );
+    usuario.perfil = perfil.rows[0] || null;
+
+    if (usuario.tipo_usuario === 'Guia') {
+      const idiomas = await client.query(
+        'SELECT idioma FROM GUIA_IDIOMA WHERE id_usuario = $1 ORDER BY idioma', [usuario.id_usuario]
+      );
+      const especialidades = await client.query(
+        'SELECT especialidad FROM GUIA_ESPECIALIDAD WHERE id_usuario = $1 ORDER BY especialidad', [usuario.id_usuario]
+      );
+      usuario.idiomas = idiomas.rows.map((r) => r.idioma);
+      usuario.especialidades = especialidades.rows.map((r) => r.especialidad);
+    }
+    return usuario;
+  }, pgRole, true);
+}
+
+// Alta de visitante: el propio visitante se registra antes de iniciar sesión,
+// por eso corre con rol_anonimo (sp_registrar_visitante es SECURITY DEFINER).
+async function registrarVisitante(p) {
+  return comoAnonimo(async (client) => {
+    const { rows } = await client.query(
+      'CALL sp_registrar_visitante($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL)',
+      [
+        p.email, p.clave, p.tipo_doc, p.num_doc, p.nombres, p.apellidos, p.pais_origen,
+        p.idioma_nativo, p.telefono_emergencia, valor(p.grupo_sanguineo), valor(p.necesidad_accesibilidad) || 'Ninguna'
+      ]
+    );
+    return { id_usuario: Number(rows[0].p_id_usuario) };
+  });
+}
+
+// Guías, comercios e instituciones los registra el administrador.
+async function registrarGuia(p, pgRole) {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      'CALL sp_registrar_guia($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL)',
+      [
+        p.email, p.clave, p.nombre_completo, p.nro_rtn, p.cod_licencia, p.acreditacion_oficial,
+        Number(p.anos_trayectoria || 0), p.tarifa_horaria, p.zona_asignada,
+        lista(p.idiomas), lista(p.especialidades)
+      ]
+    );
+    return { id_usuario: Number(rows[0].p_id_usuario) };
+  }, pgRole);
+}
+
+async function registrarComercio(p, pgRole) {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      'CALL sp_registrar_comercio($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULL)',
+      [
+        p.email, p.clave, p.rif_comercio, p.razon_social, p.categoria_comercial, Number(p.aforo_max),
+        p.num_permiso_sanitario, p.hora_apertura, p.hora_cierre, p.cod_estado, p.nombre_mun, p.nombre_par,
+        valor(p.cuenta_bancaria)
+      ]
+    );
+    return { id_usuario: Number(rows[0].p_id_usuario) };
+  }, pgRole);
+}
+
+async function registrarInstitucion(p, pgRole) {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      'CALL sp_registrar_institucion($1, $2, $3, $4, $5, $6, $7, NULL)',
+      [
+        p.email, p.clave, p.rif_institucion, p.denominacion_oficial, p.nivel_competencia,
+        p.funcionario_enlace, p.decreto_adscripcion
+      ]
+    );
+    return { id_usuario: Number(rows[0].p_id_usuario) };
+  }, pgRole);
+}
+
+// Modificación de datos de contacto y de perfil. Solo cambia los campos que
+// llegan; los identificadores (documento, RTN, RIF) no se modifican.
+async function actualizarUsuario(id_usuario, p, pgRole) {
+  return withTransaction(async (client) => {
+    const id = Number(id_usuario);
+    const { rows } = await client.query(
+      'UPDATE USUARIO SET email = COALESCE($2, email) WHERE id_usuario = $1 RETURNING tipo_usuario',
+      [id, valor(p.email)]
+    );
+    if (!rows.length) return null;
+    const tipo = rows[0].tipo_usuario;
+
+    if (tipo === 'Visitante') {
+      await client.query(
+        `UPDATE VISITANTE
+            SET pais_origen = COALESCE($2, pais_origen),
+                idioma_nativo = COALESCE($3, idioma_nativo),
+                telefono_emergencia = COALESCE($4, telefono_emergencia),
+                grupo_sanguineo = COALESCE($5, grupo_sanguineo),
+                necesidad_accesibilidad = COALESCE($6, necesidad_accesibilidad)
+          WHERE id_usuario = $1`,
+        [id, valor(p.pais_origen), valor(p.idioma_nativo), valor(p.telefono_emergencia),
+         valor(p.grupo_sanguineo), valor(p.necesidad_accesibilidad)]
+      );
+    } else if (tipo === 'Guia') {
+      await client.query(
+        `UPDATE GUIA
+            SET acreditacion_oficial = COALESCE($2, acreditacion_oficial),
+                anos_trayectoria = COALESCE($3, anos_trayectoria),
+                tarifa_horaria = COALESCE($4, tarifa_horaria),
+                zona_asignada = COALESCE($5, zona_asignada)
+          WHERE id_usuario = $1`,
+        [id, valor(p.acreditacion_oficial), valor(p.anos_trayectoria), valor(p.tarifa_horaria), valor(p.zona_asignada)]
+      );
+    } else if (tipo === 'Comercio') {
+      await client.query(
+        `UPDATE COMERCIO_ALIADO
+            SET categoria_comercial = COALESCE($2, categoria_comercial),
+                aforo_max = COALESCE($3, aforo_max),
+                num_permiso_sanitario = COALESCE($4, num_permiso_sanitario),
+                hora_apertura = COALESCE($5, hora_apertura),
+                hora_cierre = COALESCE($6, hora_cierre),
+                cuenta_bancaria = COALESCE($7, cuenta_bancaria)
+          WHERE id_usuario = $1`,
+        [id, valor(p.categoria_comercial), valor(p.aforo_max), valor(p.num_permiso_sanitario),
+         valor(p.hora_apertura), valor(p.hora_cierre), valor(p.cuenta_bancaria)]
+      );
+    } else {
+      await client.query(
+        `UPDATE INSTITUCION
+            SET nivel_competencia = COALESCE($2, nivel_competencia),
+                funcionario_enlace = COALESCE($3, funcionario_enlace),
+                decreto_adscripcion = COALESCE($4, decreto_adscripcion)
+          WHERE id_usuario = $1`,
+        [id, valor(p.nivel_competencia), valor(p.funcionario_enlace), valor(p.decreto_adscripcion)]
+      );
+    }
+    return { id_usuario: id, tipo_usuario: tipo };
+  }, pgRole);
+}
+
+// Activa, suspende o da de baja (Inactiva) una cuenta. No borra nada: el
+// historial de pases del actor se conserva.
+async function cambiarEstadoCuenta(id_usuario, estado_cuenta, pgRole) {
+  return withTransaction(async (client) => {
+    await client.query('CALL sp_cambiar_estado_cuenta($1, $2)', [Number(id_usuario), estado_cuenta]);
+    return { id_usuario: Number(id_usuario), estado_cuenta };
+  }, pgRole);
+}
+
+async function cambiarClave(id_usuario, clave_actual, clave_nueva, pgRole) {
+  return withTransaction(async (client) => {
+    await client.query('CALL sp_cambiar_clave($1, $2, $3)', [Number(id_usuario), clave_actual, clave_nueva]);
+    return { id_usuario: Number(id_usuario) };
+  }, pgRole);
+}
+
+// Orden y paginado comunes a los listados.
+function paginado({ page = 1, limit = 8, sortBy, sortDir = 'ASC' }, columnas, porDefecto) {
+  const safeLimit = Math.min(50, Math.max(1, Number(limit) || 8));
+  const safePage = Math.max(1, Number(page) || 1);
+  return {
+    orden: columnas[sortBy] || porDefecto,
+    dir: String(sortDir).toUpperCase() === 'DESC' ? 'DESC' : 'ASC',
+    limit: safeLimit,
+    page: safePage,
+    offset: (safePage - 1) * safeLimit
+  };
+}
+
+function resultado(rows, pag) {
+  const total = rows.length ? Number(rows[0].total_registros) : 0;
+  return { data: rows, total, page: pag.page, limit: pag.limit };
+}
+
+// ----------------------------------------------------------------------------
+// DIRECTORIOS PÚBLICOS: guías (CC-05) y comercios aliados con cuenta activa.
+// Solo usan columnas públicas, así cualquier actor puede consultarlos.
+// ----------------------------------------------------------------------------
+const GUIA_SORT_WHITELIST = {
+  ranking: 'd.ranking_guia',
+  nombre: 'd.nombre_completo',
+  tarifa: 'd.tarifa_horaria',
+  anos: 'd.anos_trayectoria',
+  zona: 'd.zona_asignada'
+};
+
+// CC-05: el ranking se calcula entre todos los guías activos (más años de
+// trayectoria primero y, a igual trayectoria, menor tarifa) y luego se filtra.
+async function directorioGuias({ q = '', idioma = '', tarifa_max = '', ...opciones }, pgRole) {
+  const pag = paginado(opciones, GUIA_SORT_WHITELIST, 'd.ranking_guia');
+  const sql = `
+    WITH directorio AS (
+        SELECT g.id_usuario, g.nombre_completo, g.acreditacion_oficial, g.zona_asignada,
+               g.anos_trayectoria, g.tarifa_horaria,
+               STRING_AGG(gi.idioma, ', ' ORDER BY gi.idioma) AS idiomas,
+               DENSE_RANK() OVER (ORDER BY g.anos_trayectoria DESC, g.tarifa_horaria ASC) AS ranking_guia
+          FROM GUIA g
+          JOIN USUARIO u ON u.id_usuario = g.id_usuario
+          LEFT JOIN GUIA_IDIOMA gi ON gi.id_usuario = g.id_usuario
+         WHERE u.estado_cuenta = 'Activa'
+         GROUP BY g.id_usuario
+    )
+    SELECT d.*, COUNT(*) OVER() AS total_registros
+      FROM directorio d
+     WHERE ($1 = '' OR LOWER(d.nombre_completo) LIKE LOWER('%' || $1 || '%')
+                    OR LOWER(d.zona_asignada) LIKE LOWER('%' || $1 || '%'))
+       AND ($2 = '' OR LOWER(d.idiomas) LIKE LOWER('%' || $2 || '%'))
+       AND ($3::NUMERIC IS NULL OR d.tarifa_horaria <= $3)
+     ORDER BY ${pag.orden} ${pag.dir}, d.id_usuario
+     LIMIT $4 OFFSET $5;
+  `;
+  const { rows } = await queryWithRole(
+    sql, [String(q).trim(), String(idioma).trim(), valor(tarifa_max), pag.limit, pag.offset], pgRole
+  );
+  return resultado(rows, pag);
+}
+
+const COMERCIO_SORT_WHITELIST = {
+  nombre: 'ca.razon_social',
+  categoria: 'ca.categoria_comercial',
+  aforo: 'ca.aforo_max',
+  servicios: 'servicios'
+};
+
+async function directorioComercios({ q = '', categoria = '', ...opciones }, pgRole) {
+  const pag = paginado(opciones, COMERCIO_SORT_WHITELIST, 'ca.razon_social');
+  const sql = `
+    SELECT ca.id_usuario, ca.rif_comercio, ca.razon_social, ca.categoria_comercial, ca.aforo_max,
+           ca.nombre_par || ' (' || ca.nombre_mun || ', ' || ca.cod_estado || ')' AS ubicacion,
+           TO_CHAR(ca.hora_apertura, 'HH24:MI') || ' - ' || TO_CHAR(ca.hora_cierre, 'HH24:MI') AS horario_atencion,
+           (SELECT COUNT(*) FROM SERVICIO_COMERCIAL sc WHERE sc.id_usuario_comercio = ca.id_usuario) AS servicios,
+           COUNT(*) OVER() AS total_registros
+      FROM COMERCIO_ALIADO ca
+      JOIN USUARIO u ON u.id_usuario = ca.id_usuario
+     WHERE u.estado_cuenta = 'Activa'
+       AND ($1 = '' OR LOWER(ca.razon_social) LIKE LOWER('%' || $1 || '%')
+                    OR LOWER(ca.nombre_par || ' ' || ca.nombre_mun) LIKE LOWER('%' || $1 || '%'))
+       AND ($2 = '' OR ca.categoria_comercial = $2)
+     ORDER BY ${pag.orden} ${pag.dir}, ca.id_usuario
      LIMIT $3 OFFSET $4;
   `;
-  const { rows } = await pool.query(sql, [q.trim(), tipo_usuario.trim(), Number(limit), offset]);
-  const total = rows.length ? Number(rows[0].total_registros) : 0;
-  return { data: rows, total, page: Number(page), limit: Number(limit) };
+  const { rows } = await queryWithRole(sql, [String(q).trim(), String(categoria).trim(), pag.limit, pag.offset], pgRole);
+  return resultado(rows, pag);
 }
 
-async function registrarVisitante(payload, pgRole = 'rol_admin_bd') {
-  return withTransaction(async (client) => {
-    await client.query(
-      `CALL sp_registrar_visitante($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [
-        payload.email, payload.telefono || null, payload.cedula_pasaporte,
-        payload.nombre_completo, payload.pais_origen, payload.idioma_principal,
-        payload.grupo_sanguineo || null, payload.accesibilidad_motriz || 'Ninguna'
-      ]
-    );
-    return { created: true };
-  }, pgRole);
-}
+// ----------------------------------------------------------------------------
+// SERVICIOS COMERCIALES: catálogo para todos; cada comercio da de alta,
+// modifica y elimina solo sus servicios (id_comercio = comercio de la sesión;
+// null = el administrador, que opera sobre cualquiera).
+// ----------------------------------------------------------------------------
+const SERVICIO_SORT_WHITELIST = {
+  codigo: 'sc.codigo_servicio',
+  nombre: 'sc.nombre_servicio',
+  tipologia: 'sc.tipologia_servicio',
+  precio: 'sc.precio_referencial_bs',
+  descuento: 'sc.descuento_pct_con_pase',
+  comercio: 'ca.razon_social'
+};
 
-async function registrarGuia(payload, pgRole = 'rol_admin_bd') {
-  return withTransaction(async (client) => {
-    await client.query(
-      `CALL sp_registrar_guia($1,$2,$3,$4,$5,$6,$7)`,
-      [
-        payload.email, payload.telefono || null, payload.nro_rtn,
-        payload.codigo_licencia, Number(payload.anos_experiencia || 0),
-        payload.tarifa_horaria_bs, payload.zona_asignada
-      ]
-    );
-    return { created: true };
-  }, pgRole);
-}
-
-async function registrarComercio(payload, pgRole = 'rol_admin_bd') {
-  return withTransaction(async (client) => {
-    await client.query(
-      `CALL sp_registrar_comercio($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [
-        payload.email, payload.telefono || null, payload.rif_comercio,
-        payload.razon_social, payload.categoria_comercial, Number(payload.aforo_maximo),
-        payload.permiso_sanitario, payload.horario_operativo, payload.cuenta_bancaria || null
-      ]
-    );
-    return { created: true };
-  }, pgRole);
-}
-
-async function registrarInstitucion(payload, pgRole = 'rol_admin_bd') {
-  return withTransaction(async (client) => {
-    await client.query(
-      `CALL sp_registrar_institucion($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [
-        payload.email, payload.telefono || null, payload.rif_institucional,
-        payload.denominacion_ente, payload.nivel_territorial,
-        payload.funcionario_enlace, payload.cargo_funcionario, payload.gaceta_decreto
-      ]
-    );
-    return { created: true };
-  }, pgRole);
-}
-
-async function listarDirectorioGuiasCC05() {
+async function listarServicios({ q = '', tipologia = '', id_comercio = '', ...opciones }, pgRole) {
+  const pag = paginado(opciones, SERVICIO_SORT_WHITELIST, 'sc.codigo_servicio');
   const sql = `
-    SELECT u.id_usuario, g.nro_rtn, g.codigo_licencia, g.zona_asignada,
-           g.anos_experiencia, g.tarifa_horaria_bs, u.email, u.telefono,
-           DENSE_RANK() OVER (ORDER BY g.anos_experiencia DESC, g.tarifa_horaria_bs ASC) AS ranking_guia
-      FROM GUIA g
-      JOIN USUARIO u ON u.id_usuario = g.id_usuario
-     ORDER BY ranking_guia;
-  `;
-  const { rows } = await pool.query(sql);
-  return rows;
-}
-
-async function listarCredenciales() {
-  const sql = `
-    SELECT c.*, u.email, u.tipo_usuario
-      FROM CREDENCIAL_ACCESO c
-      JOIN USUARIO u ON u.id_usuario = c.id_usuario
-     ORDER BY c.id_credencial DESC;
-  `;
-  const { rows } = await pool.query(sql);
-  return rows;
-}
-
-async function emitirCredencial(payload, pgRole = 'rol_admin_bd') {
-  return withTransaction(async (client) => {
-    await client.query(
-      `CALL sp_emitir_credencial($1, $2)`,
-      [Number(payload.id_usuario), payload.token_hash_sha256]
-    );
-    return { issued: true };
-  }, pgRole);
-}
-
-async function revocarCredencial(id_credencial, pgRole = 'rol_admin_bd') {
-  return withTransaction(async (client) => {
-    await client.query(`CALL sp_revocar_credencial($1)`, [Number(id_credencial)]);
-    return { revoked: true };
-  }, pgRole);
-}
-
-async function verificarCredencialCC06(token_sha256) {
-  const { rows } = await pool.query(
-    `SELECT * FROM fn_verificar_credencial_vigente($1)`,
-    [token_sha256]
-  );
-  return rows[0] || null;
-}
-
-async function listarServicios() {
-  const sql = `
-    SELECT sc.*, ca.razon_social, ca.rif_comercio
+    SELECT sc.codigo_servicio, sc.nombre_servicio, sc.tipologia_servicio, sc.descripcion_servicio,
+           sc.precio_referencial_bs, sc.descuento_pct_con_pase, sc.id_usuario_comercio, ca.razon_social,
+           ca.nombre_par || ' (' || ca.nombre_mun || ', ' || ca.cod_estado || ')' AS ubicacion,
+           COUNT(*) OVER() AS total_registros
       FROM SERVICIO_COMERCIAL sc
       JOIN COMERCIO_ALIADO ca ON ca.id_usuario = sc.id_usuario_comercio
-     ORDER BY sc.id_servicio DESC;
+      JOIN USUARIO u          ON u.id_usuario = ca.id_usuario
+     WHERE u.estado_cuenta = 'Activa'
+       AND ($1 = '' OR LOWER(sc.nombre_servicio) LIKE LOWER('%' || $1 || '%')
+                    OR LOWER(COALESCE(sc.descripcion_servicio, '')) LIKE LOWER('%' || $1 || '%')
+                    OR LOWER(ca.razon_social) LIKE LOWER('%' || $1 || '%'))
+       AND ($2 = '' OR sc.tipologia_servicio = $2)
+       AND ($3::BIGINT IS NULL OR sc.id_usuario_comercio = $3)
+     ORDER BY ${pag.orden} ${pag.dir}, sc.codigo_servicio
+     LIMIT $4 OFFSET $5;
   `;
-  const { rows } = await pool.query(sql);
-  return rows;
+  const { rows } = await queryWithRole(
+    sql, [String(q).trim(), String(tipologia).trim(), valor(id_comercio), pag.limit, pag.offset], pgRole
+  );
+  return resultado(rows, pag);
 }
 
-async function crearServicio(payload, pgRole = 'rol_comercio') {
+// El código SRV-#### lo asigna la secuencia de la tabla.
+async function crearServicio(p, id_comercio, pgRole) {
   return withTransaction(async (client) => {
     const { rows } = await client.query(
       `INSERT INTO SERVICIO_COMERCIAL
-       (id_usuario_comercio, nombre_servicio, descripcion, precio_referencial_bs, descuento_pct_con_pase)
-       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-      [
-        Number(payload.id_usuario_comercio),
-        payload.nombre_servicio,
-        payload.descripcion || null,
-        payload.precio_referencial_bs,
-        payload.descuento_pct_con_pase || 0
-      ]
+           (id_usuario_comercio, nombre_servicio, tipologia_servicio, descripcion_servicio,
+            precio_referencial_bs, descuento_pct_con_pase)
+       VALUES ($1, $2, $3, $4, $5, COALESCE($6::NUMERIC, 0))
+       RETURNING codigo_servicio`,
+      [Number(id_comercio), p.nombre_servicio, p.tipologia_servicio, valor(p.descripcion_servicio),
+       p.precio_referencial_bs, valor(p.descuento_pct_con_pase)]
     );
     return rows[0];
   }, pgRole);
 }
 
-async function eliminarServicio(id_servicio, pgRole = 'rol_comercio') {
+async function actualizarServicio(codigo, p, id_comercio, pgRole) {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE SERVICIO_COMERCIAL
+          SET nombre_servicio = COALESCE($3, nombre_servicio),
+              tipologia_servicio = COALESCE($4, tipologia_servicio),
+              descripcion_servicio = COALESCE($5, descripcion_servicio),
+              precio_referencial_bs = COALESCE($6, precio_referencial_bs),
+              descuento_pct_con_pase = COALESCE($7, descuento_pct_con_pase)
+        WHERE codigo_servicio = UPPER($1)
+          AND ($2::BIGINT IS NULL OR id_usuario_comercio = $2)
+       RETURNING codigo_servicio`,
+      [codigo, id_comercio, valor(p.nombre_servicio), valor(p.tipologia_servicio), valor(p.descripcion_servicio),
+       valor(p.precio_referencial_bs), valor(p.descuento_pct_con_pase)]
+    );
+    return rows[0] || null;
+  }, pgRole);
+}
+
+async function eliminarServicio(codigo, id_comercio, pgRole) {
   return withTransaction(async (client) => {
     const { rowCount } = await client.query(
-      `DELETE FROM SERVICIO_COMERCIAL WHERE id_servicio = $1`,
-      [Number(id_servicio)]
+      `DELETE FROM SERVICIO_COMERCIAL
+        WHERE codigo_servicio = UPPER($1)
+          AND ($2::BIGINT IS NULL OR id_usuario_comercio = $2)`,
+      [codigo, id_comercio]
     );
     return rowCount > 0;
   }, pgRole);
 }
 
-async function obtenerReporteREP02(pgRole = null) {
-  const { rows } = await queryWithRole(`SELECT * FROM vw_rep02_redencion_credenciales`, [], pgRole);
+// CC-09: servicios de una tipología a lo largo de una ruta.
+async function serviciosEnRuta(id_ruta, { tipologia = '', desde = 1 }, pgRole) {
+  const { rows } = await queryWithRole(
+    'SELECT * FROM fn_servicios_en_ruta($1, $2, $3)',
+    [Number(id_ruta), valor(tipologia), Number(desde) || 1],
+    pgRole
+  );
   return rows;
 }
 
-async function obtenerReporteREP05(pgRole = null) {
-  const { rows } = await queryWithRole(`SELECT * FROM vw_rep05_monitoreo_comercios_y_servicios`, [], pgRole);
+// ----------------------------------------------------------------------------
+// CRUD-06: Credenciales de acceso (pases digitales).
+// ----------------------------------------------------------------------------
+const PASE_SORT_WHITELIST = {
+  codigo: 'c.codigo_verificacion',
+  emision: 'c.fecha_emision',
+  visita: 'c.fecha_hora_visita',
+  estado: 'c.estado_credencial',
+  monto: 'c.monto_abonado',
+  reserva: 'reserva'
+};
+
+// id_visitante: el visitante de la sesión ve solo sus pases; null = todos
+// (administrador e institución).
+async function listarCredenciales({ q = '', estado = '', ...opciones }, id_visitante, pgRole) {
+  const pag = paginado(opciones, PASE_SORT_WHITELIST, 'c.fecha_hora_visita');
+  const sql = `
+    SELECT c.codigo_verificacion, c.id_usuario,
+           CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Servicio' END AS tipo_reserva,
+           COALESCE(h.nombre, sc.nombre_servicio) AS reserva,
+           COALESCE(ca.razon_social, g.nombre_completo) AS validador,
+           c.fecha_emision, c.fecha_hora_visita, c.nro_beneficiarios, c.monto_abonado,
+           c.estado_credencial, c.fecha_hora_canje,
+           COUNT(*) OVER() AS total_registros
+      FROM CREDENCIAL_ACCESO c
+      LEFT JOIN HITO h                ON h.id_hito = c.id_hito
+      LEFT JOIN SERVICIO_COMERCIAL sc ON sc.codigo_servicio = c.codigo_servicio
+      LEFT JOIN COMERCIO_ALIADO ca    ON ca.id_usuario = c.id_usuario_comercio
+      LEFT JOIN GUIA g                ON g.id_usuario = c.id_usuario_guia
+     WHERE ($1::BIGINT IS NULL OR c.id_usuario = $1)
+       AND ($2 = '' OR c.estado_credencial = $2)
+       AND ($3 = '' OR LOWER(c.codigo_verificacion) LIKE LOWER('%' || $3 || '%')
+                    OR LOWER(COALESCE(h.nombre, sc.nombre_servicio)) LIKE LOWER('%' || $3 || '%'))
+     ORDER BY ${pag.orden} ${pag.dir}, c.codigo_verificacion
+     LIMIT $4 OFFSET $5;
+  `;
+  const { rows } = await queryWithRole(
+    sql, [id_visitante, String(estado).trim(), String(q).trim(), pag.limit, pag.offset], pgRole
+  );
+  return resultado(rows, pag);
+}
+
+// Hitos que el visitante puede reservar: exigen pase (no son de libre acceso)
+// y están operativos (RL-C10).
+async function listarHitosConPase(pgRole) {
+  const { rows } = await queryWithRole(
+    `SELECT id_hito, nombre,
+            nombre_par || ' (' || nombre_mun || ', ' || cod_estado || ')' AS ubicacion
+       FROM HITO
+      WHERE es_libre_acceso = FALSE
+        AND estado_op = 'Operativo'
+      ORDER BY nombre`,
+    [],
+    pgRole
+  );
+  return rows;
+}
+
+// El visitante compra un pase a su nombre. Reserva un hito (id_hito) o un
+// servicio (codigo_servicio); el procedimiento valida las reglas y devuelve
+// el código de verificación.
+async function emitirCredencial(id_visitante, p, pgRole) {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      'CALL sp_emitir_credencial($1, $2, $3, $4, $5, $6, $7, $8, NULL)',
+      [Number(id_visitante), p.fecha_hora_visita, p.monto_abonado, Number(p.nro_beneficiarios) || 1,
+       valor(p.id_hito), valor(p.codigo_servicio), valor(p.id_comercio_validador), valor(p.id_guia_validador)]
+    );
+    return { codigo_verificacion: rows[0].p_codigo };
+  }, pgRole);
+}
+
+// Cancela un pase. Si lo pide un visitante, el pase tiene que ser suyo
+// (id_visitante); un pase ajeno se trata como inexistente.
+async function cancelarCredencial(codigo, id_visitante, pgRole) {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      'SELECT id_usuario FROM CREDENCIAL_ACCESO WHERE codigo_verificacion = UPPER(TRIM($1))',
+      [codigo]
+    );
+    if (!rows.length || (id_visitante !== null && Number(rows[0].id_usuario) !== Number(id_visitante))) {
+      return null;
+    }
+    await client.query('CALL sp_cancelar_credencial($1)', [codigo]);
+    return { codigo_verificacion: String(codigo).trim().toUpperCase(), estado_credencial: 'Cancelada' };
+  }, pgRole);
+}
+
+// El guía o comercio de la sesión canjea el pase en el punto de acceso.
+async function canjearCredencial(codigo, id_validador, pgRole) {
+  return withTransaction(async (client) => {
+    await client.query('CALL sp_canjear_credencial($1, $2)', [codigo, Number(id_validador)]);
+    return { codigo_verificacion: String(codigo).trim().toUpperCase(), estado_credencial: 'Canjeada' };
+  }, pgRole);
+}
+
+// CC-06: autenticidad y vigencia de un pase por su código.
+async function verificarCredencial(codigo, pgRole) {
+  const { rows } = await queryWithRole('SELECT * FROM fn_verificar_credencial($1)', [codigo], pgRole);
+  return rows[0] || null;
+}
+
+// Pasa a "Vencida" los pases emitidos cuya visita ya pasó (administrador).
+async function vencerCredenciales(pgRole) {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query('CALL sp_vencer_credenciales(NULL)');
+    return { vencidas: Number(rows[0].p_vencidas) };
+  }, pgRole);
+}
+
+// ----------------------------------------------------------------------------
+// REPORTES REP-02 (resumen y detalle) y REP-05.
+// ----------------------------------------------------------------------------
+async function obtenerReporteREP02(pgRole) {
+  const { rows } = await queryWithRole('SELECT * FROM vw_rep02_redencion_credenciales', [], pgRole);
+  return rows;
+}
+
+async function obtenerDetalleREP02(pgRole) {
+  const { rows } = await queryWithRole(
+    'SELECT * FROM vw_rep02_detalle_credenciales ORDER BY fecha_hora_visita DESC', [], pgRole
+  );
+  return rows;
+}
+
+async function obtenerReporteREP05(pgRole) {
+  const { rows } = await queryWithRole('SELECT * FROM vw_rep05_monitoreo_comercios_y_servicios', [], pgRole);
   return rows;
 }
 
 module.exports = {
+  autenticarActor,
   listarUsuarios,
+  obtenerUsuario,
   registrarVisitante,
   registrarGuia,
   registrarComercio,
   registrarInstitucion,
-  listarDirectorioGuiasCC05,
-  listarCredenciales,
-  emitirCredencial,
-  revocarCredencial,
-  verificarCredencialCC06,
+  actualizarUsuario,
+  cambiarEstadoCuenta,
+  cambiarClave,
+  directorioGuias,
+  directorioComercios,
   listarServicios,
   crearServicio,
+  actualizarServicio,
   eliminarServicio,
+  serviciosEnRuta,
+  listarCredenciales,
+  listarHitosConPase,
+  emitirCredencial,
+  cancelarCredencial,
+  canjearCredencial,
+  verificarCredencial,
+  vencerCredenciales,
   obtenerReporteREP02,
+  obtenerDetalleREP02,
   obtenerReporteREP05
 };

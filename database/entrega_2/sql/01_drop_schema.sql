@@ -14,6 +14,7 @@ DROP VIEW IF EXISTS vw_rep05_monitoreo_comercios_y_servicios CASCADE;
 DROP VIEW IF EXISTS vw_rep04_semaforo_incidencias CASCADE;
 DROP VIEW IF EXISTS vw_rep03_rendimiento_experiencias CASCADE;
 DROP VIEW IF EXISTS vw_rep02_redencion_credenciales CASCADE;
+DROP VIEW IF EXISTS vw_rep02_detalle_credenciales CASCADE;
 DROP VIEW IF EXISTS vw_rep01_matriz_intermodalidad CASCADE;
 
 -- 2. Eliminación de tablas del Módulo D (Marian Reverol)
@@ -27,9 +28,12 @@ DROP TABLE IF EXISTS SERVICIO_COMERCIAL CASCADE;
 DROP TABLE IF EXISTS CREDENCIAL_ACCESO CASCADE;
 DROP TABLE IF EXISTS INSTITUCION CASCADE;
 DROP TABLE IF EXISTS COMERCIO_ALIADO CASCADE;
+DROP TABLE IF EXISTS GUIA_ESPECIALIDAD CASCADE;
+DROP TABLE IF EXISTS GUIA_IDIOMA CASCADE;
 DROP TABLE IF EXISTS GUIA CASCADE;
 DROP TABLE IF EXISTS VISITANTE CASCADE;
 DROP TABLE IF EXISTS USUARIO CASCADE;
+DROP SEQUENCE IF EXISTS seq_codigo_servicio CASCADE;
 
 -- 4. Eliminación de tablas del Módulo B (Gabriel)
 DROP TABLE IF EXISTS SECUENCIA_RUTA CASCADE;
@@ -71,16 +75,31 @@ DROP PROCEDURE IF EXISTS sp_registrar_hito_con_horario(VARCHAR, TEXT, NUMERIC, N
 DROP PROCEDURE IF EXISTS sp_crear_ruta_fija_inicial(VARCHAR, TEXT, VARCHAR, INTEGER, NUMERIC, NUMERIC, VARCHAR, VARCHAR, TIME, VARCHAR, INTEGER, BIGINT, VARCHAR) CASCADE;
 DROP PROCEDURE IF EXISTS sp_crear_ruta_dinamica_inicial(VARCHAR, TEXT, VARCHAR, INTEGER, NUMERIC, NUMERIC, VARCHAR, VARCHAR, VARCHAR, VARCHAR, BIGINT, VARCHAR) CASCADE;
 
--- Módulo C (Javier Bonilla)
-DROP FUNCTION IF EXISTS fn_validar_jerarquia_usuario_7a() CASCADE;
-DROP FUNCTION IF EXISTS fn_validar_transicion_credencial() CASCADE;
-DROP FUNCTION IF EXISTS fn_verificar_credencial_vigente(VARCHAR) CASCADE;
-DROP PROCEDURE IF EXISTS sp_registrar_visitante(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR) CASCADE;
-DROP PROCEDURE IF EXISTS sp_registrar_guia(VARCHAR, VARCHAR, VARCHAR, VARCHAR, SMALLINT, NUMERIC, VARCHAR) CASCADE;
-DROP PROCEDURE IF EXISTS sp_registrar_comercio(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, INTEGER, VARCHAR, VARCHAR, VARCHAR) CASCADE;
-DROP PROCEDURE IF EXISTS sp_registrar_institucion(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR) CASCADE;
-DROP PROCEDURE IF EXISTS sp_emitir_credencial(BIGINT, VARCHAR, TIMESTAMP, TIMESTAMP) CASCADE;
-DROP PROCEDURE IF EXISTS sp_revocar_credencial(BIGINT) CASCADE;
+-- Módulo C (Javier Bonilla): se eliminan por nombre todas las versiones
+-- (cualquier lista de parámetros) de las funciones y procedimientos del módulo.
+DO $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN
+        SELECT p.oid::regprocedure AS firma
+          FROM pg_proc p
+          JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public'
+           AND p.proname IN (
+               'fn_validar_jerarquia_usuario_7a', 'fn_validar_transicion_credencial',
+               'fn_verificar_credencial_vigente', 'sp_registrar_visitante', 'sp_registrar_guia',
+               'sp_registrar_comercio', 'sp_registrar_institucion', 'sp_emitir_credencial',
+               'sp_revocar_credencial', 'fn_hash_clave', 'fn_autenticar_actor', 'sp_cambiar_clave',
+               'sp_cambiar_estado_cuenta', 'fn_validar_guia_con_idioma', 'fn_servicios_en_ruta',
+               'fn_validar_emision_credencial', 'sp_cancelar_credencial', 'fn_verificar_credencial',
+               'fn_validar_canje_credencial', 'sp_canjear_credencial', 'sp_vencer_credenciales'
+           )
+    LOOP
+        EXECUTE format('DROP ROUTINE IF EXISTS %s CASCADE', r.firma);
+    END LOOP;
+END
+$$;
 
 -- Módulo D (Marian Reverol)
 DROP FUNCTION IF EXISTS fn_validar_prorroga_progresiva() CASCADE;

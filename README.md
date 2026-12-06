@@ -4,7 +4,7 @@ Repositorio oficial del proyecto **RutasVenezuela** (*Cátedra de Sistemas de Ba
 
 ## Equipo y Responsabilidad Modular
 * **Gabriel** *(Líder Técnico — Módulos A y B)*: Territorio, Hitos Patrimoniales, Realidad Aumentada 3D, Rutas 7A, Secuencias XOR, Paradas Multimodales y Red Vial (`19 tablas`, `RE-01` a `RE-15`, `3 SPs`, `2 Funciones`, `CC-01`..`CC-04`, `REP-01`).
-* **Javier Bonilla** *(Módulo C y Seguridad Total)*: Actores 7A (`USUARIO` + 4 subclases), Credenciales SHA-256, Servicios Comerciales y Seguridad RBAC (`7 tablas`, `RL-C01` a `RL-C05`, `6 SPs`, `1 Función`, `5 Roles / 5 Cuentas LOGIN`, `CC-05`..`CC-06`, `REP-02`, `REP-05`).
+* **Javier Bonilla** *(Módulo C y Seguridad Total)*: Actores 7A (`USUARIO` + 4 subclases, contraseñas bcrypt e inicio de sesión), Servicios Comerciales, Pases Digitales y Seguridad RBAC (`9 tablas`, `RL-C01` a `RL-C10`, `10 SPs`, `4 Funciones`, `6 Roles / 5 Cuentas LOGIN`, `CC-05`, `CC-06`, `CC-09`, `REP-02`, `REP-05`). Documentación: `docs/entrega_2/Documentacion_Tecnica_Modulo_C_Javier_Bonilla.md`.
 * **Marian Reverol** *(Módulo D)*: Experiencias Promocionales (clave compuesta `{titulo_exp, fecha_activacion}`), Incidencias XOR, Entidad Débil `PRORROGA` y Evaluaciones Antifraude (`4 tablas`, `RL-D01` a `RL-D05`, `2 SPs`, `1 Función`, `CC-07`..`CC-08`, `REP-03`, `REP-04`).
 
 ## Estructura del Repositorio (Arquitectura MVC)

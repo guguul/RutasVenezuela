@@ -4,174 +4,300 @@
 -- RESPONSABLE / AUTOR: Javier Bonilla (Módulo C)
 -- DESCRIPCIÓN:
 --   1. Funciones de negocio:
---      * fn_verificar_credencial_vigente (soporta CC-06)
+--      * fn_hash_clave (RL-C06 política de contraseñas, hash bcrypt)
+--      * fn_autenticar_actor (inicio de sesión por identificador + contraseña)
+--      * fn_servicios_en_ruta (CC-09, servicios a lo largo de una ruta)
+--      * fn_verificar_credencial (CC-06, autenticidad de un pase digital)
 --   2. Procedimientos Almacenados transaccionales (CRUD-05 y CRUD-06):
---      * sp_registrar_visitante (alta atómica Opción 7A)
---      * sp_emitir_credencial (emisión única RL-C01)
---      * sp_revocar_credencial (revocación segura)
+--      * sp_registrar_visitante / guia / comercio / institucion (alta atómica 7A)
+--      * sp_cambiar_clave y sp_cambiar_estado_cuenta (gestión de cuentas)
+--      * sp_emitir_credencial (emite el pase y genera su código)
+--      * sp_cancelar_credencial (cancela un pase antes de la visita)
+--      * sp_canjear_credencial (canje único por el validador asignado)
+--      * sp_vencer_credenciales (vence los pases no canjeados el día de la visita)
 --   3. Triggers PL/pgSQL:
 --      * RL-C05 / RE-20 (disyunción y totalidad 7A en USUARIO)
---      * RL-C01 / RE-16 (inmutabilidad y transición de credenciales)
+--      * RL-C07 (todo guía domina al menos un idioma, verificación diferida)
+--      * RL-C10 (condiciones para emitir un pase)
+--      * RL-C01 (ciclo de vida del pase y datos inmutables)
+--      * RL-C08 (canje el día de la visita y dentro del horario de atención)
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
--- FUNCIÓN DE NEGOCIO (CC-06): fn_verificar_credencial_vigente
--- Valida en tiempo real la autenticidad de un token SHA-256.
--- Autor: Javier Bonilla (Módulo C)
--- ----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION fn_verificar_credencial_vigente(
-    p_token_sha256 VARCHAR(64)
-)
-RETURNS TABLE (
-    id_credencial    BIGINT,
-    id_usuario       BIGINT,
-    email            VARCHAR(120),
-    tipo_usuario     VARCHAR(20),
-    es_valida        BOOLEAN,
-    estado_actual    VARCHAR(20),
-    fecha_expiracion TIMESTAMP
-)
-LANGUAGE plpgsql
-STABLE
-AS $$
-BEGIN
-    RETURN QUERY
-    SELECT c.id_credencial,
-           u.id_usuario,
-           u.email,
-           u.tipo_usuario,
-           (c.estado_credencial = 'Activa' AND c.fecha_expiracion > CURRENT_TIMESTAMP) AS es_valida,
-           c.estado_credencial,
-           c.fecha_expiracion
-      FROM CREDENCIAL_ACCESO c
-      JOIN USUARIO u ON u.id_usuario = c.id_usuario
-     WHERE c.token_hash_sha256 = p_token_sha256;
-END;
-$$;
-
--- ----------------------------------------------------------------------------
--- PROCEDIMIENTO ALMACENADO (CRUD-05): sp_registrar_visitante
--- Registra atómicamente un USUARIO y su subtipo VISITANTE (Opción 7A Navathe).
+-- PROCEDIMIENTOS DE ALTA ATÓMICA DE ACTORES (CRUD-05) — Opción 7A de Navathe
+-- Cada procedimiento inserta la superclase USUARIO y su subclase en la misma
+-- transacción (la totalidad 7A se verifica al COMMIT con un trigger diferido),
+-- guarda la contraseña como hash bcrypt y devuelve el id creado en el
+-- parámetro INOUT p_id_usuario.
+-- sp_registrar_visitante es SECURITY DEFINER porque el visitante se registra
+-- solo, antes de iniciar sesión (rol_anonimo), sin permisos sobre USUARIO.
+-- Guías, comercios e instituciones los registra el administrador.
 -- Autor: Javier Bonilla (Módulo C)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE sp_registrar_visitante(
-    p_email                VARCHAR(120),
-    p_telefono             VARCHAR(25),
-    p_cedula_pasaporte     VARCHAR(30),
-    p_nombre_completo      VARCHAR(120),
-    p_pais_origen          VARCHAR(60),
-    p_idioma_principal     VARCHAR(40),
-    p_grupo_sanguineo      VARCHAR(8),
-    p_accesibilidad_motriz VARCHAR(40)
+    p_email                   VARCHAR(120),
+    p_clave                   TEXT,
+    p_tipo_doc                VARCHAR(10),
+    p_num_doc                 VARCHAR(20),
+    p_nombres                 VARCHAR(60),
+    p_apellidos               VARCHAR(60),
+    p_pais_origen             VARCHAR(60),
+    p_idioma_nativo           VARCHAR(40),
+    p_telefono_emergencia     VARCHAR(20),
+    p_grupo_sanguineo         VARCHAR(3)  DEFAULT NULL,
+    p_necesidad_accesibilidad VARCHAR(80) DEFAULT 'Ninguna',
+    INOUT p_id_usuario        BIGINT      DEFAULT NULL
 )
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
-DECLARE
-    v_id_usuario BIGINT;
 BEGIN
-    INSERT INTO USUARIO (email, telefono, fecha_registro, tipo_usuario)
-    VALUES (p_email, p_telefono, CURRENT_DATE, 'Visitante')
-    RETURNING id_usuario INTO v_id_usuario;
+    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Visitante')
+    RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO VISITANTE (
-        id_usuario, cedula_pasaporte, nombre_completo, pais_origen,
-        idioma_principal, grupo_sanguineo, accesibilidad_motriz
+        id_usuario, tipo_doc, num_doc, nombres, apellidos, pais_origen,
+        idioma_nativo, telefono_emergencia, grupo_sanguineo, necesidad_accesibilidad
     ) VALUES (
-        v_id_usuario, p_cedula_pasaporte, p_nombre_completo, p_pais_origen,
-        p_idioma_principal, p_grupo_sanguineo, COALESCE(p_accesibilidad_motriz, 'Ninguna')
+        p_id_usuario, p_tipo_doc, UPPER(TRIM(p_num_doc)), TRIM(p_nombres), TRIM(p_apellidos), p_pais_origen,
+        p_idioma_nativo, p_telefono_emergencia, p_grupo_sanguineo,
+        COALESCE(NULLIF(TRIM(p_necesidad_accesibilidad), ''), 'Ninguna')
     );
 END;
 $$;
 
--- ----------------------------------------------------------------------------
--- PROCEDIMIENTOS ALMACENADOS (CRUD-05): Alta Atómica de Guía, Comercio e Institución
--- Completan las 4 subclases disyuntas y totales de USUARIO (Opción 7A).
--- Autor: Javier Bonilla (Módulo C)
--- ----------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE sp_registrar_guia(
-    p_email             VARCHAR(120),
-    p_telefono          VARCHAR(25),
-    p_nro_rtn           VARCHAR(30),
-    p_codigo_licencia   VARCHAR(40),
-    p_anos_experiencia  SMALLINT,
-    p_tarifa_horaria_bs NUMERIC(10,2),
-    p_zona_asignada     VARCHAR(100)
+    p_email                VARCHAR(120),
+    p_clave                TEXT,
+    p_nombre_completo      VARCHAR(120),
+    p_nro_rtn              VARCHAR(15),
+    p_cod_licencia         VARCHAR(25),
+    p_acreditacion_oficial VARCHAR(80),
+    p_anos_trayectoria     SMALLINT,
+    p_tarifa_horaria       NUMERIC(10,2),
+    p_zona_asignada        VARCHAR(100),
+    p_idiomas              TEXT[],
+    p_especialidades       TEXT[]  DEFAULT '{}',
+    INOUT p_id_usuario     BIGINT  DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
-DECLARE
-    v_id_usuario BIGINT;
 BEGIN
-    INSERT INTO USUARIO (email, telefono, fecha_registro, tipo_usuario)
-    VALUES (p_email, p_telefono, CURRENT_DATE, 'Guia')
-    RETURNING id_usuario INTO v_id_usuario;
+    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Guia')
+    RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO GUIA (
-        id_usuario, nro_rtn, codigo_licencia, anos_experiencia,
-        tarifa_horaria_bs, zona_asignada
+        id_usuario, nombre_completo, nro_rtn, cod_licencia, acreditacion_oficial,
+        anos_trayectoria, tarifa_horaria, zona_asignada
     ) VALUES (
-        v_id_usuario, p_nro_rtn, p_codigo_licencia, p_anos_experiencia,
-        p_tarifa_horaria_bs, p_zona_asignada
+        p_id_usuario, TRIM(p_nombre_completo), UPPER(TRIM(p_nro_rtn)), UPPER(TRIM(p_cod_licencia)),
+        p_acreditacion_oficial, p_anos_trayectoria, p_tarifa_horaria, p_zona_asignada
     );
+
+    -- Atributos multivaluados (Paso 6): una fila por idioma y por especialidad
+    INSERT INTO GUIA_IDIOMA (id_usuario, idioma)
+    SELECT DISTINCT p_id_usuario, TRIM(x)
+      FROM UNNEST(COALESCE(p_idiomas, '{}')) AS x
+     WHERE TRIM(x) <> '';
+
+    INSERT INTO GUIA_ESPECIALIDAD (id_usuario, especialidad)
+    SELECT DISTINCT p_id_usuario, TRIM(x)
+      FROM UNNEST(COALESCE(p_especialidades, '{}')) AS x
+     WHERE TRIM(x) <> '';
 END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_registrar_comercio(
-    p_email               VARCHAR(120),
-    p_telefono            VARCHAR(25),
-    p_rif_comercio        VARCHAR(20),
-    p_razon_social        VARCHAR(150),
-    p_categoria_comercial VARCHAR(60),
-    p_aforo_maximo        INTEGER,
-    p_permiso_sanitario   VARCHAR(50),
-    p_horario_operativo   VARCHAR(80),
-    p_cuenta_bancaria     VARCHAR(24)
+    p_email                 VARCHAR(120),
+    p_clave                 TEXT,
+    p_rif_comercio          VARCHAR(12),
+    p_razon_social          VARCHAR(150),
+    p_categoria_comercial   VARCHAR(30),
+    p_aforo_max             INTEGER,
+    p_num_permiso_sanitario VARCHAR(30),
+    p_hora_apertura         TIME,
+    p_hora_cierre           TIME,
+    p_cod_estado            VARCHAR(4),
+    p_nombre_mun            VARCHAR(80),
+    p_nombre_par            VARCHAR(80),
+    p_cuenta_bancaria       VARCHAR(20) DEFAULT NULL,
+    INOUT p_id_usuario      BIGINT      DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
-DECLARE
-    v_id_usuario BIGINT;
 BEGIN
-    INSERT INTO USUARIO (email, telefono, fecha_registro, tipo_usuario)
-    VALUES (p_email, p_telefono, CURRENT_DATE, 'Comercio')
-    RETURNING id_usuario INTO v_id_usuario;
+    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Comercio')
+    RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO COMERCIO_ALIADO (
-        id_usuario, rif_comercio, razon_social, categoria_comercial,
-        aforo_maximo, permiso_sanitario, horario_operativo, cuenta_bancaria
+        id_usuario, rif_comercio, razon_social, categoria_comercial, aforo_max,
+        num_permiso_sanitario, hora_apertura, hora_cierre, cuenta_bancaria,
+        cod_estado, nombre_mun, nombre_par
     ) VALUES (
-        v_id_usuario, p_rif_comercio, p_razon_social, p_categoria_comercial,
-        p_aforo_maximo, p_permiso_sanitario, p_horario_operativo, p_cuenta_bancaria
+        p_id_usuario, UPPER(TRIM(p_rif_comercio)), TRIM(p_razon_social), p_categoria_comercial, p_aforo_max,
+        p_num_permiso_sanitario, p_hora_apertura, p_hora_cierre, NULLIF(TRIM(p_cuenta_bancaria), ''),
+        p_cod_estado, p_nombre_mun, p_nombre_par
     );
 END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_registrar_institucion(
-    p_email               VARCHAR(120),
-    p_telefono            VARCHAR(25),
-    p_rif_institucional   VARCHAR(20),
-    p_denominacion_ente   VARCHAR(150),
-    p_nivel_territorial   VARCHAR(40),
-    p_funcionario_enlace  VARCHAR(120),
-    p_cargo_funcionario   VARCHAR(80),
-    p_gaceta_decreto      VARCHAR(80)
+    p_email                VARCHAR(120),
+    p_clave                TEXT,
+    p_rif_institucion      VARCHAR(12),
+    p_denominacion_oficial VARCHAR(150),
+    p_nivel_competencia    VARCHAR(12),
+    p_funcionario_enlace   VARCHAR(120),
+    p_decreto_adscripcion  VARCHAR(80),
+    INOUT p_id_usuario     BIGINT DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
-DECLARE
-    v_id_usuario BIGINT;
 BEGIN
-    INSERT INTO USUARIO (email, telefono, fecha_registro, tipo_usuario)
-    VALUES (p_email, p_telefono, CURRENT_DATE, 'Institucion')
-    RETURNING id_usuario INTO v_id_usuario;
+    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Institucion')
+    RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO INSTITUCION (
-        id_usuario, rif_institucional, denominacion_ente, nivel_territorial,
-        funcionario_enlace, cargo_funcionario, gaceta_decreto
+        id_usuario, rif_institucion, denominacion_oficial, nivel_competencia,
+        funcionario_enlace, decreto_adscripcion
     ) VALUES (
-        v_id_usuario, p_rif_institucional, p_denominacion_ente, p_nivel_territorial,
-        p_funcionario_enlace, p_cargo_funcionario, p_gaceta_decreto
+        p_id_usuario, UPPER(TRIM(p_rif_institucion)), TRIM(p_denominacion_oficial), p_nivel_competencia,
+        p_funcionario_enlace, p_decreto_adscripcion
     );
+END;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- AUTENTICACIÓN DE ACTORES (enunciado: "cada actor del sistema se autenticará
+-- mediante la combinación de su identificador y una contraseña")
+-- Autor: Javier Bonilla (Módulo C)
+-- ----------------------------------------------------------------------------
+
+-- RL-C06: Política de contraseñas. Exige al menos 8 caracteres con letras y
+-- números y devuelve el hash bcrypt que se guarda en USUARIO.clave_hash.
+CREATE OR REPLACE FUNCTION fn_hash_clave(p_clave TEXT)
+RETURNS TEXT
+LANGUAGE plpgsql
+VOLATILE
+AS $$
+BEGIN
+    IF p_clave IS NULL OR LENGTH(p_clave) < 8
+       OR p_clave !~ '[A-Za-z]' OR p_clave !~ '[0-9]' THEN
+        RAISE EXCEPTION 'RL-C06: La contraseña debe tener al menos 8 caracteres e incluir letras y números.'
+            USING ERRCODE = 'P0001';
+    END IF;
+    RETURN crypt(p_clave, gen_salt('bf', 8));
+END;
+$$;
+
+-- Verifica identificador + contraseña según el tipo de actor y devuelve el rol
+-- de base de datos con el que la aplicación debe operar (SET LOCAL ROLE).
+--   * Visitante  : p_identificador = número de documento, p_identificador2 = tipo (Cedula/Pasaporte)
+--   * Guia       : p_identificador = RTN, p_identificador2 = código de licencia
+--   * Comercio   : p_identificador = RIF jurídico
+--   * Institucion: p_identificador = RIF gubernamental
+-- SECURITY DEFINER: se ejecuta con los privilegios del dueño, así ningún rol de
+-- negocio necesita leer clave_hash. Si los datos no coinciden o la cuenta no
+-- está activa, no devuelve filas (no revela cuál dato falló).
+CREATE OR REPLACE FUNCTION fn_autenticar_actor(
+    p_tipo_actor     VARCHAR(12),
+    p_identificador  VARCHAR(25),
+    p_identificador2 VARCHAR(25),
+    p_clave          TEXT
+)
+RETURNS TABLE (
+    id_usuario     BIGINT,
+    tipo_usuario   VARCHAR(12),
+    nombre_mostrar VARCHAR(150),
+    email          VARCHAR(120),
+    rol_bd         TEXT
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_ident  VARCHAR(25) := UPPER(TRIM(COALESCE(p_identificador, '')));
+    v_ident2 VARCHAR(25) := UPPER(TRIM(COALESCE(p_identificador2, '')));
+BEGIN
+    RETURN QUERY
+    SELECT u.id_usuario,
+           u.tipo_usuario,
+           COALESCE(v.nombre_completo, g.nombre_completo, ca.razon_social, i.denominacion_oficial)::VARCHAR(150),
+           u.email,
+           CASE u.tipo_usuario
+               WHEN 'Visitante'   THEN 'rol_visitante'
+               WHEN 'Guia'        THEN 'rol_guia'
+               WHEN 'Comercio'    THEN 'rol_comercio'
+               ELSE 'rol_institucion'
+           END
+      FROM USUARIO u
+      LEFT JOIN VISITANTE v        ON v.id_usuario = u.id_usuario
+      LEFT JOIN GUIA g             ON g.id_usuario = u.id_usuario
+      LEFT JOIN COMERCIO_ALIADO ca ON ca.id_usuario = u.id_usuario
+      LEFT JOIN INSTITUCION i      ON i.id_usuario = u.id_usuario
+     WHERE u.tipo_usuario = p_tipo_actor
+       AND u.estado_cuenta = 'Activa'
+       AND u.clave_hash = crypt(p_clave, u.clave_hash)
+       AND CASE p_tipo_actor
+               WHEN 'Visitante'   THEN v.num_doc = v_ident AND UPPER(v.tipo_doc) = COALESCE(NULLIF(v_ident2, ''), 'CEDULA')
+               WHEN 'Guia'        THEN g.nro_rtn = v_ident AND g.cod_licencia = v_ident2
+               WHEN 'Comercio'    THEN ca.rif_comercio = v_ident
+               WHEN 'Institucion' THEN i.rif_institucion = v_ident
+               ELSE FALSE
+           END;
+END;
+$$;
+
+-- Cambio de contraseña por el propio actor: verifica la clave actual antes de
+-- guardar el nuevo hash (también SECURITY DEFINER por la misma razón).
+CREATE OR REPLACE PROCEDURE sp_cambiar_clave(
+    p_id_usuario   BIGINT,
+    p_clave_actual TEXT,
+    p_clave_nueva  TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM USUARIO
+         WHERE id_usuario = p_id_usuario
+           AND clave_hash = crypt(p_clave_actual, clave_hash)
+    ) THEN
+        RAISE EXCEPTION 'RL-C06: La contraseña actual no es correcta.'
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    UPDATE USUARIO
+       SET clave_hash = fn_hash_clave(p_clave_nueva)
+     WHERE id_usuario = p_id_usuario;
+END;
+$$;
+
+-- Baja lógica o suspensión de una cuenta (no borra historial de credenciales).
+CREATE OR REPLACE PROCEDURE sp_cambiar_estado_cuenta(
+    p_id_usuario BIGINT,
+    p_estado     VARCHAR(12)
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE USUARIO
+       SET estado_cuenta = p_estado
+     WHERE id_usuario = p_id_usuario;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No existe el usuario id=%.', p_id_usuario
+            USING ERRCODE = 'P0001';
+    END IF;
 END;
 $$;
 
@@ -182,6 +308,11 @@ $$;
 CREATE OR REPLACE FUNCTION fn_validar_jerarquia_usuario_7a()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+-- SECURITY DEFINER: la totalidad se revisa al COMMIT (trigger diferido) con el
+-- rol de quien hizo la operación. Un visitante que se registra solo opera con
+-- rol_anonimo, que no lee USUARIO ni las subclases.
+SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_id_usuario BIGINT;
@@ -291,26 +422,225 @@ CREATE CONSTRAINT TRIGGER trg_rlc05_totalidad_inst_del
     FOR EACH ROW EXECUTE FUNCTION fn_validar_jerarquia_usuario_7a();
 
 -- ----------------------------------------------------------------------------
--- RL-C01 / RE-16 & Seguridad de Credenciales: Transición irreversible
+-- RL-C07: Todo guía domina al menos un idioma (participación total del
+-- atributo multivaluado idiomas_dominados). Se verifica al COMMIT con
+-- CONSTRAINT TRIGGER diferido, para permitir insertar el guía y luego sus
+-- idiomas dentro de la misma transacción.
 -- Autor: Javier Bonilla (Módulo C)
 -- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION fn_validar_guia_con_idioma()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_id_usuario BIGINT;
+BEGIN
+    v_id_usuario := CASE WHEN TG_TABLE_NAME = 'guia' THEN NEW.id_usuario ELSE OLD.id_usuario END;
+
+    -- Si el guía fue eliminado por completo no queda nada que validar
+    IF NOT EXISTS (SELECT 1 FROM GUIA WHERE id_usuario = v_id_usuario) THEN
+        RETURN NULL;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM GUIA_IDIOMA WHERE id_usuario = v_id_usuario) THEN
+        RAISE EXCEPTION 'RL-C07: El guía id=% debe dominar al menos un idioma (GUIA_IDIOMA).', v_id_usuario
+            USING ERRCODE = 'P0001';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER trg_rlc07_guia_idioma_alta
+    AFTER INSERT ON GUIA
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION fn_validar_guia_con_idioma();
+
+CREATE CONSTRAINT TRIGGER trg_rlc07_guia_idioma_baja
+    AFTER DELETE OR UPDATE OF id_usuario ON GUIA_IDIOMA
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION fn_validar_guia_con_idioma();
+
+-- ----------------------------------------------------------------------------
+-- CC-09: Servicios de una tipología disponibles a lo largo de una ruta
+-- (consulta 3 del enunciado). Un servicio está "en la ruta" cuando su comercio
+-- se localiza (SE_LOCALIZA_EN) en la parroquia de un hito de la secuencia.
+-- El tiempo estimado de llegada a una escala es la suma de tiempo_escala de
+-- las escalas anteriores; desde la posición actual se resta lo ya recorrido.
+-- SECURITY DEFINER: los roles de negocio no leen USUARIO, y solo se muestran
+-- comercios con cuenta activa.
+-- Autor: Javier Bonilla (Módulo C)
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION fn_servicios_en_ruta(
+    p_id_ruta         BIGINT,
+    p_tipologia       VARCHAR DEFAULT NULL,
+    p_desde_secuencia INTEGER DEFAULT 1
+)
+RETURNS TABLE (
+    codigo_servicio        VARCHAR,
+    nombre_servicio        VARCHAR,
+    tipologia_servicio     VARCHAR,
+    razon_social           VARCHAR,
+    parroquia              TEXT,
+    num_secuencia          INTEGER,
+    hito_cercano           VARCHAR,
+    minutos_desde_inicio   INTEGER,
+    minutos_desde_posicion INTEGER,
+    horario_atencion       TEXT,
+    precio_referencial_bs  NUMERIC
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_minutos_posicion INTEGER;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM RUTA r WHERE r.id_ruta = p_id_ruta) THEN
+        RAISE EXCEPTION 'CC-09: La ruta id=% no existe.', p_id_ruta
+            USING ERRCODE = 'P0001';
+    END IF;
+    IF p_desde_secuencia IS NULL OR p_desde_secuencia < 1 THEN
+        RAISE EXCEPTION 'CC-09: La posición actual debe ser una escala de la ruta (1 o más).'
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT COALESCE(SUM(sr.tiempo_escala), 0)::INTEGER
+      INTO v_minutos_posicion
+      FROM SECUENCIA_RUTA sr
+     WHERE sr.id_ruta = p_id_ruta
+       AND sr.num_secuencia < p_desde_secuencia;
+
+    RETURN QUERY
+    WITH escalas AS (
+        -- Minutos acumulados al llegar a cada escala: suma de las anteriores.
+        SELECT sr.num_secuencia AS escala,
+               sr.id_hito,
+               (SELECT COALESCE(SUM(ant.tiempo_escala), 0)
+                  FROM SECUENCIA_RUTA ant
+                 WHERE ant.id_ruta = sr.id_ruta
+                   AND ant.num_secuencia < sr.num_secuencia)::INTEGER AS min_acumulados
+          FROM SECUENCIA_RUTA sr
+         WHERE sr.id_ruta = p_id_ruta
+           AND sr.num_secuencia >= p_desde_secuencia
+    ),
+    escala_del_comercio AS (
+        -- Si el comercio está en la parroquia de varias escalas, cuenta la primera.
+        SELECT ca.id_usuario AS id_comercio, MIN(e.escala) AS escala
+          FROM escalas e
+          JOIN HITO h ON h.id_hito = e.id_hito
+          JOIN COMERCIO_ALIADO ca
+            ON ca.cod_estado = h.cod_estado
+           AND ca.nombre_mun = h.nombre_mun
+           AND ca.nombre_par = h.nombre_par
+         GROUP BY ca.id_usuario
+    )
+    SELECT sc.codigo_servicio, sc.nombre_servicio, sc.tipologia_servicio, ca.razon_social,
+           ca.nombre_par || ' (' || ca.nombre_mun || ', ' || ca.cod_estado || ')',
+           e.escala, h.nombre, e.min_acumulados, e.min_acumulados - v_minutos_posicion,
+           TO_CHAR(ca.hora_apertura, 'HH24:MI') || ' - ' || TO_CHAR(ca.hora_cierre, 'HH24:MI'),
+           sc.precio_referencial_bs
+      FROM escala_del_comercio ec
+      JOIN escalas e             ON e.escala = ec.escala
+      JOIN HITO h                ON h.id_hito = e.id_hito
+      JOIN COMERCIO_ALIADO ca    ON ca.id_usuario = ec.id_comercio
+      JOIN USUARIO u             ON u.id_usuario = ca.id_usuario AND u.estado_cuenta = 'Activa'
+      JOIN SERVICIO_COMERCIAL sc ON sc.id_usuario_comercio = ca.id_usuario
+     WHERE p_tipologia IS NULL OR sc.tipologia_servicio = p_tipologia
+     ORDER BY e.min_acumulados, sc.precio_referencial_bs;
+END;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- CREDENCIAL DE ACCESO: pase digital (CRUD-06 y consulta 7 del enunciado)
+-- Autor: Javier Bonilla (Módulo C)
+-- ----------------------------------------------------------------------------
+
+-- RL-C10: Solo se emite un pase a un visitante con la cuenta activa, para un
+-- hito de pago que esté operativo, y con un validador (comercio o guía) activo.
+-- Los hitos de libre acceso no necesitan pase.
+CREATE OR REPLACE FUNCTION fn_validar_emision_credencial()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_libre_acceso BOOLEAN;
+    v_estado_op    VARCHAR(25);
+    v_validador    BIGINT := COALESCE(NEW.id_usuario_comercio, NEW.id_usuario_guia);
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM USUARIO
+         WHERE id_usuario = NEW.id_usuario AND estado_cuenta = 'Activa'
+    ) THEN
+        RAISE EXCEPTION 'RL-C10: El visitante id=% no existe o no tiene la cuenta activa.', NEW.id_usuario
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF NEW.id_hito IS NOT NULL THEN
+        SELECT es_libre_acceso, estado_op INTO v_libre_acceso, v_estado_op
+          FROM HITO
+         WHERE id_hito = NEW.id_hito;
+
+        IF v_libre_acceso THEN
+            RAISE EXCEPTION 'RL-C10: El hito id=% es de libre acceso y no requiere pase.', NEW.id_hito
+                USING ERRCODE = 'P0001';
+        END IF;
+
+        IF v_estado_op <> 'Operativo' THEN
+            RAISE EXCEPTION 'RL-C10: El hito id=% no está operativo (estado "%").', NEW.id_hito, v_estado_op
+                USING ERRCODE = 'P0001';
+        END IF;
+    END IF;
+
+    -- Si falta el validador, lo rechaza el CHECK de RL-C09.
+    IF v_validador IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM USUARIO
+         WHERE id_usuario = v_validador AND estado_cuenta = 'Activa'
+    ) THEN
+        RAISE EXCEPTION 'RL-C10: El validador id=% no existe o no tiene la cuenta activa.', v_validador
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_rlc10_emision_credencial
+    BEFORE INSERT ON CREDENCIAL_ACCESO
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_validar_emision_credencial();
+
+-- RL-C01: Ciclo de vida del pase. Nace "Emitida" y pasa una sola vez a
+-- "Canjeada", "Cancelada" o "Vencida", que son estados finales. Lo que se
+-- compró (visitante, reserva, validador, visita, monto y beneficiarios) no se
+-- modifica: si cambia algo, se cancela y se emite otro pase.
 CREATE OR REPLACE FUNCTION fn_validar_transicion_credencial()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    IF TG_OP = 'UPDATE' THEN
-        IF OLD.estado_credencial IN ('Revocada', 'Vencida')
-           AND NEW.estado_credencial = 'Activa' THEN
-            RAISE EXCEPTION 'RL-C01: Una credencial en estado "%" no puede reactivarse; emita un nuevo token SHA-256.',
-                OLD.estado_credencial
-                USING ERRCODE = 'P0001';
-        END IF;
+    IF (NEW.codigo_verificacion, NEW.id_usuario, NEW.fecha_emision, NEW.fecha_hora_visita,
+        NEW.monto_abonado, NEW.nro_beneficiarios, NEW.id_hito, NEW.codigo_servicio,
+        NEW.id_usuario_comercio, NEW.id_usuario_guia)
+       IS DISTINCT FROM
+       (OLD.codigo_verificacion, OLD.id_usuario, OLD.fecha_emision, OLD.fecha_hora_visita,
+        OLD.monto_abonado, OLD.nro_beneficiarios, OLD.id_hito, OLD.codigo_servicio,
+        OLD.id_usuario_comercio, OLD.id_usuario_guia) THEN
+        RAISE EXCEPTION 'RL-C01: Los datos de un pase emitido no se modifican; cancélelo y emita uno nuevo.'
+            USING ERRCODE = 'P0001';
+    END IF;
 
-        IF OLD.token_hash_sha256 <> NEW.token_hash_sha256 THEN
-            RAISE EXCEPTION 'Seguridad Criptográfica: El hash SHA-256 de una credencial emitida es inmutable.'
-                USING ERRCODE = 'P0001';
-        END IF;
+    IF NEW.estado_credencial <> OLD.estado_credencial
+       AND OLD.estado_credencial <> 'Emitida' THEN
+        RAISE EXCEPTION 'RL-C01: El pase % está "%" (estado final) y no puede pasar a "%".',
+            OLD.codigo_verificacion, OLD.estado_credencial, NEW.estado_credencial
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF NEW.fecha_hora_canje IS DISTINCT FROM OLD.fecha_hora_canje
+       AND NOT (OLD.estado_credencial = 'Emitida' AND NEW.estado_credencial = 'Canjeada') THEN
+        RAISE EXCEPTION 'RL-C01: La fecha de canje solo se registra al canjear el pase.'
+            USING ERRCODE = 'P0001';
     END IF;
 
     RETURN NEW;
@@ -322,59 +652,271 @@ CREATE TRIGGER trg_rlc01_transicion_credencial
     FOR EACH ROW
     EXECUTE FUNCTION fn_validar_transicion_credencial();
 
--- ----------------------------------------------------------------------------
--- PROCEDIMIENTOS ALMACENADOS DE CREDENCIALES (CRUD-06):
---   * sp_emitir_credencial
---   * sp_revocar_credencial
--- Autor: Javier Bonilla (Módulo C)
--- ----------------------------------------------------------------------------
-CREATE OR REPLACE PROCEDURE sp_emitir_credencial(
-    p_id_usuario      BIGINT,
-    p_token_sha256    VARCHAR(64),
-    p_fecha_emision   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    p_fecha_expira    TIMESTAMP DEFAULT (CURRENT_TIMESTAMP + INTERVAL '30 days')
-)
+-- RL-C08: Un pase se canjea el mismo día de la visita y dentro del horario de
+-- atención: el de HITO_HORARIOS_VISITA para ese día de la semana si reserva un
+-- hito, o el del comercio que ofrece el servicio. Se revisa en cada fila que
+-- queda "Canjeada", también si alguien la actualiza sin sp_canjear_credencial.
+CREATE OR REPLACE FUNCTION fn_validar_canje_credencial()
+RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
+DECLARE
+    v_dia  VARCHAR(10);
+    v_hora TIME;
 BEGIN
-    UPDATE CREDENCIAL_ACCESO
-       SET estado_credencial = 'Revocada'
-     WHERE id_usuario = p_id_usuario
-       AND estado_credencial = 'Activa';
+    -- Sin fecha de canje lo rechaza el CHECK chk_credencial_canje.
+    IF NEW.fecha_hora_canje IS NULL THEN
+        RETURN NEW;
+    END IF;
+
+    v_hora := NEW.fecha_hora_canje::TIME;
+
+    IF NEW.fecha_hora_canje::DATE <> NEW.fecha_hora_visita::DATE THEN
+        RAISE EXCEPTION 'RL-C08: El pase % es para el %; no se canjea el %.',
+            NEW.codigo_verificacion, NEW.fecha_hora_visita::DATE, NEW.fecha_hora_canje::DATE
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF NEW.id_hito IS NOT NULL THEN
+        -- ISODOW: 1 = lunes ... 7 = domingo (no depende del idioma del servidor).
+        v_dia := (ARRAY['Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado', 'Domingo'])
+                 [EXTRACT(ISODOW FROM NEW.fecha_hora_canje)::INTEGER];
+
+        IF NOT EXISTS (
+            SELECT 1 FROM HITO_HORARIOS_VISITA hv
+             WHERE hv.id_hito = NEW.id_hito
+               AND hv.dia_semana = v_dia
+               AND v_hora BETWEEN hv.hora_apertura AND hv.hora_cierre
+        ) THEN
+            RAISE EXCEPTION 'RL-C08: El hito id=% no atiende el % a las %.', NEW.id_hito, v_dia, v_hora
+                USING ERRCODE = 'P0001';
+        END IF;
+    ELSIF NOT EXISTS (
+        SELECT 1 FROM COMERCIO_ALIADO ca
+         WHERE ca.id_usuario = NEW.id_usuario_comercio
+           AND v_hora BETWEEN ca.hora_apertura AND ca.hora_cierre
+    ) THEN
+        RAISE EXCEPTION 'RL-C08: El comercio id=% no atiende a las %.', NEW.id_usuario_comercio, v_hora
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_rlc08_canje_en_horario
+    BEFORE INSERT OR UPDATE OF estado_credencial, fecha_hora_canje ON CREDENCIAL_ACCESO
+    FOR EACH ROW
+    WHEN (NEW.estado_credencial = 'Canjeada')
+    EXECUTE FUNCTION fn_validar_canje_credencial();
+
+-- Emite un pase y devuelve su código de verificación en p_codigo.
+-- Reserva un hito (p_id_hito) o un servicio (p_codigo_servicio). Si es un
+-- servicio y no se indica validador, lo valida el comercio que lo ofrece.
+-- El código es 'RV-' más 8 caracteres hexadecimales aleatorios (pgcrypto).
+-- Los pases solo se escriben con estos procedimientos SECURITY DEFINER: ningún
+-- rol de negocio tiene INSERT ni UPDATE directo sobre CREDENCIAL_ACCESO.
+CREATE OR REPLACE PROCEDURE sp_emitir_credencial(
+    p_id_visitante          BIGINT,
+    p_fecha_hora_visita     TIMESTAMP,
+    p_monto_abonado         NUMERIC(12,2),
+    p_nro_beneficiarios     INTEGER     DEFAULT 1,
+    p_id_hito               BIGINT      DEFAULT NULL,
+    p_codigo_servicio       VARCHAR(8)  DEFAULT NULL,
+    p_id_comercio_validador BIGINT      DEFAULT NULL,
+    p_id_guia_validador     BIGINT      DEFAULT NULL,
+    INOUT p_codigo          VARCHAR(11) DEFAULT NULL
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_servicio VARCHAR(8) := UPPER(TRIM(p_codigo_servicio));
+    v_comercio BIGINT     := p_id_comercio_validador;
+BEGIN
+    IF v_servicio IS NOT NULL AND v_comercio IS NULL AND p_id_guia_validador IS NULL THEN
+        SELECT sc.id_usuario_comercio INTO v_comercio
+          FROM SERVICIO_COMERCIAL sc
+         WHERE sc.codigo_servicio = v_servicio;
+    END IF;
+
+    LOOP
+        p_codigo := 'RV-' || UPPER(encode(gen_random_bytes(4), 'hex'));
+        EXIT WHEN NOT EXISTS (
+            SELECT 1 FROM CREDENCIAL_ACCESO c WHERE c.codigo_verificacion = p_codigo
+        );
+    END LOOP;
 
     INSERT INTO CREDENCIAL_ACCESO (
-        id_usuario, token_hash_sha256, fecha_emision, fecha_expiracion, estado_credencial
+        codigo_verificacion, id_usuario, fecha_hora_visita, monto_abonado, nro_beneficiarios,
+        estado_credencial, id_hito, codigo_servicio, id_usuario_comercio, id_usuario_guia
     ) VALUES (
-        p_id_usuario, p_token_sha256, p_fecha_emision, p_fecha_expira, 'Activa'
+        p_codigo, p_id_visitante, p_fecha_hora_visita, p_monto_abonado, p_nro_beneficiarios,
+        'Emitida', p_id_hito, v_servicio, v_comercio, p_id_guia_validador
     );
 END;
 $$;
 
-CREATE OR REPLACE PROCEDURE sp_revocar_credencial(
-    p_id_credencial BIGINT
+-- Cancela un pase que sigue "Emitida" antes de su hora de visita (RL-C01).
+CREATE OR REPLACE PROCEDURE sp_cancelar_credencial(
+    p_codigo VARCHAR(11)
 )
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_estado VARCHAR(20);
+    v_codigo VARCHAR(11) := UPPER(TRIM(p_codigo));
+    v_estado VARCHAR(10);
+    v_visita TIMESTAMP;
 BEGIN
-    SELECT estado_credencial INTO v_estado
-      FROM CREDENCIAL_ACCESO
-     WHERE id_credencial = p_id_credencial
+    SELECT c.estado_credencial, c.fecha_hora_visita INTO v_estado, v_visita
+      FROM CREDENCIAL_ACCESO c
+     WHERE c.codigo_verificacion = v_codigo
        FOR UPDATE;
 
-    IF v_estado IS NULL THEN
-        RAISE EXCEPTION 'Credencial id=% no encontrada.', p_id_credencial
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No existe el pase %.', v_codigo
             USING ERRCODE = 'P0001';
     END IF;
 
-    IF v_estado <> 'Activa' THEN
-        RAISE EXCEPTION 'Solo puede revocarse una credencial "Activa" (estado actual="%").', v_estado
+    IF v_estado <> 'Emitida' THEN
+        RAISE EXCEPTION 'RL-C01: Solo se cancela un pase "Emitida" (el pase % está "%").', v_codigo, v_estado
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF v_visita <= LOCALTIMESTAMP THEN
+        RAISE EXCEPTION 'RL-C01: El pase % ya llegó a su hora de visita y no puede cancelarse.', v_codigo
             USING ERRCODE = 'P0001';
     END IF;
 
     UPDATE CREDENCIAL_ACCESO
-       SET estado_credencial = 'Revocada'
-     WHERE id_credencial = p_id_credencial;
+       SET estado_credencial = 'Cancelada'
+     WHERE codigo_verificacion = v_codigo;
+END;
+$$;
+
+-- Canjea un pase en el punto de acceso (RL-C08): solo si sigue "Emitida" (canje
+-- único) y solo lo hace su validador asignado. p_fecha_hora_canje permite
+-- registrar la hora real del canje si el validador lo sincroniza más tarde,
+-- pero nunca una hora futura. El día y el horario los valida el trigger RL-C08.
+-- FOR UPDATE bloquea la fila: si dos validadores canjean a la vez, el segundo
+-- espera y luego ve el pase "Canjeada".
+CREATE OR REPLACE PROCEDURE sp_canjear_credencial(
+    p_codigo           VARCHAR(11),
+    p_id_validador     BIGINT,
+    p_fecha_hora_canje TIMESTAMP DEFAULT LOCALTIMESTAMP
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_codigo    VARCHAR(11) := UPPER(TRIM(p_codigo));
+    v_estado    VARCHAR(10);
+    v_validador BIGINT;
+BEGIN
+    SELECT c.estado_credencial, COALESCE(c.id_usuario_comercio, c.id_usuario_guia)
+      INTO v_estado, v_validador
+      FROM CREDENCIAL_ACCESO c
+     WHERE c.codigo_verificacion = v_codigo
+       FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No existe el pase %.', v_codigo
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF v_estado <> 'Emitida' THEN
+        RAISE EXCEPTION 'RL-C08: El pase % no puede canjearse porque está "%".', v_codigo, v_estado
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF p_id_validador IS DISTINCT FROM v_validador THEN
+        RAISE EXCEPTION 'RL-C08: El pase % solo lo canjea el comercio o guía asignado.', v_codigo
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF p_fecha_hora_canje > LOCALTIMESTAMP THEN
+        RAISE EXCEPTION 'RL-C08: No se registra un canje con hora futura (%).', p_fecha_hora_canje
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    UPDATE CREDENCIAL_ACCESO
+       SET estado_credencial = 'Canjeada',
+           fecha_hora_canje  = p_fecha_hora_canje
+     WHERE codigo_verificacion = v_codigo;
+END;
+$$;
+
+-- Consulta 7 del enunciado (CC-06): verifica en tiempo real la autenticidad
+-- de un pase a partir de su código. Devuelve el titular, lo reservado y quién
+-- lo valida; "vigente" indica si todavía puede usarse. Un código inexistente
+-- no devuelve filas. SECURITY DEFINER: el comercio o el guía que valida ve el
+-- nombre y el documento del titular sin tener acceso a la tabla VISITANTE.
+CREATE OR REPLACE FUNCTION fn_verificar_credencial(
+    p_codigo VARCHAR
+)
+RETURNS TABLE (
+    codigo_verificacion VARCHAR(11),
+    visitante           VARCHAR(121),
+    documento           TEXT,
+    tipo_reserva        TEXT,
+    reserva             VARCHAR(120),
+    validador           VARCHAR(150),
+    fecha_hora_visita   TIMESTAMP,
+    nro_beneficiarios   SMALLINT,
+    monto_abonado       NUMERIC(12,2),
+    estado_credencial   VARCHAR(10),
+    vigente             BOOLEAN
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    RETURN QUERY
+    SELECT c.codigo_verificacion,
+           v.nombre_completo,
+           v.tipo_doc || ' ' || v.num_doc,
+           CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Servicio' END,
+           COALESCE(h.nombre, sc.nombre_servicio)::VARCHAR(120),
+           COALESCE(ca.razon_social, g.nombre_completo)::VARCHAR(150),
+           c.fecha_hora_visita,
+           c.nro_beneficiarios,
+           c.monto_abonado,
+           c.estado_credencial,
+           (c.estado_credencial = 'Emitida' AND c.fecha_hora_visita::DATE >= CURRENT_DATE)
+      FROM CREDENCIAL_ACCESO c
+      JOIN VISITANTE v                ON v.id_usuario = c.id_usuario
+      LEFT JOIN HITO h                ON h.id_hito = c.id_hito
+      LEFT JOIN SERVICIO_COMERCIAL sc ON sc.codigo_servicio = c.codigo_servicio
+      LEFT JOIN COMERCIO_ALIADO ca    ON ca.id_usuario = c.id_usuario_comercio
+      LEFT JOIN GUIA g                ON g.id_usuario = c.id_usuario_guia
+     WHERE c.codigo_verificacion = UPPER(TRIM(p_codigo));
+END;
+$$;
+
+-- Vencimiento de pases (RL-C01): un pase que sigue "Emitida" cuando ya terminó
+-- el día de su visita pasa a "Vencida", porque RL-C08 solo permite canjearlo
+-- ese día. Devuelve en p_vencidas cuántos pases venció. Es idempotente: si se
+-- corre dos veces el mismo día, la segunda no vence nada. Se ejecuta una vez
+-- al día desde la aplicación (este servidor no tiene pg_cron).
+-- La condición compara con la medianoche de hoy para aprovechar el índice
+-- idx_credencial_visita (estado_credencial, fecha_hora_visita).
+CREATE OR REPLACE PROCEDURE sp_vencer_credenciales(
+    INOUT p_vencidas INTEGER DEFAULT NULL
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE CREDENCIAL_ACCESO
+       SET estado_credencial = 'Vencida'
+     WHERE estado_credencial = 'Emitida'
+       AND fecha_hora_visita < CURRENT_DATE::TIMESTAMP;
+
+    GET DIAGNOSTICS p_vencidas = ROW_COUNT;
 END;
 $$;

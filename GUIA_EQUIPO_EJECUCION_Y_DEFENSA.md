@@ -66,9 +66,9 @@ Esto es exactamente lo que debe ejecutarse en una máquina limpia (computadora d
    ```
    *(Te pedirá la contraseña de `postgres` de esa máquina una sola vez si `pg_hba.conf` usa `scram-sha-256`).*
    **Salida esperada sin errores:**
-   * Creación de **30 tablas** (`02`, `03`, `04`).
+   * Creación de **32 tablas** (`02`, `03`, `04`).
    * Instalación de **18 funciones**, **11 Stored Procedures** y Triggers (`05`, `06`, `07`).
-   * Creación de **5 roles** (`rol_admin_bd`, `rol_institucion`, `rol_guia`, `rol_comercio`, `rol_visitante`), **5 cuentas LOGIN** (`usr_admin_rv`, `usr_ipc_patrimonio`, `usr_guia_carlos`, `usr_comercio_cacao`, `usr_visitante_portal`) y **14 índices B+** (`08`).
+   * Creación de **6 roles** (`rol_admin_bd`, `rol_institucion`, `rol_guia`, `rol_comercio`, `rol_visitante`, `rol_anonimo`), **5 cuentas LOGIN** (`usr_admin_rv`, `usr_ipc_patrimonio`, `usr_guia_carlos`, `usr_comercio_cacao`, `usr_visitante_portal`) y **16 índices B+** (`08`).
    * Carga de datos semilla en **30/30 tablas** (`09`).
    * Creación de **5 vistas de reportes** (`vw_rep01` a `vw_rep05`) y ejecución de **CC-01 a CC-08** (`10`).
    * Mensajes `NOTICE: [OK ...]` de rechazo controlado `SQLSTATE P0001` para todos los triggers (`11`), cerrando con **`>>> INSTALACIÓN Y VERIFICACIÓN COMPLETADAS EXITOSAMENTE.`**
@@ -123,34 +123,27 @@ Esto es exactamente lo que debe ejecutarse en una máquina limpia (computadora d
 
 ---
 
-### 2.2. Javier Bonilla — Módulo C (Actores 7A, Credenciales, Servicios y Seguridad Total)
+### 2.2. Javier Bonilla — Módulo C (Actores 7A, Servicios, Pases Digitales y Seguridad Total)
 
 #### A. Dónde encontrar tu trabajo en los documentos
-* `docs/entrega_2/Planificacion_Entrega_2.docx`: Secciones 2, 4.2 y 6 (`RL-C01` a `RL-C05`).
-* `docs/entrega_2/Normalizacion_Formal_Entrega_2.docx`: Sección 2.3 (claves alternas `UNIQUE`) y Sección 4 (tablas `4.1 USUARIO` a `4.7 SERVICIO_COMERCIAL`).
-* `docs/entrega_2/Documentacion_Tecnica_DDL_Triggers_Entrega_2.docx`: Sección 3.2 (Triggers, 6 SPs, 1 Función) y Sección 4 (**Seguridad Lógica Total**: 5 Roles, 5 Cuentas LOGIN, Privilegios de Sistema y de Objeto).
-* `database/entrega_1/modelo_ere_modulo_c.xml` y `modelo_ere_integrado_completo.xml`.
+* `docs/entrega_2/Documentacion_Tecnica_Modulo_C_Javier_Bonilla.md`: documento técnico del Módulo C y de la Seguridad Total (ERE corregido, reglas `RL-C01` a `RL-C10`, rutinas, roles, cuentas, privilegios, consultas, reportes y pantallas).
+* `database/entrega_2/ere/modelo_ere_modulo_c_corregido.drawio` (y `.png` / `.pdf`): ERE corregido del Módulo C.
 
 #### B. Trazabilidad de archivos en código (`RutasVenezuela/`)
-* **Base de Datos:** `03_ddl_tablas_modulo_c_javier.sql` (7 tablas + índice único parcial `uq_credencial_activa_por_usuario`), `06_triggers_plpgsql_modulo_c_javier.sql`, `08_seguridad_rbac_e_indices.sql` (Roles, Cuentas y Privilegios), `10_consultas_complejas_y_reportes.sql` (`vw_rep02_redencion_credenciales`, `vw_rep05_monitoreo_comercios_y_servicios`, `CC-05`, `CC-06`).
+* **Base de Datos:** `03_ddl_tablas_modulo_c_javier.sql` (9 tablas), `06_triggers_plpgsql_modulo_c_javier.sql` (10 SPs, 4 funciones y triggers `RL-C`), `08_seguridad_rbac_e_indices.sql` (roles, cuentas y privilegios), `10_consultas_complejas_y_reportes.sql` (`CC-05`, `CC-06`, `CC-09`, `vw_rep02_redencion_credenciales`, `vw_rep02_detalle_credenciales`, `vw_rep05_monitoreo_comercios_y_servicios`).
 * **Backend MVC:** `src/models/moduloC.javier.model.js` → `src/controllers/moduloC.javier.controller.js` → `src/routes/moduloC.routes.js` (+ `src/config/db.js` para `SET LOCAL ROLE`).
 * **Frontend MVC:** `public/js/views/moduloC.javier.view.js` (pestaña **`Módulo C — Javier Bonilla (Actores y Credenciales)`**).
 
 #### C. Recorrido práctico paso a paso (Qué mostrar y qué ocurre en la BD)
-1. **`CRUD-05: Padrón Unificado de Actores (Opción 7A Navathe)`:**
-   * Filtra por `Visitante`, `Guia`, `Comercio` o `Institucion`, ordena por columna y navega páginas.
-   * Clic en **`Directorio Ranking Guías (CC-05)`** → ejecuta consulta con `DENSE_RANK() OVER (ORDER BY g.anos_experiencia DESC, g.tarifa_horaria_bs ASC)` sobre `GUIA JOIN USUARIO`.
-   * Prueba el formulario dinámico **`Alta Atómica de Subclases 7A`**: cambia el selector entre las 4 subclases y registra un nuevo actor (llama a `sp_registrar_visitante`, `sp_registrar_guia`, `sp_registrar_comercio` o `sp_registrar_institucion`, cumpliendo `RL-C05` al insertar superclase + subclase dentro de la misma transacción antes del `COMMIT` diferido).
-2. **`CRUD-06 / CC-06: Credenciales Digitales SHA-256`:**
-   * Emite una nueva credencial para `id_usuario = 1` ingresando un hash único de 64 caracteres → `sp_emitir_credencial` revoca la credencial `'Activa'` previa e inserta la nueva cumpliendo el índice único parcial `uq_credencial_activa_por_usuario` (`RL-C01`).
-   * Copia el token activo de Valeria (`d9e8f7a654b3c210e9f8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a3f2e`), pégalo en el buscador y pulsa **`Validar Token (CC-06)`** → ejecuta `fn_verificar_credencial_vigente()`.
-   * Prueba **`Revocar (SP)`** sobre una fila activa → llama a `sp_revocar_credencial`.
-3. **Servicios Comerciales y Reportes `REP-02` / `REP-05`:**
-   * Crea y elimina un servicio en `SERVICIO_COMERCIAL` (con `rol_comercio` o `rol_admin_bd`).
-   * Ve a **`Centro de Reportes`** → abre `REP-02 (Javier)` (`vw_rep02_redencion_credenciales`) y `REP-05 (Javier)` (`vw_rep05_monitoreo_comercios_y_servicios`).
-4. **Demostración de Seguridad Total RBAC (Clave en tu defensa):**
-   * En la barra superior cambia **`Rol Activo RBAC`** a `rol_visitante`, luego ve a `Centro de Reportes` e intenta abrir **`REP-02 (Javier)`** → PostgreSQL devuelve `HTTP 403 [42501] permission denied for view vw_rep02_redencion_credenciales`.
-   * Cambia a `rol_comercio` e intenta abrir **`REP-05 (Javier)`** → `200 OK`, pero si intentas abrir `REP-01` → `403`. Así demuestras en vivo que el control de acceso vive en PostgreSQL (`SET LOCAL ROLE`), no solo en JavaScript.
+Cuentas de prueba (contraseña `RutasVzla#2026`): visitante cédula `29451022`, guía `RTN-00412` + licencia `MPPTT-GUIA-8821`, comercio `J-40912834-1`, institución `G-20004512-9`.
+1. **`Inicio de Sesión y Mi Cuenta`:** inicia sesión con cada actor (`fn_autenticar_actor` compara el hash bcrypt) y registra un visitante nuevo (`sp_registrar_visitante`). Una contraseña sin números se rechaza (`RL-C06`).
+2. **`CRUD-05: Actores y Directorios (CC-05)`:** directorio de guías con `DENSE_RANK()` por trayectoria y tarifa; padrón con búsqueda, filtros, orden y paginado; ficha, edición, suspensión y baja; altas de guía, comercio e institución (solo `rol_admin_bd`, con `RL-C05` y `RL-C07` verificados al `COMMIT`).
+3. **`Servicios Comerciales y CC-09`:** como comercio, publica, edita y elimina sus propios servicios; consulta los servicios a lo largo de la ruta 1 (`fn_servicios_en_ruta`).
+4. **`CRUD-06: Pases Digitales (CC-06)`:** como visitante, compra un pase para un hito (`sp_emitir_credencial`, `RL-C10`) y luego uno con fecha pasada (rechazo `23514`, `RL-C03`); cancela un pase (`RL-C01`). Como comercio, verifica (`fn_verificar_credencial`) y canjea un pase del día (`sp_canjear_credencial`, `RL-C08`); si el pase es de otro validador, se rechaza.
+5. **`Reportes REP-02 y REP-05`:** tablas con subtotales (`GROUP BY ROLLUP`), `Descargar CSV` e `Imprimir / Exportar PDF`.
+6. **Demostración de Seguridad Total RBAC (Clave en tu defensa):**
+   * Sin sesión, cambia **`Rol Activo RBAC`** a `rol_visitante` y abre REP-02 → PostgreSQL devuelve `HTTP 403 [42501] permission denied for view vw_rep02_redencion_credenciales`.
+   * Con `rol_comercio`, REP-05 responde `200 OK`; con `rol_institucion`, `Vencer Pases Atrasados` responde `403` porque solo el administrador ejecuta `sp_vencer_credenciales`. El control de acceso vive en PostgreSQL (`SET LOCAL ROLE`), no solo en JavaScript.
 
 ---
 
@@ -209,11 +202,11 @@ La profesora evalúa que cada integrante sepa **asociar lo que hace la interfaz 
      * *De traducción:* surge al mapear estructuras ERE a tablas (claves compuestas de entidades débiles Paso 2, arcos XOR traducidos a `CHECK` en `SECUENCIA_RUTA` e `INCIDENCIA`, y jerarquías 7A).
      * *Explícita:* regla de negocio pura no expresable con estructuras ERE básicas (`RE-01` unicidad por parroquia, `RE-04` máx 10 anclajes RA, `RE-15` modos incompatibles con senderos, `RL-D02` prórroga posterior).
 
-7. **P (Javier): ¿Cómo aseguran en BD que un usuario no tenga dos credenciales `'Activa'` al mismo tiempo, sin bloquear toda la tabla?**
-   * **R:** Con un **índice único parcial** en `03_ddl_tablas_modulo_c_javier.sql`: `CREATE UNIQUE INDEX uq_credencial_activa_por_usuario ON CREDENCIAL_ACCESO (id_usuario) WHERE (estado_credencial = 'Activa');`. Permite tener muchas credenciales `'Revocada'` o `'Vencida'` en el historial, pero máximo una `'Activa'`. Además, `sp_emitir_credencial` revoca la activa previa antes de insertar la nueva, y `trg_rlc01_transicion_credencial` impide reactivar tokens viejos o alterar su hash SHA-256.
+7. **P (Javier): ¿Cómo garantizan en la BD el ciclo de vida de un pase digital?**
+   * **R:** El pase nace `'Emitida'` y pasa una sola vez a `'Canjeada'`, `'Cancelada'` o `'Vencida'` (`RL-C01`, trigger `trg_rlc01_transicion_credencial`), y sus datos no se modifican después de emitido. Los `CHECK` de `CREDENCIAL_ACCESO` exigen exactamente una reserva (hito o servicio) y exactamente un validador (guía o comercio) (`RL-C09`), y `trg_rlc08_canje_en_horario` solo deja canjear el día de la visita y dentro del horario. Nadie escribe directo en la tabla: se usan `sp_emitir_credencial`, `sp_cancelar_credencial` y `sp_canjear_credencial` (`SECURITY DEFINER`).
 
 8. **P (Javier): Cuando cambio el combo "Rol Activo RBAC" arriba en la página, ¿es solo visual o realmente lo valida PostgreSQL?**
-   * **R:** Lo valida directamente PostgreSQL. El frontend envía el header `x-pg-role`, y en `src/config/db.js` (`withTransaction` y `queryWithRole`) el backend ejecuta `SET LOCAL ROLE <rol>` dentro de la transacción. Si `rol_visitante` intenta insertar en `PUNTO_ANCLAJE_RA` o consultar `vw_rep02_redencion_credenciales`, PostgreSQL lanza `SQLSTATE 42501` (`permission denied`) y el backend responde `HTTP 403`.
+   * **R:** Lo valida directamente PostgreSQL. El frontend envía el header `x-pg-role` (en el Módulo C, si hay sesión iniciada, se usa el rol del actor), y en `src/config/db.js` (`withTransaction` y `queryWithRole`) el backend ejecuta `SET LOCAL ROLE <rol>` dentro de la transacción. Si `rol_visitante` intenta insertar en `PUNTO_ANCLAJE_RA` o consultar `vw_rep02_redencion_credenciales`, PostgreSQL lanza `SQLSTATE 42501` (`permission denied`) y el backend responde `HTTP 403`.
 
 9. **P (Marian): ¿Cómo quedó corregida `EXPERIENCIA_PROMOCIONAL` y por qué sigue estando en BCNF?**
    * **R:** Se eliminó `id_experiencia` y se definió la clave primaria compuesta `{titulo_exp, fecha_activacion}` (tanto en `modelo_ere_modulo_d.xml` como en `04_ddl_tablas_modulo_d_marian.sql`), conservando `codigo_promocional` como clave alterna `UNIQUE`. Como un mismo título puede lanzarse en fechas distintas con distinto precio/cupo, todos los atributos no primos dependen totalmente de la clave completa `{titulo_exp, fecha_activacion}` (`2FN`), sin transitividades (`3FN`), y ambos determinantes en `F` son superclaves (`BCNF`).
@@ -233,6 +226,6 @@ La profesora evalúa que cada integrante sepa **asociar lo que hace la interfaz 
 - [ ] PostgreSQL 16 corriendo y `00_master_rutas_venezuela.sql` ejecutado con exit code `0`.
 - [ ] `npm start` activo y píldora verde **`PostgreSQL OK (rutas_venezuela)`** visible en `http://localhost:3000`.
 - [ ] Gabriel probó `CRUD-01` (paginado/sort/búsqueda + `Ficha CC-01` + crear SP + borrado lógico), `CRUD-02` (rechazo `RE-02` + `CC-03`), `CRUD-03` (paginado/sort/filtros + `Secuencia XOR` + crear Ruta 7A + `CC-02`), `CRUD-04` (rechazo `RE-15` + `CC-04`) y `REP-01` + CSV.
-- [ ] Javier probó `CRUD-05` (paginado/sort/filtros + alta de Visitante/Guía/Comercio/Institución + `CC-05`), `CRUD-06` (emitir, revocar y validar `CC-06`), Servicios Comerciales, `REP-02`/`REP-05` y prueba negativa RBAC cambiando el rol a `rol_visitante` (`403`).
+- [ ] Javier probó el inicio de sesión de los 4 actores, `CRUD-05` (paginado/sort/filtros + alta de Visitante/Guía/Comercio/Institución + `CC-05`), Servicios Comerciales + `CC-09`, `CRUD-06` (comprar, cancelar, verificar `CC-06` y canjear pases), `REP-02`/`REP-05` con CSV y PDF, y la prueba negativa RBAC cambiando el rol a `rol_visitante` (`403`).
 - [ ] Marian probó `CRUD-08` (paginado/sort/filtros + crear Incidencia XOR + rechazo `RL-D02` en prórroga + crear prórroga válida + cerrar como IPC), `CRUD-07` (crear Experiencia con PK compuesta), `CRUD-09` (`CC-08`) y `REP-03`/`REP-04`.
 - [ ] Exportación CSV e `Imprimir / Exportar PDF` probados en el Centro de Reportes.
