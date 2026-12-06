@@ -22,18 +22,29 @@ router.post('/visitantes', ctrl.postVisitante);
 router.post('/guias', ctrl.postGuia);
 router.post('/comercios', ctrl.postComercio);
 router.post('/instituciones', ctrl.postInstitucion);
-router.get('/guias/directorio-cc05', ctrl.getGuiasCC05);
 
-router.get('/credenciales', ctrl.getCredenciales);
-router.post('/credenciales/emitir', ctrl.postEmitirCredencial);
-router.post('/credenciales/:id/revocar', ctrl.postRevocarCredencial);
-router.get('/credenciales/verificar-cc06/:token', ctrl.getVerificarCredencialCC06);
+// Directorios públicos
+router.get('/guias/directorio', ctrl.getDirectorioGuias);
+router.get('/comercios/directorio', ctrl.getDirectorioComercios);
 
+// Servicios comerciales y CC-09
 router.get('/servicios', ctrl.getServicios);
 router.post('/servicios', ctrl.postServicio);
-router.delete('/servicios/:id', ctrl.deleteServicio);
+router.put('/servicios/:codigo', ctrl.putServicio);
+router.delete('/servicios/:codigo', ctrl.deleteServicio);
+router.get('/rutas/:id_ruta/servicios', ctrl.getServiciosEnRuta);
 
+// CRUD-06: credenciales de acceso (pases) y CC-06
+router.get('/credenciales', ctrl.getCredenciales);
+router.post('/credenciales', ctrl.postCredencial);
+router.post('/credenciales/vencer', ctrl.postVencerCredenciales);
+router.get('/credenciales/:codigo/verificar', ctrl.getVerificarCredencial);
+router.post('/credenciales/:codigo/cancelar', ctrl.postCancelarCredencial);
+router.post('/credenciales/:codigo/canjear', ctrl.postCanjearCredencial);
+
+// Reportes
 router.get('/reportes/rep02', ctrl.getReporteREP02);
+router.get('/reportes/rep02/detalle', ctrl.getDetalleREP02);
 router.get('/reportes/rep05', ctrl.getReporteREP05);
 
 module.exports = router;

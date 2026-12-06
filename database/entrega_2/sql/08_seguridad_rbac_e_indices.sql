@@ -218,7 +218,8 @@ TO rol_visitante;
 -- Tablas (S = SELECT, I = INSERT, U = UPDATE, D = DELETE; entre paréntesis,
 -- solo esas columnas). rol_admin_bd tiene todo (sección A).
 --   Tabla                institucion   guia          comercio           visitante
---   USUARIO              S (sin clave) S (id, tipo)  -                  S (id, tipo)
+--   USUARIO              S (sin clave) S (id, tipo,  S (id, tipo,       S (id, tipo,
+--                                        estado)       estado)            estado)
 --   VISITANTE            S             -             -                  -
 --   GUIA                 S             S (pública)   S (pública)        S (pública)
 --   GUIA_IDIOMA / _ESP.  S             S             S                  S
@@ -230,14 +231,15 @@ TO rol_visitante;
 -- * Del guía no se publican nro_rtn ni cod_licencia (su identificador de
 --   acceso); del comercio no se publica la cuenta bancaria.
 -- * (id_usuario, tipo_usuario) de USUARIO lo necesita el trigger del Módulo D
---   que valida quién reporta una incidencia (visitante, guía, institución).
+--   que valida quién reporta una incidencia (visitante, guía, institución), y
+--   estado_cuenta los directorios y el catálogo, que solo muestran cuentas activas.
 -- * El comercio no elige el código del servicio (lo da la secuencia) ni puede
 --   pasar un servicio a otro comercio.
 -- * Nadie escribe directo en USUARIO ni en CREDENCIAL_ACCESO: se hace con
 --   procedimientos SECURITY DEFINER que validan las reglas.
 -- ----------------------------------------------------------------------------
 GRANT SELECT (id_usuario, email, fecha_registro, estado_cuenta, tipo_usuario) ON USUARIO TO rol_institucion;
-GRANT SELECT (id_usuario, tipo_usuario) ON USUARIO TO rol_guia, rol_visitante;
+GRANT SELECT (id_usuario, tipo_usuario, estado_cuenta) ON USUARIO TO rol_guia, rol_comercio, rol_visitante;
 
 GRANT SELECT ON VISITANTE, GUIA, COMERCIO_ALIADO, INSTITUCION TO rol_institucion;
 GRANT SELECT (id_usuario, nombre_completo, acreditacion_oficial, anos_trayectoria, tarifa_horaria, zona_asignada)

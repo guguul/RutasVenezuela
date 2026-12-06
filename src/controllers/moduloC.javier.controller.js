@@ -151,61 +151,141 @@ exports.patchClave = handleAsync(async (req, res) => {
   res.json({ ok: true, ...data });
 });
 
-exports.getGuiasCC05 = handleAsync(async (req, res) => {
-  const data = await model.listarDirectorioGuiasCC05();
-  res.json({ ok: true, data });
-});
+// ----------------------------------------------------------------------------
+// Quién opera. Con sesión: el actor (id, tipo y rol). Sin sesión, el rol del
+// selector, sin actor: solo sirve al administrador y a la institución, que no
+// operan a nombre propio. Devuelve null cuando hace falta iniciar sesión.
+// ----------------------------------------------------------------------------
+function operadorDe(req) {
+  const sesion = sesionDe(req);
+  if (sesion) {
+    const { id_usuario, tipo_usuario, rol_bd } = sesion.actor;
+    return { id: Number(id_usuario), tipo: tipo_usuario, rol: rol_bd };
+  }
+  const rol = rolDe(req);
+  if (rol === 'rol_admin_bd' || rol === 'rol_institucion') return { id: null, tipo: null, rol };
+  return null;
+}
 
-exports.getCredenciales = handleAsync(async (req, res) => {
-  const data = await model.listarCredenciales();
-  res.json({ ok: true, data });
-});
-
-exports.postEmitirCredencial = handleAsync(async (req, res) => {
-  const pgRole = req.headers['x-pg-role'] || 'rol_admin_bd';
-  const result = await model.emitirCredencial(req.body, pgRole);
-  res.status(201).json({ ok: true, ...result });
-});
-
-exports.postRevocarCredencial = handleAsync(async (req, res) => {
-  const pgRole = req.headers['x-pg-role'] || 'rol_admin_bd';
-  const result = await model.revocarCredencial(req.params.id, pgRole);
+// ----------------------------------------------------------------------------
+// Directorios públicos (CC-05 guías y comercios aliados)
+// ----------------------------------------------------------------------------
+exports.getDirectorioGuias = handleAsync(async (req, res) => {
+  const result = await model.directorioGuias(req.query, rolDe(req));
   res.json({ ok: true, ...result });
 });
 
-exports.getVerificarCredencialCC06 = handleAsync(async (req, res) => {
-  const data = await model.verificarCredencialCC06(req.params.token);
-  res.json({ ok: true, data });
+exports.getDirectorioComercios = handleAsync(async (req, res) => {
+  const result = await model.directorioComercios(req.query, rolDe(req));
+  res.json({ ok: true, ...result });
 });
 
+// ----------------------------------------------------------------------------
+// Servicios comerciales
+// ----------------------------------------------------------------------------
 exports.getServicios = handleAsync(async (req, res) => {
-  const data = await model.listarServicios();
-  res.json({ ok: true, data });
+  const result = await model.listarServicios(req.query, rolDe(req));
+  res.json({ ok: true, ...result });
 });
 
+// El comercio de la sesión crea servicios a su nombre; el administrador indica
+// el comercio en id_usuario_comercio.
 exports.postServicio = handleAsync(async (req, res) => {
-  const pgRole = req.headers['x-pg-role'] || 'rol_comercio';
-  const data = await model.crearServicio(req.body, pgRole);
-  res.status(201).json({ ok: true, data });
+  const op = operadorDe(req);
+  if (!op) return noAutorizado(res, 'Inicie sesión como comercio para publicar servicios.');
+  const idComercio = op.id ?? req.body.id_usuario_comercio;
+  const data = await model.crearServicio(req.body, idComercio, op.rol);
+  res.status(201).json({ ok: true, ...data });
+});
+
+exports.putServicio = handleAsync(async (req, res) => {
+  const op = operadorDe(req);
+  if (!op) return noAutorizado(res, 'Inicie sesión como comercio para modificar sus servicios.');
+  const data = await model.actualizarServicio(req.params.codigo, req.body, op.id, op.rol);
+  if (!data) return noEncontrado(res, 'No existe el servicio o no es suyo.');
+  res.json({ ok: true, ...data });
 });
 
 exports.deleteServicio = handleAsync(async (req, res) => {
-  const pgRole = req.headers['x-pg-role'] || 'rol_comercio';
-  const ok = await model.eliminarServicio(req.params.id, pgRole);
-  if (!ok) return res.status(404).json({ ok: false, error: { message: 'Servicio no encontrado' } });
+  const op = operadorDe(req);
+  if (!op) return noAutorizado(res, 'Inicie sesión como comercio para eliminar sus servicios.');
+  const ok = await model.eliminarServicio(req.params.codigo, op.id, op.rol);
+  if (!ok) return noEncontrado(res, 'No existe el servicio o no es suyo.');
   res.json({ ok: true, deleted: true });
 });
 
+// CC-09: servicios a lo largo de una ruta (?tipologia=&desde=)
+exports.getServiciosEnRuta = handleAsync(async (req, res) => {
+  const data = await model.serviciosEnRuta(req.params.id_ruta, req.query, rolDe(req));
+  res.json({ ok: true, data });
+});
+
+// ----------------------------------------------------------------------------
+// CRUD-06: Credenciales de acceso (pases digitales)
+// ----------------------------------------------------------------------------
+// El visitante ve sus pases; el administrador y la institución, todos.
+exports.getCredenciales = handleAsync(async (req, res) => {
+  const op = operadorDe(req);
+  if (!op) return noAutorizado(res, 'Inicie sesión para ver sus pases.');
+  const idVisitante = op.tipo === 'Visitante' ? op.id : null;
+  const result = await model.listarCredenciales(req.query, idVisitante, op.rol);
+  res.json({ ok: true, ...result });
+});
+
+// Compra de un pase: siempre a nombre del visitante de la sesión.
+exports.postCredencial = handleAsync(async (req, res) => {
+  const op = operadorDe(req);
+  if (!op || op.id === null) return noAutorizado(res, 'Inicie sesión como visitante para comprar un pase.');
+  const data = await model.emitirCredencial(op.id, req.body, op.rol);
+  res.status(201).json({ ok: true, ...data });
+});
+
+exports.postCancelarCredencial = handleAsync(async (req, res) => {
+  const op = operadorDe(req);
+  if (!op) return noAutorizado(res, 'Inicie sesión para cancelar un pase.');
+  const idVisitante = op.tipo === 'Visitante' ? op.id : null;
+  const data = await model.cancelarCredencial(req.params.codigo, idVisitante, op.rol);
+  if (!data) return noEncontrado(res, 'No existe el pase.');
+  res.json({ ok: true, ...data });
+});
+
+// Canje en el punto de acceso: lo hace el guía o comercio de la sesión.
+exports.postCanjearCredencial = handleAsync(async (req, res) => {
+  const op = operadorDe(req);
+  if (!op || op.id === null) return noAutorizado(res, 'Inicie sesión como guía o comercio para canjear pases.');
+  const data = await model.canjearCredencial(req.params.codigo, op.id, op.rol);
+  res.json({ ok: true, ...data });
+});
+
+// CC-06: verificación del pase por su código.
+exports.getVerificarCredencial = handleAsync(async (req, res) => {
+  const data = await model.verificarCredencial(req.params.codigo, rolDe(req));
+  if (!data) return noEncontrado(res, 'No existe un pase con ese código.');
+  res.json({ ok: true, data });
+});
+
+exports.postVencerCredenciales = handleAsync(async (req, res) => {
+  const data = await model.vencerCredenciales(rolDe(req));
+  res.json({ ok: true, ...data });
+});
+
+// ----------------------------------------------------------------------------
+// Reportes (JSON o CSV con ?format=csv)
+// ----------------------------------------------------------------------------
 exports.getReporteREP02 = handleAsync(async (req, res) => {
-  const pgRole = req.headers['x-pg-role'] || null;
-  const data = await model.obtenerReporteREP02(pgRole);
+  const data = await model.obtenerReporteREP02(rolDe(req));
   if (req.query.format === 'csv') return sendCsv(res, 'REP02_redencion_credenciales.csv', data);
   res.json({ ok: true, data });
 });
 
+exports.getDetalleREP02 = handleAsync(async (req, res) => {
+  const data = await model.obtenerDetalleREP02(rolDe(req));
+  if (req.query.format === 'csv') return sendCsv(res, 'REP02_detalle_pases.csv', data);
+  res.json({ ok: true, data });
+});
+
 exports.getReporteREP05 = handleAsync(async (req, res) => {
-  const pgRole = req.headers['x-pg-role'] || null;
-  const data = await model.obtenerReporteREP05(pgRole);
+  const data = await model.obtenerReporteREP05(rolDe(req));
   if (req.query.format === 'csv') return sendCsv(res, 'REP05_monitoreo_comercios.csv', data);
   res.json({ ok: true, data });
 });
