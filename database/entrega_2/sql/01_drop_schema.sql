@@ -91,7 +91,8 @@ BEGIN
                'sp_registrar_comercio', 'sp_registrar_institucion', 'sp_emitir_credencial',
                'sp_revocar_credencial', 'fn_hash_clave', 'fn_autenticar_actor', 'sp_cambiar_clave',
                'sp_cambiar_estado_cuenta', 'fn_validar_guia_con_idioma', 'fn_servicios_en_ruta',
-               'fn_validar_emision_credencial', 'sp_cancelar_credencial', 'fn_verificar_credencial'
+               'fn_validar_emision_credencial', 'sp_cancelar_credencial', 'fn_verificar_credencial',
+               'fn_validar_canje_credencial', 'sp_canjear_credencial'
            )
     LOOP
         EXECUTE format('DROP ROUTINE IF EXISTS %s CASCADE', r.firma);

@@ -348,6 +348,86 @@ BEGIN
 END
 $$;
 
+-- Pruebas de canje (RL-C08). Se usan dos pases con visita ya pasada para que
+-- el resultado no dependa de la hora en que se corre el script:
+--   * RV-TESTC08A: hito 5 (atiende los viernes de 10:00 a 20:00), viernes 27/11, guía 4.
+--   * RV-TESTC08B: servicio SRV-0009 del comercio 20 (de 08:00 a 20:00), 26/11.
+DO $$
+DECLARE
+    v_estado VARCHAR(10);
+    v_canje  TIMESTAMP;
+BEGIN
+    INSERT INTO CREDENCIAL_ACCESO (codigo_verificacion, id_usuario, fecha_emision, fecha_hora_visita,
+                                   monto_abonado, nro_beneficiarios, id_hito, codigo_servicio,
+                                   id_usuario_comercio, id_usuario_guia)
+    VALUES ('RV-TESTC08A', 3, '2026-11-25 10:00', '2026-11-27 18:00', 150.00, 1, 5,    NULL,       NULL, 4),
+           ('RV-TESTC08B', 3, '2026-11-25 10:00', '2026-11-26 09:00', 162.00, 1, NULL, 'SRV-0009', 20,   NULL);
+
+    -- Solo lo canjea su validador asignado (el guía 4, no el comercio 9)
+    BEGIN
+        CALL sp_canjear_credencial('RV-TESTC08A', 9, '2026-11-27 18:05');
+        RAISE EXCEPTION 'ERROR: canjeó el pase un validador que no es el asignado.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C08] %', SQLERRM;
+    END;
+
+    -- Otro día distinto al de la visita
+    BEGIN
+        CALL sp_canjear_credencial('RV-TESTC08A', 4, '2026-11-28 11:00');
+        RAISE EXCEPTION 'ERROR: se canjeó el pase un día distinto al de la visita.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C08] %', SQLERRM;
+    END;
+
+    -- El día correcto pero con el hito ya cerrado
+    BEGIN
+        CALL sp_canjear_credencial('RV-TESTC08A', 4, '2026-11-27 20:30');
+        RAISE EXCEPTION 'ERROR: se canjeó el pase fuera del horario del hito.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C08] %', SQLERRM;
+    END;
+
+    -- Una hora futura no se registra
+    BEGIN
+        CALL sp_canjear_credencial('RV-TESTC08A', 4, LOCALTIMESTAMP + INTERVAL '1 hour');
+        RAISE EXCEPTION 'ERROR: se registró un canje con hora futura.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C08] Canje con hora futura rechazado';
+    END;
+
+    -- Canje válido: guía 4, viernes 27/11 a las 18:05
+    CALL sp_canjear_credencial('rv-testc08a', 4, '2026-11-27 18:05');
+    SELECT c.estado_credencial, c.fecha_hora_canje INTO v_estado, v_canje
+      FROM CREDENCIAL_ACCESO c WHERE c.codigo_verificacion = 'RV-TESTC08A';
+    IF v_estado IS DISTINCT FROM 'Canjeada' OR v_canje IS DISTINCT FROM '2026-11-27 18:05'::TIMESTAMP THEN
+        RAISE EXCEPTION 'ERROR: el canje válido dejó el pase "%" con hora %.', v_estado, v_canje
+            USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier RL-C08] Pase canjeado por su guía dentro del horario a las %', v_canje::TIME;
+
+    -- Canje único: el mismo pase no se canjea dos veces
+    BEGIN
+        CALL sp_canjear_credencial('RV-TESTC08A', 4, '2026-11-27 18:30');
+        RAISE EXCEPTION 'ERROR: el pase se canjeó dos veces.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C08] %', SQLERRM;
+    END;
+
+    -- El trigger protege aunque se actualice la tabla sin el procedimiento:
+    -- el comercio 20 abre a las 08:00
+    BEGIN
+        UPDATE CREDENCIAL_ACCESO
+           SET estado_credencial = 'Canjeada', fecha_hora_canje = '2026-11-26 07:30'
+         WHERE codigo_verificacion = 'RV-TESTC08B';
+        RAISE EXCEPTION 'ERROR: se canjeó el servicio antes de que abriera el comercio.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C08] %', SQLERRM;
+    END;
+
+    DELETE FROM CREDENCIAL_ACCESO WHERE codigo_verificacion IN ('RV-TESTC08A', 'RV-TESTC08B');
+END
+$$;
+
 -- Prueba transaccional de Stored Procedures de Javier Bonilla (con ROLLBACK)
 BEGIN;
     CALL sp_registrar_visitante(

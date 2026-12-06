@@ -13,11 +13,13 @@
 --      * sp_cambiar_clave y sp_cambiar_estado_cuenta (gestión de cuentas)
 --      * sp_emitir_credencial (emite el pase y genera su código)
 --      * sp_cancelar_credencial (cancela un pase antes de la visita)
+--      * sp_canjear_credencial (canje único por el validador asignado)
 --   3. Triggers PL/pgSQL:
 --      * RL-C05 / RE-20 (disyunción y totalidad 7A en USUARIO)
 --      * RL-C07 (todo guía domina al menos un idioma, verificación diferida)
 --      * RL-C10 (condiciones para emitir un pase)
 --      * RL-C01 (ciclo de vida del pase y datos inmutables)
+--      * RL-C08 (canje el día de la visita y dentro del horario de atención)
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -635,6 +637,64 @@ CREATE TRIGGER trg_rlc01_transicion_credencial
     FOR EACH ROW
     EXECUTE FUNCTION fn_validar_transicion_credencial();
 
+-- RL-C08: Un pase se canjea el mismo día de la visita y dentro del horario de
+-- atención: el de HITO_HORARIOS_VISITA para ese día de la semana si reserva un
+-- hito, o el del comercio que ofrece el servicio. Se revisa en cada fila que
+-- queda "Canjeada", también si alguien la actualiza sin sp_canjear_credencial.
+CREATE OR REPLACE FUNCTION fn_validar_canje_credencial()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_dia  VARCHAR(10);
+    v_hora TIME;
+BEGIN
+    -- Sin fecha de canje lo rechaza el CHECK chk_credencial_canje.
+    IF NEW.fecha_hora_canje IS NULL THEN
+        RETURN NEW;
+    END IF;
+
+    v_hora := NEW.fecha_hora_canje::TIME;
+
+    IF NEW.fecha_hora_canje::DATE <> NEW.fecha_hora_visita::DATE THEN
+        RAISE EXCEPTION 'RL-C08: El pase % es para el %; no se canjea el %.',
+            NEW.codigo_verificacion, NEW.fecha_hora_visita::DATE, NEW.fecha_hora_canje::DATE
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF NEW.id_hito IS NOT NULL THEN
+        -- ISODOW: 1 = lunes ... 7 = domingo (no depende del idioma del servidor).
+        v_dia := (ARRAY['Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado', 'Domingo'])
+                 [EXTRACT(ISODOW FROM NEW.fecha_hora_canje)::INTEGER];
+
+        IF NOT EXISTS (
+            SELECT 1 FROM HITO_HORARIOS_VISITA hv
+             WHERE hv.id_hito = NEW.id_hito
+               AND hv.dia_semana = v_dia
+               AND v_hora BETWEEN hv.hora_apertura AND hv.hora_cierre
+        ) THEN
+            RAISE EXCEPTION 'RL-C08: El hito id=% no atiende el % a las %.', NEW.id_hito, v_dia, v_hora
+                USING ERRCODE = 'P0001';
+        END IF;
+    ELSIF NOT EXISTS (
+        SELECT 1 FROM COMERCIO_ALIADO ca
+         WHERE ca.id_usuario = NEW.id_usuario_comercio
+           AND v_hora BETWEEN ca.hora_apertura AND ca.hora_cierre
+    ) THEN
+        RAISE EXCEPTION 'RL-C08: El comercio id=% no atiende a las %.', NEW.id_usuario_comercio, v_hora
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_rlc08_canje_en_horario
+    BEFORE INSERT OR UPDATE OF estado_credencial, fecha_hora_canje ON CREDENCIAL_ACCESO
+    FOR EACH ROW
+    WHEN (NEW.estado_credencial = 'Canjeada')
+    EXECUTE FUNCTION fn_validar_canje_credencial();
+
 -- Emite un pase y devuelve su código de verificación en p_codigo.
 -- Reserva un hito (p_id_hito) o un servicio (p_codigo_servicio). Si es un
 -- servicio y no se indica validador, lo valida el comercio que lo ofrece.
@@ -712,6 +772,57 @@ BEGIN
 
     UPDATE CREDENCIAL_ACCESO
        SET estado_credencial = 'Cancelada'
+     WHERE codigo_verificacion = v_codigo;
+END;
+$$;
+
+-- Canjea un pase en el punto de acceso (RL-C08): solo si sigue "Emitida" (canje
+-- único) y solo lo hace su validador asignado. p_fecha_hora_canje permite
+-- registrar la hora real del canje si el validador lo sincroniza más tarde,
+-- pero nunca una hora futura. El día y el horario los valida el trigger RL-C08.
+-- FOR UPDATE bloquea la fila: si dos validadores canjean a la vez, el segundo
+-- espera y luego ve el pase "Canjeada".
+CREATE OR REPLACE PROCEDURE sp_canjear_credencial(
+    p_codigo           VARCHAR(11),
+    p_id_validador     BIGINT,
+    p_fecha_hora_canje TIMESTAMP DEFAULT LOCALTIMESTAMP
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_codigo    VARCHAR(11) := UPPER(TRIM(p_codigo));
+    v_estado    VARCHAR(10);
+    v_validador BIGINT;
+BEGIN
+    SELECT c.estado_credencial, COALESCE(c.id_usuario_comercio, c.id_usuario_guia)
+      INTO v_estado, v_validador
+      FROM CREDENCIAL_ACCESO c
+     WHERE c.codigo_verificacion = v_codigo
+       FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No existe el pase %.', v_codigo
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF v_estado <> 'Emitida' THEN
+        RAISE EXCEPTION 'RL-C08: El pase % no puede canjearse porque está "%".', v_codigo, v_estado
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF p_id_validador IS DISTINCT FROM v_validador THEN
+        RAISE EXCEPTION 'RL-C08: El pase % solo lo canjea el comercio o guía asignado.', v_codigo
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    IF p_fecha_hora_canje > LOCALTIMESTAMP THEN
+        RAISE EXCEPTION 'RL-C08: No se registra un canje con hora futura (%).', p_fecha_hora_canje
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    UPDATE CREDENCIAL_ACCESO
+       SET estado_credencial = 'Canjeada',
+           fecha_hora_canje  = p_fecha_hora_canje
      WHERE codigo_verificacion = v_codigo;
 END;
 $$;

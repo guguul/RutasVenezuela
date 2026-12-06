@@ -221,6 +221,8 @@ ALTER SEQUENCE seq_codigo_servicio OWNED BY SERVICIO_COMERCIAL.codigo_servicio;
 -- RL-C09: exactamente una reserva y exactamente un validador; si cubre un
 --   servicio, la valida el comercio que lo ofrece (clave foránea compuesta).
 -- RL-C03: la visita programada no es anterior a la emisión.
+-- RL-C08: el canje ocurre el mismo día de la visita y no antes de la emisión
+--   (el horario de atención lo valida el trigger trg_rlc08_canje_en_horario).
 -- fecha_emision no está en el ERE: se guarda para auditar y para REP-02.
 -- ----------------------------------------------------------------------------
 CREATE TABLE CREDENCIAL_ACCESO (
@@ -257,6 +259,10 @@ CREATE TABLE CREDENCIAL_ACCESO (
         (estado_credencial = 'Canjeada') = (fecha_hora_canje IS NOT NULL)
     ),
     CONSTRAINT chk_credencial_visita CHECK (fecha_hora_visita >= fecha_emision),               -- RL-C03
+    CONSTRAINT chk_credencial_canje_fecha CHECK (                                              -- RL-C08
+        fecha_hora_canje IS NULL
+        OR (fecha_hora_canje::DATE = fecha_hora_visita::DATE AND fecha_hora_canje >= fecha_emision)
+    ),
     CONSTRAINT chk_credencial_reserva CHECK ((id_hito IS NULL) <> (codigo_servicio IS NULL)),  -- RL-C09
     CONSTRAINT chk_credencial_validador CHECK (
         (id_usuario_comercio IS NULL) <> (id_usuario_guia IS NULL)                              -- RL-C09
