@@ -145,8 +145,7 @@ GRANT SELECT, INSERT, UPDATE ON
 TO rol_institucion;
 GRANT SELECT ON
     RUTA, RUTA_FIJA, RUTA_DINAMICA, SECUENCIA_RUTA,
-    USUARIO, VISITANTE, GUIA, COMERCIO_ALIADO, INSTITUCION,
-    CREDENCIAL_ACCESO, SERVICIO_COMERCIAL, EXPERIENCIA_PROMOCIONAL, EVALUACION
+    EXPERIENCIA_PROMOCIONAL, EVALUACION
 TO rol_institucion;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO rol_institucion;
 GRANT EXECUTE ON PROCEDURE
@@ -157,9 +156,7 @@ TO rol_institucion;
 GRANT EXECUTE ON FUNCTION
     fn_calcular_distancia_3d_m(NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC),
     fn_recomendar_rutas_accesibles(VARCHAR, VARCHAR, INTEGER),
-    fn_verificar_credencial(VARCHAR),
-    fn_resumen_reputacion_destino(VARCHAR, BIGINT),
-    fn_servicios_en_ruta(BIGINT, VARCHAR, INTEGER)
+    fn_resumen_reputacion_destino(VARCHAR, BIGINT)
 TO rol_institucion;
 
 -- C. rol_guia: Curaduría de rutas, consulta patrimonial y reporte de incidencias
@@ -167,7 +164,7 @@ GRANT SELECT ON
     ESTADO, MUNICIPIO, PARROQUIA, HITO, CATEGORIA_HITO, HITO_CLASIFICADO_CATEGORIA,
     EVENTO_CULTURAL, RECURSO_3D, PUNTO_ANCLAJE_RA, HITO_HORARIOS_VISITA,
     VIA, VIA_CONECTA_VIA, VIA_MODOS_PERMITIDOS, PARADA_TRANSPORTE,
-    HITO_PARADA_INMEDIATA, SERVICIO_COMERCIAL, EXPERIENCIA_PROMOCIONAL, EVALUACION
+    HITO_PARADA_INMEDIATA, EXPERIENCIA_PROMOCIONAL, EVALUACION
 TO rol_guia;
 GRANT SELECT, INSERT, UPDATE ON RUTA, RUTA_FIJA, RUTA_DINAMICA, SECUENCIA_RUTA TO rol_guia;
 GRANT SELECT, INSERT ON INCIDENCIA TO rol_guia;
@@ -179,23 +176,16 @@ TO rol_guia;
 GRANT EXECUTE ON FUNCTION
     fn_calcular_distancia_3d_m(NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC),
     fn_recomendar_rutas_accesibles(VARCHAR, VARCHAR, INTEGER),
-    fn_verificar_credencial(VARCHAR),
-    fn_resumen_reputacion_destino(VARCHAR, BIGINT),
-    fn_servicios_en_ruta(BIGINT, VARCHAR, INTEGER)
+    fn_resumen_reputacion_destino(VARCHAR, BIGINT)
 TO rol_guia;
 
 -- D. rol_comercio: Catálogo de servicios comerciales y experiencias promocionales
 GRANT SELECT ON
     HITO, RUTA, RUTA_FIJA, RUTA_DINAMICA, SECUENCIA_RUTA, PARADA_TRANSPORTE
 TO rol_comercio;
-GRANT SELECT, INSERT, UPDATE, DELETE ON SERVICIO_COMERCIAL, EXPERIENCIA_PROMOCIONAL TO rol_comercio;
-GRANT USAGE, SELECT ON SEQUENCE
-    seq_codigo_servicio
-TO rol_comercio;
+GRANT SELECT, INSERT, UPDATE, DELETE ON EXPERIENCIA_PROMOCIONAL TO rol_comercio;
 GRANT EXECUTE ON FUNCTION
-    fn_verificar_credencial(VARCHAR),
-    fn_resumen_reputacion_destino(VARCHAR, BIGINT),
-    fn_servicios_en_ruta(BIGINT, VARCHAR, INTEGER)
+    fn_resumen_reputacion_destino(VARCHAR, BIGINT)
 TO rol_comercio;
 
 -- E. rol_visitante: Exploración turística, rutas dinámicas, incidencias y reseñas
@@ -203,8 +193,8 @@ GRANT SELECT ON
     ESTADO, MUNICIPIO, PARROQUIA, HITO, CATEGORIA_HITO, HITO_CLASIFICADO_CATEGORIA,
     EVENTO_CULTURAL, RECURSO_3D, PUNTO_ANCLAJE_RA, HITO_HORARIOS_VISITA,
     RUTA, RUTA_FIJA, RUTA_DINAMICA, SECUENCIA_RUTA, PARADA_TRANSPORTE,
-    HITO_PARADA_INMEDIATA, VIA, VIA_MODOS_PERMITIDOS, GUIA, COMERCIO_ALIADO,
-    SERVICIO_COMERCIAL, EXPERIENCIA_PROMOCIONAL, CREDENCIAL_ACCESO, EVALUACION
+    HITO_PARADA_INMEDIATA, VIA, VIA_MODOS_PERMITIDOS,
+    EXPERIENCIA_PROMOCIONAL, EVALUACION
 TO rol_visitante;
 GRANT SELECT, INSERT, UPDATE ON RUTA, RUTA_DINAMICA, SECUENCIA_RUTA TO rol_visitante;
 GRANT SELECT, INSERT ON INCIDENCIA, EVALUACION TO rol_visitante;
@@ -214,14 +204,66 @@ TO rol_visitante;
 GRANT EXECUTE ON FUNCTION
     fn_calcular_distancia_3d_m(NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC),
     fn_recomendar_rutas_accesibles(VARCHAR, VARCHAR, INTEGER),
-    fn_verificar_credencial(VARCHAR),
-    fn_resumen_reputacion_destino(VARCHAR, BIGINT),
-    fn_servicios_en_ruta(BIGINT, VARCHAR, INTEGER)
+    fn_resumen_reputacion_destino(VARCHAR, BIGINT)
 TO rol_visitante;
 
--- F. rol_anonimo: antes de iniciar sesión solo puede autenticarse.
--- fn_autenticar_actor es SECURITY DEFINER, así que no necesita leer USUARIO.
-GRANT EXECUTE ON FUNCTION fn_autenticar_actor(VARCHAR, VARCHAR, VARCHAR, TEXT) TO rol_anonimo;
+-- F. rol_anonimo: antes de iniciar sesión solo se autentica o se registra
+-- como visitante (sus permisos están en la sección G).
+
+-- ----------------------------------------------------------------------------
+-- G. PRIVILEGIOS SOBRE LOS OBJETOS DEL MÓDULO C — Javier Bonilla
+-- Tablas (S = SELECT, I = INSERT, U = UPDATE, D = DELETE; entre paréntesis,
+-- solo esas columnas). rol_admin_bd tiene todo (sección A).
+--   Tabla                institucion   guia          comercio           visitante
+--   USUARIO              S (sin clave) S (id, tipo)  -                  S (id, tipo)
+--   VISITANTE            S             -             -                  -
+--   GUIA                 S             S (pública)   S (pública)        S (pública)
+--   GUIA_IDIOMA / _ESP.  S             S             S                  S
+--   COMERCIO_ALIADO      S             S (sin cta.)  S (sin cta.)       S (sin cta.)
+--   INSTITUCION          S             -             -                  -
+--   SERVICIO_COMERCIAL   S             S             S, I/U (cols), D   S
+--   CREDENCIAL_ACCESO    S             -             -                  S
+-- * clave_hash no la lee nadie: se verifica con fn_autenticar_actor.
+-- * Del guía no se publican nro_rtn ni cod_licencia (su identificador de
+--   acceso); del comercio no se publica la cuenta bancaria.
+-- * (id_usuario, tipo_usuario) de USUARIO lo necesita el trigger del Módulo D
+--   que valida quién reporta una incidencia (visitante, guía, institución).
+-- * El comercio no elige el código del servicio (lo da la secuencia) ni puede
+--   pasar un servicio a otro comercio.
+-- * Nadie escribe directo en USUARIO ni en CREDENCIAL_ACCESO: se hace con
+--   procedimientos SECURITY DEFINER que validan las reglas.
+-- ----------------------------------------------------------------------------
+GRANT SELECT (id_usuario, email, fecha_registro, estado_cuenta, tipo_usuario) ON USUARIO TO rol_institucion;
+GRANT SELECT (id_usuario, tipo_usuario) ON USUARIO TO rol_guia, rol_visitante;
+
+GRANT SELECT ON VISITANTE, GUIA, COMERCIO_ALIADO, INSTITUCION TO rol_institucion;
+GRANT SELECT (id_usuario, nombre_completo, acreditacion_oficial, anos_trayectoria, tarifa_horaria, zona_asignada)
+    ON GUIA TO rol_guia, rol_comercio, rol_visitante;
+GRANT SELECT ON GUIA_IDIOMA, GUIA_ESPECIALIDAD TO rol_institucion, rol_guia, rol_comercio, rol_visitante;
+GRANT SELECT (id_usuario, rif_comercio, razon_social, categoria_comercial, aforo_max, num_permiso_sanitario,
+              hora_apertura, hora_cierre, cod_estado, nombre_mun, nombre_par)
+    ON COMERCIO_ALIADO TO rol_guia, rol_comercio, rol_visitante;
+
+GRANT SELECT ON SERVICIO_COMERCIAL TO rol_institucion, rol_guia, rol_comercio, rol_visitante;
+GRANT INSERT (id_usuario_comercio, nombre_servicio, tipologia_servicio, descripcion_servicio,
+              precio_referencial_bs, descuento_pct_con_pase)
+    ON SERVICIO_COMERCIAL TO rol_comercio;
+GRANT UPDATE (nombre_servicio, tipologia_servicio, descripcion_servicio, precio_referencial_bs, descuento_pct_con_pase)
+    ON SERVICIO_COMERCIAL TO rol_comercio;
+GRANT DELETE ON SERVICIO_COMERCIAL TO rol_comercio;
+GRANT USAGE ON SEQUENCE seq_codigo_servicio TO rol_comercio;
+
+GRANT SELECT ON CREDENCIAL_ACCESO TO rol_institucion, rol_visitante;
+
+-- Rutinas. Solo el administrador (sección A) registra guías, comercios e
+-- instituciones, cambia el estado de una cuenta y vence pases.
+GRANT EXECUTE ON FUNCTION fn_autenticar_actor TO rol_anonimo;
+GRANT EXECUTE ON PROCEDURE sp_registrar_visitante TO rol_anonimo;
+GRANT EXECUTE ON FUNCTION fn_servicios_en_ruta, fn_verificar_credencial
+    TO rol_institucion, rol_guia, rol_comercio, rol_visitante;
+GRANT EXECUTE ON PROCEDURE sp_cambiar_clave TO rol_institucion, rol_guia, rol_comercio, rol_visitante;
+GRANT EXECUTE ON PROCEDURE sp_emitir_credencial, sp_cancelar_credencial TO rol_visitante;
+GRANT EXECUTE ON PROCEDURE sp_canjear_credencial TO rol_guia, rol_comercio;
 
 -- ----------------------------------------------------------------------------
 -- 4. ÍNDICES B+ ESTRATÉGICOS PARA CONSULTAS COMPLEJAS (CC-01 a CC-08)

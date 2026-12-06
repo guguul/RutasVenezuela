@@ -576,6 +576,114 @@ BEGIN
 END
 $$;
 
+-- Pruebas de privilegios sobre objetos del Módulo C (Javier Bonilla). Cada
+-- caso cambia de rol con SET LOCAL ROLE y todo se deshace con ROLLBACK.
+BEGIN;
+DO $$
+DECLARE
+    v_txt TEXT;
+    v_id  BIGINT;
+    v_cod VARCHAR(11);
+    v_srv VARCHAR(8);
+BEGIN
+    -- Columnas: la institución lee USUARIO pero no clave_hash
+    SET LOCAL ROLE rol_institucion;
+    SELECT u.email INTO v_txt FROM USUARIO u WHERE u.id_usuario = 1;
+    BEGIN
+        SELECT u.clave_hash INTO v_txt FROM USUARIO u WHERE u.id_usuario = 1;
+        RAISE EXCEPTION 'ERROR: la institución leyó clave_hash.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    RESET ROLE;
+    RAISE NOTICE '[OK Javier PRIV] La institución lee USUARIO sin la columna clave_hash';
+
+    -- Columnas: el visitante ve la ficha pública del guía y del comercio,
+    -- pero no la licencia del guía ni la cuenta bancaria del comercio
+    SET LOCAL ROLE rol_visitante;
+    SELECT g.nombre_completo INTO v_txt FROM GUIA g WHERE g.id_usuario = 4;
+    BEGIN
+        SELECT g.cod_licencia INTO v_txt FROM GUIA g WHERE g.id_usuario = 4;
+        RAISE EXCEPTION 'ERROR: el visitante leyó la licencia del guía.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    BEGIN
+        SELECT ca.cuenta_bancaria INTO v_txt FROM COMERCIO_ALIADO ca WHERE ca.id_usuario = 7;
+        RAISE EXCEPTION 'ERROR: el visitante leyó la cuenta bancaria del comercio.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    RESET ROLE;
+    RAISE NOTICE '[OK Javier PRIV] El visitante ve la ficha pública de guías y comercios, sin licencia ni cuenta bancaria';
+
+    -- Columnas: el comercio crea servicios y cambia precios, pero no elige el
+    -- código ni pasa el servicio a otro comercio
+    SET LOCAL ROLE rol_comercio;
+    UPDATE SERVICIO_COMERCIAL SET precio_referencial_bs = 330.00 WHERE codigo_servicio = 'SRV-0001';
+    BEGIN
+        UPDATE SERVICIO_COMERCIAL SET id_usuario_comercio = 8 WHERE codigo_servicio = 'SRV-0001';
+        RAISE EXCEPTION 'ERROR: el comercio pasó su servicio a otro comercio.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    BEGIN
+        INSERT INTO SERVICIO_COMERCIAL (codigo_servicio, id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_referencial_bs)
+        VALUES ('SRV-9999', 7, 'Código elegido a mano', 'Gastronomia', 100.00);
+        RAISE EXCEPTION 'ERROR: el comercio eligió el código del servicio.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    INSERT INTO SERVICIO_COMERCIAL (id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_referencial_bs)
+    VALUES (7, 'Servicio creado por el comercio', 'Gastronomia', 100.00)
+    RETURNING codigo_servicio INTO v_srv;
+    RESET ROLE;
+    RAISE NOTICE '[OK Javier PRIV] El comercio crea % y cambia precios, pero no elige el código ni cambia el dueño', v_srv;
+
+    -- Pases: el visitante no escribe directo en CREDENCIAL_ACCESO ni canjea;
+    -- compra con sp_emitir_credencial
+    SET LOCAL ROLE rol_visitante;
+    BEGIN
+        UPDATE CREDENCIAL_ACCESO SET estado_credencial = 'Cancelada' WHERE codigo_verificacion = 'RV-6D1A9F27';
+        RAISE EXCEPTION 'ERROR: el visitante modificó un pase sin procedimiento.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    CALL sp_emitir_credencial(3, (CURRENT_DATE + 1) + TIME '09:00', 162.00, 1, NULL, 'SRV-0009', NULL, NULL, v_cod);
+    BEGIN
+        CALL sp_canjear_credencial(v_cod, 20);
+        RAISE EXCEPTION 'ERROR: el visitante pudo canjear un pase.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN insufficient_privilege THEN
+        NULL;
+    END;
+    RESET ROLE;
+    RAISE NOTICE '[OK Javier PRIV] El visitante compra el pase % con sp_emitir_credencial, pero no edita la tabla ni canjea', v_cod;
+
+    -- Antes del login: rol_anonimo se registra como visitante, pero no puede
+    -- registrar guías (eso lo hace el administrador)
+    SET LOCAL ROLE rol_anonimo;
+    CALL sp_registrar_visitante('anonimo.prueba@rutas.ve', 'ClaveSegura#2026', 'Cedula', '31222333', 'Ana',
+         'Prueba', 'Venezuela', 'Español', '+58 412 1234567', NULL, 'Ninguna', v_id);
+    RESET ROLE;
+    IF v_id IS NULL
+       OR has_function_privilege('rol_anonimo', (SELECT p.oid FROM pg_proc p WHERE p.proname = 'sp_registrar_guia'), 'EXECUTE') THEN
+        RAISE EXCEPTION 'ERROR: privilegios de registro de rol_anonimo incorrectos.' USING ERRCODE = 'assert_failure';
+    END IF;
+    RAISE NOTICE '[OK Javier PRIV] rol_anonimo se registra como visitante (id %), pero no puede registrar guías', v_id;
+
+    -- El visitante reporta una incidencia: el trigger del Módulo D lee
+    -- USUARIO.tipo_usuario con el SELECT por columnas (id_usuario, tipo_usuario)
+    SET LOCAL ROLE rol_visitante;
+    INSERT INTO INCIDENCIA (num_reporte, fecha_deteccion, hora_deteccion, fecha_est_resolucion, narrativa,
+                            estado_incidencia, nivel_severidad, id_usuario_reportante, id_via, id_hito)
+    VALUES ('INC-TEST-PRIV', CURRENT_DATE, '10:00', CURRENT_DATE + 5, 'Prueba de privilegios por columna',
+            'Reportada', 'Baja', 1, 1, NULL);
+    RESET ROLE;
+    RAISE NOTICE '[OK Javier PRIV] El visitante reporta incidencias; el trigger del Módulo D solo lee id y tipo de USUARIO';
+END
+$$;
+ROLLBACK;
+
 -- ============================================================================
 -- BLOQUE 3: PRUEBAS DE TRIGGERS Y SPs — MÓDULO D (Marian Reverol)
 -- ============================================================================

@@ -29,6 +29,9 @@
 -- transacción (la totalidad 7A se verifica al COMMIT con un trigger diferido),
 -- guarda la contraseña como hash bcrypt y devuelve el id creado en el
 -- parámetro INOUT p_id_usuario.
+-- sp_registrar_visitante es SECURITY DEFINER porque el visitante se registra
+-- solo, antes de iniciar sesión (rol_anonimo), sin permisos sobre USUARIO.
+-- Guías, comercios e instituciones los registra el administrador.
 -- Autor: Javier Bonilla (Módulo C)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE sp_registrar_visitante(
@@ -46,6 +49,8 @@ CREATE OR REPLACE PROCEDURE sp_registrar_visitante(
     INOUT p_id_usuario        BIGINT      DEFAULT NULL
 )
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
 BEGIN
     INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
@@ -700,6 +705,8 @@ CREATE TRIGGER trg_rlc08_canje_en_horario
 -- Reserva un hito (p_id_hito) o un servicio (p_codigo_servicio). Si es un
 -- servicio y no se indica validador, lo valida el comercio que lo ofrece.
 -- El código es 'RV-' más 8 caracteres hexadecimales aleatorios (pgcrypto).
+-- Los pases solo se escriben con estos procedimientos SECURITY DEFINER: ningún
+-- rol de negocio tiene INSERT ni UPDATE directo sobre CREDENCIAL_ACCESO.
 CREATE OR REPLACE PROCEDURE sp_emitir_credencial(
     p_id_visitante          BIGINT,
     p_fecha_hora_visita     TIMESTAMP,
@@ -712,6 +719,8 @@ CREATE OR REPLACE PROCEDURE sp_emitir_credencial(
     INOUT p_codigo          VARCHAR(11) DEFAULT NULL
 )
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_servicio VARCHAR(8) := UPPER(TRIM(p_codigo_servicio));
@@ -745,6 +754,8 @@ CREATE OR REPLACE PROCEDURE sp_cancelar_credencial(
     p_codigo VARCHAR(11)
 )
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_codigo VARCHAR(11) := UPPER(TRIM(p_codigo));
@@ -789,6 +800,8 @@ CREATE OR REPLACE PROCEDURE sp_canjear_credencial(
     p_fecha_hora_canje TIMESTAMP DEFAULT LOCALTIMESTAMP
 )
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_codigo    VARCHAR(11) := UPPER(TRIM(p_codigo));
