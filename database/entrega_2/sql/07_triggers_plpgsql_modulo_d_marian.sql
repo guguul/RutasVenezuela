@@ -124,6 +124,7 @@ $$;
 -- RL-D02 / RE-22: Secuencialidad y Plazo Progresivo en la Entidad Débil PRORROGA
 -- Autor: Marian Reverol (Módulo D)
 -- ----------------------------------------------------------------------------
+-- Revisa que cada prorroga sea consecutiva y extienda la fecha estimada
 CREATE OR REPLACE FUNCTION fn_validar_prorroga_progresiva()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -230,6 +231,7 @@ CREATE TRIGGER trg_flujo_incidencia
 -- RL-D05 / RE-25: Integridad Antifraude en Evaluaciones Turísticas
 -- Autor: Marian Reverol (Módulo D)
 -- ----------------------------------------------------------------------------
+-- Exige credencial del visitante para evaluaciones verificadas y bloquea hitos cerrados
 CREATE OR REPLACE FUNCTION fn_validar_evaluacion_verificada()
 RETURNS TRIGGER
 LANGUAGE plpgsql
