@@ -35,7 +35,7 @@
 -- Autor: Javier Bonilla (Módulo C)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE sp_registrar_visitante(
-    p_email                   VARCHAR(120),
+    p_correo                  VARCHAR(120),
     p_clave                   TEXT,
     p_tipo_doc                VARCHAR(10),
     p_num_doc                 VARCHAR(20),
@@ -53,8 +53,8 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 BEGIN
-    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
-    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Visitante')
+    INSERT INTO USUARIO (correo, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_correo)), fn_hash_clave(p_clave), 'Visitante')
     RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO VISITANTE (
@@ -69,9 +69,8 @@ END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_registrar_guia(
-    p_email                VARCHAR(120),
+    p_correo               VARCHAR(120),
     p_clave                TEXT,
-    p_nombre_completo      VARCHAR(120),
     p_nro_rtn              VARCHAR(15),
     p_cod_licencia         VARCHAR(25),
     p_acreditacion_oficial VARCHAR(80),
@@ -85,15 +84,15 @@ CREATE OR REPLACE PROCEDURE sp_registrar_guia(
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
-    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Guia')
+    INSERT INTO USUARIO (correo, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_correo)), fn_hash_clave(p_clave), 'Guia')
     RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO GUIA (
-        id_usuario, nombre_completo, nro_rtn, cod_licencia, acreditacion_oficial,
+        id_usuario, nro_rtn, cod_licencia, acreditacion_oficial,
         anos_trayectoria, tarifa_horaria, zona_asignada
     ) VALUES (
-        p_id_usuario, TRIM(p_nombre_completo), UPPER(TRIM(p_nro_rtn)), UPPER(TRIM(p_cod_licencia)),
+        p_id_usuario, UPPER(TRIM(p_nro_rtn)), UPPER(TRIM(p_cod_licencia)),
         p_acreditacion_oficial, p_anos_trayectoria, p_tarifa_horaria, p_zona_asignada
     );
 
@@ -111,7 +110,7 @@ END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_registrar_comercio(
-    p_email                 VARCHAR(120),
+    p_correo                VARCHAR(120),
     p_clave                 TEXT,
     p_rif_comercio          VARCHAR(12),
     p_razon_social          VARCHAR(150),
@@ -120,33 +119,28 @@ CREATE OR REPLACE PROCEDURE sp_registrar_comercio(
     p_num_permiso_sanitario VARCHAR(30),
     p_hora_apertura         TIME,
     p_hora_cierre           TIME,
-    p_cod_estado            VARCHAR(4),
-    p_nombre_mun            VARCHAR(80),
-    p_nombre_par            VARCHAR(80),
     p_cuenta_bancaria       VARCHAR(20) DEFAULT NULL,
     INOUT p_id_usuario      BIGINT      DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
-    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Comercio')
+    INSERT INTO USUARIO (correo, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_correo)), fn_hash_clave(p_clave), 'Comercio')
     RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO COMERCIO_ALIADO (
         id_usuario, rif_comercio, razon_social, categoria_comercial, aforo_max,
-        num_permiso_sanitario, hora_apertura, hora_cierre, cuenta_bancaria,
-        cod_estado, nombre_mun, nombre_par
+        num_permiso_sanitario, hora_apertura, hora_cierre, cuenta_bancaria
     ) VALUES (
         p_id_usuario, UPPER(TRIM(p_rif_comercio)), TRIM(p_razon_social), p_categoria_comercial, p_aforo_max,
-        p_num_permiso_sanitario, p_hora_apertura, p_hora_cierre, NULLIF(TRIM(p_cuenta_bancaria), ''),
-        p_cod_estado, p_nombre_mun, p_nombre_par
+        p_num_permiso_sanitario, p_hora_apertura, p_hora_cierre, NULLIF(TRIM(p_cuenta_bancaria), '')
     );
 END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_registrar_institucion(
-    p_email                VARCHAR(120),
+    p_correo               VARCHAR(120),
     p_clave                TEXT,
     p_rif_institucion      VARCHAR(12),
     p_denominacion_oficial VARCHAR(150),
@@ -158,8 +152,8 @@ CREATE OR REPLACE PROCEDURE sp_registrar_institucion(
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
-    VALUES (LOWER(TRIM(p_email)), fn_hash_clave(p_clave), 'Institucion')
+    INSERT INTO USUARIO (correo, clave_hash, tipo_usuario)
+    VALUES (LOWER(TRIM(p_correo)), fn_hash_clave(p_clave), 'Institucion')
     RETURNING id_usuario INTO p_id_usuario;
 
     INSERT INTO INSTITUCION (
@@ -214,7 +208,7 @@ RETURNS TABLE (
     id_usuario     BIGINT,
     tipo_usuario   VARCHAR(12),
     nombre_mostrar VARCHAR(150),
-    email          VARCHAR(120),
+    correo         VARCHAR(120),
     rol_bd         TEXT
 )
 LANGUAGE plpgsql
@@ -229,8 +223,8 @@ BEGIN
     RETURN QUERY
     SELECT u.id_usuario,
            u.tipo_usuario,
-           COALESCE(v.nombre_completo, g.nombre_completo, ca.razon_social, i.denominacion_oficial)::VARCHAR(150),
-           u.email,
+           COALESCE(v.nombres || ' ' || v.apellidos, 'Guía ' || g.nro_rtn, ca.razon_social, i.denominacion_oficial)::VARCHAR(150),
+           u.correo,
            CASE u.tipo_usuario
                WHEN 'Visitante'   THEN 'rol_visitante'
                WHEN 'Guia'        THEN 'rol_guia'
@@ -462,10 +456,11 @@ CREATE CONSTRAINT TRIGGER trg_rlc07_guia_idioma_baja
 
 -- ----------------------------------------------------------------------------
 -- CC-09: Servicios de una tipología disponibles a lo largo de una ruta
--- (consulta 3 del enunciado). Un servicio está "en la ruta" cuando su comercio
--- se localiza (SE_LOCALIZA_EN) en la parroquia de un hito de la secuencia.
--- El tiempo estimado de llegada a una escala es la suma de tiempo_escala de
--- las escalas anteriores; desde la posición actual se resta lo ya recorrido.
+-- (consulta 3 del enunciado). Un servicio está en la ruta cuando así lo indica
+-- la interrelación disponible_en (SERVICIO_DISPONIBLE_EN_RUTA).
+-- El tiempo estimado de llegada al final del recorrido es la suma de
+-- tiempo_escala de las escalas; desde la posición actual se resta lo ya
+-- recorrido.
 -- SECURITY DEFINER: los roles de negocio no leen USUARIO, y solo se muestran
 -- comercios con cuenta activa.
 -- Autor: Javier Bonilla (Módulo C)
@@ -476,17 +471,14 @@ CREATE OR REPLACE FUNCTION fn_servicios_en_ruta(
     p_desde_secuencia INTEGER DEFAULT 1
 )
 RETURNS TABLE (
-    codigo_servicio        VARCHAR,
+    cod_servicio           VARCHAR,
     nombre_servicio        VARCHAR,
     tipologia_servicio     VARCHAR,
     razon_social           VARCHAR,
-    parroquia              TEXT,
-    num_secuencia          INTEGER,
-    hito_cercano           VARCHAR,
-    minutos_desde_inicio   INTEGER,
-    minutos_desde_posicion INTEGER,
     horario_atencion       TEXT,
-    precio_referencial_bs  NUMERIC
+    precio_servicio        NUMERIC,
+    minutos_desde_inicio   INTEGER,
+    minutos_desde_posicion INTEGER
 )
 LANGUAGE plpgsql
 STABLE
@@ -494,60 +486,44 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_minutos_posicion INTEGER;
+    v_ultima    INTEGER;
+    v_total     INTEGER;
+    v_recorrido INTEGER;
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM RUTA r WHERE r.id_ruta = p_id_ruta) THEN
         RAISE EXCEPTION 'CC-09: La ruta id=% no existe.', p_id_ruta
             USING ERRCODE = 'P0001';
     END IF;
-    IF p_desde_secuencia IS NULL OR p_desde_secuencia < 1 THEN
-        RAISE EXCEPTION 'CC-09: La posición actual debe ser una escala de la ruta (1 o más).'
+
+    SELECT COALESCE(MAX(sr.num_secuencia), 1) INTO v_ultima
+      FROM SECUENCIA_RUTA sr WHERE sr.id_ruta = p_id_ruta;
+
+    IF p_desde_secuencia IS NULL OR p_desde_secuencia < 1 OR p_desde_secuencia > v_ultima THEN
+        RAISE EXCEPTION 'CC-09: La posición actual debe ser una escala de la ruta (de 1 a %).', v_ultima
             USING ERRCODE = 'P0001';
     END IF;
 
-    SELECT COALESCE(SUM(sr.tiempo_escala), 0)::INTEGER
-      INTO v_minutos_posicion
+    -- Minutos hasta llegar a la última escala, desde el inicio y desde la posición.
+    SELECT COALESCE(SUM(sr.tiempo_escala), 0)::INTEGER,
+           COALESCE(SUM(sr.tiempo_escala) FILTER (WHERE sr.num_secuencia < p_desde_secuencia), 0)::INTEGER
+      INTO v_total, v_recorrido
       FROM SECUENCIA_RUTA sr
      WHERE sr.id_ruta = p_id_ruta
-       AND sr.num_secuencia < p_desde_secuencia;
+       AND sr.num_secuencia < v_ultima;
 
     RETURN QUERY
-    WITH escalas AS (
-        -- Minutos acumulados al llegar a cada escala: suma de las anteriores.
-        SELECT sr.num_secuencia AS escala,
-               sr.id_hito,
-               (SELECT COALESCE(SUM(ant.tiempo_escala), 0)
-                  FROM SECUENCIA_RUTA ant
-                 WHERE ant.id_ruta = sr.id_ruta
-                   AND ant.num_secuencia < sr.num_secuencia)::INTEGER AS min_acumulados
-          FROM SECUENCIA_RUTA sr
-         WHERE sr.id_ruta = p_id_ruta
-           AND sr.num_secuencia >= p_desde_secuencia
-    ),
-    escala_del_comercio AS (
-        -- Si el comercio está en la parroquia de varias escalas, cuenta la primera.
-        SELECT ca.id_usuario AS id_comercio, MIN(e.escala) AS escala
-          FROM escalas e
-          JOIN HITO h ON h.id_hito = e.id_hito
-          JOIN COMERCIO_ALIADO ca
-            ON ca.cod_estado = h.cod_estado
-           AND ca.nombre_mun = h.nombre_mun
-           AND ca.nombre_par = h.nombre_par
-         GROUP BY ca.id_usuario
-    )
-    SELECT sc.codigo_servicio, sc.nombre_servicio, sc.tipologia_servicio, ca.razon_social,
-           ca.nombre_par || ' (' || ca.nombre_mun || ', ' || ca.cod_estado || ')',
-           e.escala, h.nombre, e.min_acumulados, e.min_acumulados - v_minutos_posicion,
+    SELECT sc.cod_servicio, sc.nombre_servicio, sc.tipologia_servicio, ca.razon_social,
            TO_CHAR(ca.hora_apertura, 'HH24:MI') || ' - ' || TO_CHAR(ca.hora_cierre, 'HH24:MI'),
-           sc.precio_referencial_bs
-      FROM escala_del_comercio ec
-      JOIN escalas e             ON e.escala = ec.escala
-      JOIN HITO h                ON h.id_hito = e.id_hito
-      JOIN COMERCIO_ALIADO ca    ON ca.id_usuario = ec.id_comercio
+           sc.precio_servicio,
+           v_total,
+           v_total - v_recorrido
+      FROM SERVICIO_DISPONIBLE_EN_RUTA d
+      JOIN SERVICIO_COMERCIAL sc ON sc.cod_servicio = d.cod_servicio
+      JOIN COMERCIO_ALIADO ca    ON ca.id_usuario = sc.id_usuario_comercio
       JOIN USUARIO u             ON u.id_usuario = ca.id_usuario AND u.estado_cuenta = 'Activa'
-      JOIN SERVICIO_COMERCIAL sc ON sc.id_usuario_comercio = ca.id_usuario
-     WHERE p_tipologia IS NULL OR sc.tipologia_servicio = p_tipologia
-     ORDER BY e.min_acumulados, sc.precio_referencial_bs;
+     WHERE d.id_ruta = p_id_ruta
+       AND (p_tipologia IS NULL OR sc.tipologia_servicio = p_tipologia)
+     ORDER BY sc.precio_servicio, sc.nombre_servicio;
 END;
 $$;
 
@@ -612,20 +588,18 @@ CREATE TRIGGER trg_rlc10_emision_credencial
 
 -- RL-C01: Ciclo de vida del pase. Nace "Emitida" y pasa una sola vez a
 -- "Canjeada", "Cancelada" o "Vencida", que son estados finales. Lo que se
--- compró (visitante, reserva, validador, visita, monto y beneficiarios) no se
+-- compró (visitante, hito, validador, visita, monto y beneficiarios) no se
 -- modifica: si cambia algo, se cancela y se emite otro pase.
 CREATE OR REPLACE FUNCTION fn_validar_transicion_credencial()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    IF (NEW.codigo_verificacion, NEW.id_usuario, NEW.fecha_emision, NEW.fecha_hora_visita,
-        NEW.monto_abonado, NEW.nro_beneficiarios, NEW.id_hito, NEW.codigo_servicio,
-        NEW.id_usuario_comercio, NEW.id_usuario_guia)
+    IF (NEW.cod_verificacion, NEW.id_usuario, NEW.fecha_hora_visita, NEW.monto_abonado,
+        NEW.cant_beneficiarios, NEW.id_hito, NEW.id_usuario_comercio, NEW.id_usuario_guia)
        IS DISTINCT FROM
-       (OLD.codigo_verificacion, OLD.id_usuario, OLD.fecha_emision, OLD.fecha_hora_visita,
-        OLD.monto_abonado, OLD.nro_beneficiarios, OLD.id_hito, OLD.codigo_servicio,
-        OLD.id_usuario_comercio, OLD.id_usuario_guia) THEN
+       (OLD.cod_verificacion, OLD.id_usuario, OLD.fecha_hora_visita, OLD.monto_abonado,
+        OLD.cant_beneficiarios, OLD.id_hito, OLD.id_usuario_comercio, OLD.id_usuario_guia) THEN
         RAISE EXCEPTION 'RL-C01: Los datos de un pase emitido no se modifican; cancélelo y emita uno nuevo.'
             USING ERRCODE = 'P0001';
     END IF;
@@ -633,7 +607,7 @@ BEGIN
     IF NEW.estado_credencial <> OLD.estado_credencial
        AND OLD.estado_credencial <> 'Emitida' THEN
         RAISE EXCEPTION 'RL-C01: El pase % está "%" (estado final) y no puede pasar a "%".',
-            OLD.codigo_verificacion, OLD.estado_credencial, NEW.estado_credencial
+            OLD.cod_verificacion, OLD.estado_credencial, NEW.estado_credencial
             USING ERRCODE = 'P0001';
     END IF;
 
@@ -653,8 +627,8 @@ CREATE TRIGGER trg_rlc01_transicion_credencial
     EXECUTE FUNCTION fn_validar_transicion_credencial();
 
 -- RL-C08: Un pase se canjea el mismo día de la visita y dentro del horario de
--- atención: el de HITO_HORARIOS_VISITA para ese día de la semana si reserva un
--- hito, o el del comercio que ofrece el servicio. Se revisa en cada fila que
+-- atención: el de HITO_HORARIOS_VISITA para ese día de la semana si ampara un
+-- hito, o el del comercio que lo valida. Se revisa en cada fila que
 -- queda "Canjeada", también si alguien la actualiza sin sp_canjear_credencial.
 CREATE OR REPLACE FUNCTION fn_validar_canje_credencial()
 RETURNS TRIGGER
@@ -673,7 +647,7 @@ BEGIN
 
     IF NEW.fecha_hora_canje::DATE <> NEW.fecha_hora_visita::DATE THEN
         RAISE EXCEPTION 'RL-C08: El pase % es para el %; no se canjea el %.',
-            NEW.codigo_verificacion, NEW.fecha_hora_visita::DATE, NEW.fecha_hora_canje::DATE
+            NEW.cod_verificacion, NEW.fecha_hora_visita::DATE, NEW.fecha_hora_canje::DATE
             USING ERRCODE = 'P0001';
     END IF;
 
@@ -711,8 +685,9 @@ CREATE TRIGGER trg_rlc08_canje_en_horario
     EXECUTE FUNCTION fn_validar_canje_credencial();
 
 -- Emite un pase y devuelve su código de verificación en p_codigo.
--- Reserva un hito (p_id_hito) o un servicio (p_codigo_servicio). Si es un
--- servicio y no se indica validador, lo valida el comercio que lo ofrece.
+-- Ampara un hito (p_id_hito) y lo valida un guía o un comercio; sin hito, es
+-- un pase para los servicios del comercio que lo valida (RL-C09).
+-- RL-C03: la visita programada debe ser posterior al momento de la emisión.
 -- El código es 'RV-' más 8 caracteres hexadecimales aleatorios (pgcrypto).
 -- Los pases solo se escriben con estos procedimientos SECURITY DEFINER: ningún
 -- rol de negocio tiene INSERT ni UPDATE directo sobre CREDENCIAL_ACCESO.
@@ -720,9 +695,8 @@ CREATE OR REPLACE PROCEDURE sp_emitir_credencial(
     p_id_visitante          BIGINT,
     p_fecha_hora_visita     TIMESTAMP,
     p_monto_abonado         NUMERIC(12,2),
-    p_nro_beneficiarios     INTEGER     DEFAULT 1,
+    p_cant_beneficiarios    INTEGER     DEFAULT 1,
     p_id_hito               BIGINT      DEFAULT NULL,
-    p_codigo_servicio       VARCHAR(8)  DEFAULT NULL,
     p_id_comercio_validador BIGINT      DEFAULT NULL,
     p_id_guia_validador     BIGINT      DEFAULT NULL,
     INOUT p_codigo          VARCHAR(11) DEFAULT NULL
@@ -731,29 +705,26 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
-DECLARE
-    v_servicio VARCHAR(8) := UPPER(TRIM(p_codigo_servicio));
-    v_comercio BIGINT     := p_id_comercio_validador;
 BEGIN
-    IF v_servicio IS NOT NULL AND v_comercio IS NULL AND p_id_guia_validador IS NULL THEN
-        SELECT sc.id_usuario_comercio INTO v_comercio
-          FROM SERVICIO_COMERCIAL sc
-         WHERE sc.codigo_servicio = v_servicio;
+    IF p_fecha_hora_visita IS NULL OR p_fecha_hora_visita <= LOCALTIMESTAMP THEN
+        RAISE EXCEPTION 'RL-C03: La fecha y hora de la visita (%) debe ser posterior a la emisión del pase.',
+            p_fecha_hora_visita
+            USING ERRCODE = 'P0001';
     END IF;
 
     LOOP
         p_codigo := 'RV-' || UPPER(encode(gen_random_bytes(4), 'hex'));
         EXIT WHEN NOT EXISTS (
-            SELECT 1 FROM CREDENCIAL_ACCESO c WHERE c.codigo_verificacion = p_codigo
+            SELECT 1 FROM CREDENCIAL_ACCESO c WHERE c.cod_verificacion = p_codigo
         );
     END LOOP;
 
     INSERT INTO CREDENCIAL_ACCESO (
-        codigo_verificacion, id_usuario, fecha_hora_visita, monto_abonado, nro_beneficiarios,
-        estado_credencial, id_hito, codigo_servicio, id_usuario_comercio, id_usuario_guia
+        cod_verificacion, id_usuario, fecha_hora_visita, monto_abonado, cant_beneficiarios,
+        estado_credencial, id_hito, id_usuario_comercio, id_usuario_guia
     ) VALUES (
-        p_codigo, p_id_visitante, p_fecha_hora_visita, p_monto_abonado, p_nro_beneficiarios,
-        'Emitida', p_id_hito, v_servicio, v_comercio, p_id_guia_validador
+        p_codigo, p_id_visitante, p_fecha_hora_visita, p_monto_abonado, p_cant_beneficiarios,
+        'Emitida', p_id_hito, p_id_comercio_validador, p_id_guia_validador
     );
 END;
 $$;
@@ -773,7 +744,7 @@ DECLARE
 BEGIN
     SELECT c.estado_credencial, c.fecha_hora_visita INTO v_estado, v_visita
       FROM CREDENCIAL_ACCESO c
-     WHERE c.codigo_verificacion = v_codigo
+     WHERE c.cod_verificacion = v_codigo
        FOR UPDATE;
 
     IF NOT FOUND THEN
@@ -793,7 +764,7 @@ BEGIN
 
     UPDATE CREDENCIAL_ACCESO
        SET estado_credencial = 'Cancelada'
-     WHERE codigo_verificacion = v_codigo;
+     WHERE cod_verificacion = v_codigo;
 END;
 $$;
 
@@ -820,7 +791,7 @@ BEGIN
     SELECT c.estado_credencial, COALESCE(c.id_usuario_comercio, c.id_usuario_guia)
       INTO v_estado, v_validador
       FROM CREDENCIAL_ACCESO c
-     WHERE c.codigo_verificacion = v_codigo
+     WHERE c.cod_verificacion = v_codigo
        FOR UPDATE;
 
     IF NOT FOUND THEN
@@ -846,12 +817,12 @@ BEGIN
     UPDATE CREDENCIAL_ACCESO
        SET estado_credencial = 'Canjeada',
            fecha_hora_canje  = p_fecha_hora_canje
-     WHERE codigo_verificacion = v_codigo;
+     WHERE cod_verificacion = v_codigo;
 END;
 $$;
 
 -- Consulta 7 del enunciado (CC-06): verifica en tiempo real la autenticidad
--- de un pase a partir de su código. Devuelve el titular, lo reservado y quién
+-- de un pase a partir de su código. Devuelve el titular, lo que ampara y quién
 -- lo valida; "vigente" indica si todavía puede usarse. Un código inexistente
 -- no devuelve filas. SECURITY DEFINER: el comercio o el guía que valida ve el
 -- nombre y el documento del titular sin tener acceso a la tabla VISITANTE.
@@ -859,17 +830,17 @@ CREATE OR REPLACE FUNCTION fn_verificar_credencial(
     p_codigo VARCHAR
 )
 RETURNS TABLE (
-    codigo_verificacion VARCHAR(11),
-    visitante           VARCHAR(121),
-    documento           TEXT,
-    tipo_reserva        TEXT,
-    reserva             VARCHAR(120),
-    validador           VARCHAR(150),
-    fecha_hora_visita   TIMESTAMP,
-    nro_beneficiarios   SMALLINT,
-    monto_abonado       NUMERIC(12,2),
-    estado_credencial   VARCHAR(10),
-    vigente             BOOLEAN
+    cod_verificacion   VARCHAR(11),
+    visitante          VARCHAR(121),
+    documento          TEXT,
+    tipo_reserva       TEXT,
+    reserva            VARCHAR(160),
+    validador          VARCHAR(150),
+    fecha_hora_visita  TIMESTAMP,
+    cant_beneficiarios SMALLINT,
+    monto_abonado      NUMERIC(12,2),
+    estado_credencial  VARCHAR(10),
+    vigente            BOOLEAN
 )
 LANGUAGE plpgsql
 STABLE
@@ -878,24 +849,23 @@ SET search_path = public, pg_temp
 AS $$
 BEGIN
     RETURN QUERY
-    SELECT c.codigo_verificacion,
-           v.nombre_completo,
+    SELECT c.cod_verificacion,
+           (v.nombres || ' ' || v.apellidos)::VARCHAR(121),
            v.tipo_doc || ' ' || v.num_doc,
-           CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Servicio' END,
-           COALESCE(h.nombre, sc.nombre_servicio)::VARCHAR(120),
-           COALESCE(ca.razon_social, g.nombre_completo)::VARCHAR(150),
+           CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Comercio' END,
+           COALESCE(h.nombre, 'Servicios de ' || ca.razon_social)::VARCHAR(160),
+           COALESCE(ca.razon_social, 'Guía ' || g.nro_rtn)::VARCHAR(150),
            c.fecha_hora_visita,
-           c.nro_beneficiarios,
+           c.cant_beneficiarios,
            c.monto_abonado,
            c.estado_credencial,
            (c.estado_credencial = 'Emitida' AND c.fecha_hora_visita::DATE >= CURRENT_DATE)
       FROM CREDENCIAL_ACCESO c
       JOIN VISITANTE v                ON v.id_usuario = c.id_usuario
-      LEFT JOIN HITO h                ON h.id_hito = c.id_hito
-      LEFT JOIN SERVICIO_COMERCIAL sc ON sc.codigo_servicio = c.codigo_servicio
-      LEFT JOIN COMERCIO_ALIADO ca    ON ca.id_usuario = c.id_usuario_comercio
-      LEFT JOIN GUIA g                ON g.id_usuario = c.id_usuario_guia
-     WHERE c.codigo_verificacion = UPPER(TRIM(p_codigo));
+      LEFT JOIN HITO h             ON h.id_hito = c.id_hito
+      LEFT JOIN COMERCIO_ALIADO ca ON ca.id_usuario = c.id_usuario_comercio
+      LEFT JOIN GUIA g             ON g.id_usuario = c.id_usuario_guia
+     WHERE c.cod_verificacion = UPPER(TRIM(p_codigo));
 END;
 $$;
 

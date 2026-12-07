@@ -245,7 +245,7 @@ window.MockupsLiveDB = {
           const r = await this.request('/api/modulo-c/visitantes', {
             method: 'POST',
             body: JSON.stringify({
-              email: document.getElementById('regVisEmail').value.trim(),
+              correo: document.getElementById('regVisEmail').value.trim(),
               clave: document.getElementById('regVisClave').value,
               tipo_doc: document.getElementById('regVisTipoDoc').value,
               num_doc: document.getElementById('regVisDoc').value.trim(),
@@ -271,7 +271,7 @@ window.MockupsLiveDB = {
         try {
           const res = await this.request(`/api/modulo-c/credenciales/${encodeURIComponent(cod)}/verificar`);
           const d = res.data;
-          out.innerHTML = `<div style="background:#dcfce7;color:#166534;padding:10px;border-radius:8px;"><strong>${this.esc(d.codigo_verificacion)}</strong> • Estado: <strong>${this.esc(d.estado_actual)}</strong> (${this.esc(d.motivo)}) • Valida desde ${String(d.fecha_hora_visita || '').slice(0, 16)}</div>`;
+          out.innerHTML = `<div style="background:#dcfce7;color:#166534;padding:10px;border-radius:8px;"><strong>${this.esc(d.cod_verificacion)}</strong> • Estado: <strong>${this.esc(d.estado_credencial)}</strong> (${d.vigente ? 'vigente' : 'no vigente'}) • Valida desde ${String(d.fecha_hora_visita || '').slice(0, 16)}</div>`;
         } catch (err) {
           out.innerHTML = `<div class="rbac-live-note">${this.esc(err.message)}</div>`;
         }
@@ -1082,11 +1082,11 @@ window.MockupsLiveDB = {
       document.getElementById('mockRep02Badge').textContent = `${rows.length} Credenciales Auditadas`;
       document.getElementById('mockRep02Body').innerHTML = rows.map((c) => `
         <tr>
-          <td style="font-family:var(--font-mono);font-weight:700;">${this.esc(c.codigo_verificacion)}</td>
+          <td style="font-family:var(--font-mono);font-weight:700;">${this.esc(c.cod_verificacion)}</td>
           <td>${this.esc(c.reserva || '-')}</td>
           <td>${this.esc(c.visitante_titular || '-')}</td>
           <td>${String(c.fecha_hora_visita || '').slice(0, 16)}</td>
-          <td>${c.nro_beneficiarios} personas</td>
+          <td>${c.cant_beneficiarios} personas</td>
           <td>Bs. ${c.monto_abonado}</td>
           <td>${this.badgeEstado(c.estado_credencial)}</td>
         </tr>`).join('');
@@ -1184,7 +1184,7 @@ window.MockupsLiveDB = {
         grid.innerHTML = rows.map((g) => `
           <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-              <div style="font-weight:800;font-size:15px;">🧭 ${this.esc(g.nombre_completo)} <span style="color:var(--green);">✓</span></div>
+              <div style="font-weight:800;font-size:15px;">🧭 Guía ${this.esc(g.nro_rtn)} <span style="color:var(--green);">✓</span></div>
               <span style="background:#EEF2FF;color:#3730A3;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:800;">Rank #${g.ranking_guia}</span>
             </div>
             <div style="background:#F0FFF4;border-radius:6px;padding:5px 10px;font-size:11px;font-weight:700;color:#008A05;margin-bottom:8px;">Acreditación: ${this.esc(g.acreditacion_oficial)}</div>
@@ -1200,7 +1200,6 @@ window.MockupsLiveDB = {
           <div style="background:#fff;border:1px solid var(--border-color);border-radius:var(--radius-md);padding:20px;">
             <div style="font-weight:800;font-size:15px;margin-bottom:6px;">🏪 ${this.esc(c.razon_social)}</div>
             <div style="font-size:11px;font-weight:700;background:#F2F2F2;padding:4px 8px;border-radius:6px;display:inline-block;margin-bottom:8px;">RIF: ${this.esc(c.rif_comercio)} • ${this.esc(c.categoria_comercial)}</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">📍 ${this.esc(c.ubicacion)}</div>
             <div style="font-size:12px;color:var(--text-muted);">👥 Aforo: ${c.aforo_max} • Horario: ${this.esc(c.horario_atencion)} • <strong>${c.servicios} servicios</strong></div>
           </div>`).join('');
       } else {
@@ -1214,7 +1213,7 @@ window.MockupsLiveDB = {
               <span style="background:#E0E7FF;color:#3730A3;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:800;">${this.esc(u.tipo_usuario)}</span>
             </div>
             <div style="font-size:12px;color:var(--text-muted);">ID Fiscal/Doc: <code>${this.esc(u.identificador)}</code></div>
-            <div style="font-size:12px;color:var(--text-muted);">Email: ${this.esc(u.email)} • Estado: <strong>${this.esc(u.estado_cuenta)}</strong></div>
+            <div style="font-size:12px;color:var(--text-muted);">Correo: ${this.esc(u.correo)} • Estado: <strong>${this.esc(u.estado_cuenta)}</strong></div>
           </div>`).join('');
       }
 
@@ -1244,10 +1243,10 @@ window.MockupsLiveDB = {
           <tbody>
             ${rows.map((c) => `
               <tr>
-                <td style="font-family:var(--font-mono);font-weight:700;">${this.esc(c.codigo_verificacion)}</td>
+                <td style="font-family:var(--font-mono);font-weight:700;">${this.esc(c.cod_verificacion)}</td>
                 <td>${this.esc(c.tipo_reserva)}</td>
                 <td>${this.esc(c.reserva)}</td>
-                <td>${c.nro_beneficiarios}</td>
+                <td>${c.cant_beneficiarios}</td>
                 <td>Bs. ${c.monto_abonado}</td>
                 <td>${this.badgeEstado(c.estado_credencial)}</td>
               </tr>`).join('')}

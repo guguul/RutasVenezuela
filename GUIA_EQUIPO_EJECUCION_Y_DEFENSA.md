@@ -33,7 +33,7 @@ En este equipo ya se instaló PostgreSQL 16.6 portable en `C:\Users\Personal\pgs
    npm start
    ```
 4. **Abrir ambas interfaces sincronizadas con la BD:**
-   * **Consola Tabular SQL / RBAC (`http://localhost:3000`):** Vista administrativa tabular sobre las **32 tablas**, formularios etiquetados y demostración de seguridad por roles (`SET LOCAL ROLE`). Verás en la barra superior derecha la píldora **`PostgreSQL OK (rutas_venezuela)`**.
+   * **Consola Tabular SQL / RBAC (`http://localhost:3000`):** Vista administrativa tabular sobre las **34 tablas**, formularios etiquetados y demostración de seguridad por roles (`SET LOCAL ROLE`). Verás en la barra superior derecha la píldora **`PostgreSQL OK (rutas_venezuela)`**.
    * **Interfaz Visual Completa / Mockups en Vivo (`http://localhost:3000/mockups/rutas_venezuela_mockups.html`):** Mismo backend PostgreSQL con diseño Airbnb, **Mapa Real de Venezuela**, **Ficha CC-01 dinámica al clic** y **Visor RA 3D WebRTC**; cualquier cambio realizado en la consola tabular se refleja automáticamente en los mockups.
 5. **Al terminar de probar, apagar PostgreSQL limpiamente:**
    ```powershell
@@ -67,10 +67,10 @@ Esto es exactamente lo que debe ejecutarse en una máquina limpia (computadora d
    ```
    *(Te pedirá la contraseña de `postgres` de esa máquina una sola vez si `pg_hba.conf` usa `scram-sha-256`).*
    **Salida esperada sin errores:**
-   * Creación de **32 tablas** (`02`, `03`, `04`).
+   * Creación de **34 tablas** (`02`, `03`, `04`).
    * Instalación de **24 funciones**, **15 Stored Procedures** y **33 Triggers** (`05`, `06`, `07`).
    * Creación de **6 roles** (`rol_admin_bd`, `rol_institucion`, `rol_guia`, `rol_comercio`, `rol_visitante`, `rol_anonimo`), **5 cuentas LOGIN** (`usr_admin_rv`, `usr_ipc_patrimonio`, `usr_guia_carlos`, `usr_comercio_cacao`, `usr_visitante_portal`) y **16 índices B+** (`08`).
-   * Carga de datos semilla en **32/32 tablas** (`09`).
+   * Carga de datos semilla en **34/34 tablas** (`09`).
    * Creación de **6 vistas de reportes** (`vw_rep01`, `vw_rep02` + detalle, `vw_rep03`, `vw_rep04`, `vw_rep05`) y ejecución de **CC-01 a CC-09** (`10`).
    * Mensajes `NOTICE: [OK ...]` de rechazo controlado `SQLSTATE P0001` para todos los triggers (`11`), cerrando con **`>>> INSTALACIÓN Y VERIFICACIÓN COMPLETADAS EXITOSAMENTE.`**
 4. **Volver a la raíz, arrancar el servidor y probar:**
@@ -121,11 +121,11 @@ Esto es exactamente lo que debe ejecutarse en una máquina limpia (computadora d
 ### 2.2. Javier Bonilla — Módulo C (Actores 7A, Servicios, Pases Digitales y Seguridad Total)
 
 #### A. Dónde encontrar tu trabajo en los documentos
-* `docs/entrega_2/Documentacion_Tecnica_Modulo_C_Javier_Bonilla.md`: documento técnico del Módulo C y de la Seguridad Total (ERE corregido, reglas `RL-C01` a `RL-C10`, rutinas, roles, cuentas, privilegios, consultas, reportes y pantallas).
-* `database/entrega_2/ere/modelo_ere_modulo_c_corregido.drawio` (y `.png` / `.pdf`): ERE corregido del Módulo C.
+* `docs/entrega_2/Documentacion_Tecnica_Modulo_C_Javier_Bonilla.md`: documento técnico del Módulo C y de la Seguridad Total (traducción del ERE de la Entrega 1, reglas `RL-C01` a `RL-C10`, rutinas, roles, cuentas, privilegios, consultas, reportes y pantallas).
+* `database/entrega_1/modelo_ere_modulo_c.png` (y `.pdf` / `.xml`): ERE del Módulo C de la Entrega 1, el que se traduce al relacional.
 
 #### B. Trazabilidad de archivos en código (`RutasVenezuela/`)
-* **Base de Datos:** `03_ddl_tablas_modulo_c_javier.sql` (9 tablas), `06_triggers_plpgsql_modulo_c_javier.sql` (10 SPs, 4 funciones y triggers `RL-C`), `08_seguridad_rbac_e_indices.sql` (roles, cuentas y privilegios), `10_consultas_complejas_y_reportes.sql` (`CC-05`, `CC-06`, `CC-09`, `vw_rep02_redencion_credenciales`, `vw_rep02_detalle_credenciales`, `vw_rep05_monitoreo_comercios_y_servicios`).
+* **Base de Datos:** `03_ddl_tablas_modulo_c_javier.sql` (11 tablas), `06_triggers_plpgsql_modulo_c_javier.sql` (10 SPs, 4 funciones y triggers `RL-C`), `08_seguridad_rbac_e_indices.sql` (roles, cuentas y privilegios), `10_consultas_complejas_y_reportes.sql` (`CC-05`, `CC-06`, `CC-09`, `vw_rep02_redencion_credenciales`, `vw_rep02_detalle_credenciales`, `vw_rep05_monitoreo_comercios_y_servicios`).
 * **Backend MVC:** `src/models/moduloC.javier.model.js` → `src/controllers/moduloC.javier.controller.js` → `src/routes/moduloC.routes.js` (+ `src/config/db.js` para `SET LOCAL ROLE`).
 * **Frontend MVC:** `public/js/views/moduloC.javier.view.js` (pestaña **`Módulo C — Javier Bonilla (Actores y Credenciales)`**).
 

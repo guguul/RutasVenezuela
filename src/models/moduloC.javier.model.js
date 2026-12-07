@@ -35,7 +35,7 @@ async function comoAnonimo(callback) {
   }
 }
 
-// Devuelve { id_usuario, tipo_usuario, nombre_mostrar, email, rol_bd } o null
+// Devuelve { id_usuario, tipo_usuario, nombre_mostrar, correo, rol_bd } o null
 // si el identificador o la contraseña no coinciden (o la cuenta no está activa).
 async function autenticarActor({ tipo_actor, identificador, identificador2, clave }) {
   return comoAnonimo(async (client) => {
@@ -56,7 +56,7 @@ const ACTOR_SORT_WHITELIST = {
   id_usuario: 'u.id_usuario',
   nombre: 'nombre',
   tipo_usuario: 'u.tipo_usuario',
-  email: 'u.email',
+  correo: 'u.correo',
   estado_cuenta: 'u.estado_cuenta',
   fecha_registro: 'u.fecha_registro'
 };
@@ -79,17 +79,17 @@ async function listarUsuarios({ q = '', tipo_usuario = '', estado_cuenta = '', p
 
   const sql = `
     SELECT u.id_usuario, u.tipo_usuario,
-           COALESCE(v.nombre_completo, g.nombre_completo, ca.razon_social, i.denominacion_oficial) AS nombre,
+           COALESCE(v.nombres || ' ' || v.apellidos, 'Guía ' || g.nro_rtn, ca.razon_social, i.denominacion_oficial) AS nombre,
            COALESCE(v.tipo_doc || ' ' || v.num_doc, g.nro_rtn, ca.rif_comercio, i.rif_institucion) AS identificador,
-           u.email, u.estado_cuenta, u.fecha_registro,
+           u.correo, u.estado_cuenta, u.fecha_registro,
            COUNT(*) OVER() AS total_registros
       FROM USUARIO u
       LEFT JOIN VISITANTE v        ON v.id_usuario = u.id_usuario
       LEFT JOIN GUIA g             ON g.id_usuario = u.id_usuario
       LEFT JOIN COMERCIO_ALIADO ca ON ca.id_usuario = u.id_usuario
       LEFT JOIN INSTITUCION i      ON i.id_usuario = u.id_usuario
-     WHERE ($1 = '' OR LOWER(u.email) LIKE LOWER('%' || $1 || '%')
-                    OR LOWER(COALESCE(v.nombre_completo, g.nombre_completo, ca.razon_social, i.denominacion_oficial))
+     WHERE ($1 = '' OR LOWER(u.correo) LIKE LOWER('%' || $1 || '%')
+                    OR LOWER(COALESCE(v.nombres || ' ' || v.apellidos, ca.razon_social, i.denominacion_oficial, ''))
                        LIKE LOWER('%' || $1 || '%')
                     OR LOWER(COALESCE(v.num_doc, g.nro_rtn, ca.rif_comercio, i.rif_institucion))
                        LIKE LOWER('%' || $1 || '%'))
@@ -112,7 +112,7 @@ async function listarUsuarios({ q = '', tipo_usuario = '', estado_cuenta = '', p
 async function obtenerUsuario(id_usuario, pgRole) {
   return withTransaction(async (client) => {
     const { rows } = await client.query(
-      `SELECT id_usuario, email, fecha_registro, estado_cuenta, tipo_usuario
+      `SELECT id_usuario, correo, fecha_registro, estado_cuenta, tipo_usuario
          FROM USUARIO WHERE id_usuario = $1`,
       [Number(id_usuario)]
     );
@@ -146,7 +146,7 @@ async function registrarVisitante(p) {
     const { rows } = await client.query(
       'CALL sp_registrar_visitante($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL)',
       [
-        p.email, p.clave, p.tipo_doc, p.num_doc, p.nombres, p.apellidos, p.pais_origen,
+        p.correo, p.clave, p.tipo_doc, p.num_doc, p.nombres, p.apellidos, p.pais_origen,
         p.idioma_nativo, p.telefono_emergencia, valor(p.grupo_sanguineo), valor(p.necesidad_accesibilidad) || 'Ninguna'
       ]
     );
@@ -158,9 +158,9 @@ async function registrarVisitante(p) {
 async function registrarGuia(p, pgRole) {
   return withTransaction(async (client) => {
     const { rows } = await client.query(
-      'CALL sp_registrar_guia($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL)',
+      'CALL sp_registrar_guia($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL)',
       [
-        p.email, p.clave, p.nombre_completo, p.nro_rtn, p.cod_licencia, p.acreditacion_oficial,
+        p.correo, p.clave, p.nro_rtn, p.cod_licencia, p.acreditacion_oficial,
         Number(p.anos_trayectoria || 0), p.tarifa_horaria, p.zona_asignada,
         lista(p.idiomas), lista(p.especialidades)
       ]
@@ -172,11 +172,10 @@ async function registrarGuia(p, pgRole) {
 async function registrarComercio(p, pgRole) {
   return withTransaction(async (client) => {
     const { rows } = await client.query(
-      'CALL sp_registrar_comercio($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULL)',
+      'CALL sp_registrar_comercio($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL)',
       [
-        p.email, p.clave, p.rif_comercio, p.razon_social, p.categoria_comercial, Number(p.aforo_max),
-        p.num_permiso_sanitario, p.hora_apertura, p.hora_cierre, p.cod_estado, p.nombre_mun, p.nombre_par,
-        valor(p.cuenta_bancaria)
+        p.correo, p.clave, p.rif_comercio, p.razon_social, p.categoria_comercial, Number(p.aforo_max),
+        p.num_permiso_sanitario, p.hora_apertura, p.hora_cierre, valor(p.cuenta_bancaria)
       ]
     );
     return { id_usuario: Number(rows[0].p_id_usuario) };
@@ -188,7 +187,7 @@ async function registrarInstitucion(p, pgRole) {
     const { rows } = await client.query(
       'CALL sp_registrar_institucion($1, $2, $3, $4, $5, $6, $7, NULL)',
       [
-        p.email, p.clave, p.rif_institucion, p.denominacion_oficial, p.nivel_competencia,
+        p.correo, p.clave, p.rif_institucion, p.denominacion_oficial, p.nivel_competencia,
         p.funcionario_enlace, p.decreto_adscripcion
       ]
     );
@@ -202,8 +201,8 @@ async function actualizarUsuario(id_usuario, p, pgRole) {
   return withTransaction(async (client) => {
     const id = Number(id_usuario);
     const { rows } = await client.query(
-      'UPDATE USUARIO SET email = COALESCE($2, email) WHERE id_usuario = $1 RETURNING tipo_usuario',
-      [id, valor(p.email)]
+      'UPDATE USUARIO SET correo = COALESCE($2, correo) WHERE id_usuario = $1 RETURNING tipo_usuario',
+      [id, valor(p.correo)]
     );
     if (!rows.length) return null;
     const tipo = rows[0].tipo_usuario;
@@ -297,7 +296,7 @@ function resultado(rows, pag) {
 // ----------------------------------------------------------------------------
 const GUIA_SORT_WHITELIST = {
   ranking: 'd.ranking_guia',
-  nombre: 'd.nombre_completo',
+  rtn: 'd.nro_rtn',
   tarifa: 'd.tarifa_horaria',
   anos: 'd.anos_trayectoria',
   zona: 'd.zona_asignada'
@@ -309,9 +308,14 @@ async function directorioGuias({ q = '', idioma = '', tarifa_max = '', ...opcion
   const pag = paginado(opciones, GUIA_SORT_WHITELIST, 'd.ranking_guia');
   const sql = `
     WITH directorio AS (
-        SELECT g.id_usuario, g.nombre_completo, g.acreditacion_oficial, g.zona_asignada,
+        SELECT g.id_usuario, g.nro_rtn, g.acreditacion_oficial, g.zona_asignada,
                g.anos_trayectoria, g.tarifa_horaria,
                STRING_AGG(gi.idioma, ', ' ORDER BY gi.idioma) AS idiomas,
+               -- acompana: rutas que acompaña el guía
+               (SELECT STRING_AGG(r.nombre_ruta, ', ' ORDER BY r.nombre_ruta)
+                  FROM GUIA_ACOMPANA_RUTA ga
+                  JOIN RUTA r ON r.id_ruta = ga.id_ruta
+                 WHERE ga.id_usuario_guia = g.id_usuario) AS rutas_acompana,
                DENSE_RANK() OVER (ORDER BY g.anos_trayectoria DESC, g.tarifa_horaria ASC) AS ranking_guia
           FROM GUIA g
           JOIN USUARIO u ON u.id_usuario = g.id_usuario
@@ -321,7 +325,7 @@ async function directorioGuias({ q = '', idioma = '', tarifa_max = '', ...opcion
     )
     SELECT d.*, COUNT(*) OVER() AS total_registros
       FROM directorio d
-     WHERE ($1 = '' OR LOWER(d.nombre_completo) LIKE LOWER('%' || $1 || '%')
+     WHERE ($1 = '' OR LOWER(d.nro_rtn) LIKE LOWER('%' || $1 || '%')
                     OR LOWER(d.zona_asignada) LIKE LOWER('%' || $1 || '%'))
        AND ($2 = '' OR LOWER(d.idiomas) LIKE LOWER('%' || $2 || '%'))
        AND ($3::NUMERIC IS NULL OR d.tarifa_horaria <= $3)
@@ -345,7 +349,6 @@ async function directorioComercios({ q = '', categoria = '', ...opciones }, pgRo
   const pag = paginado(opciones, COMERCIO_SORT_WHITELIST, 'ca.razon_social');
   const sql = `
     SELECT ca.id_usuario, ca.rif_comercio, ca.razon_social, ca.categoria_comercial, ca.aforo_max,
-           ca.nombre_par || ' (' || ca.nombre_mun || ', ' || ca.cod_estado || ')' AS ubicacion,
            TO_CHAR(ca.hora_apertura, 'HH24:MI') || ' - ' || TO_CHAR(ca.hora_cierre, 'HH24:MI') AS horario_atencion,
            (SELECT COUNT(*) FROM SERVICIO_COMERCIAL sc WHERE sc.id_usuario_comercio = ca.id_usuario) AS servicios,
            COUNT(*) OVER() AS total_registros
@@ -353,7 +356,7 @@ async function directorioComercios({ q = '', categoria = '', ...opciones }, pgRo
       JOIN USUARIO u ON u.id_usuario = ca.id_usuario
      WHERE u.estado_cuenta = 'Activa'
        AND ($1 = '' OR LOWER(ca.razon_social) LIKE LOWER('%' || $1 || '%')
-                    OR LOWER(ca.nombre_par || ' ' || ca.nombre_mun) LIKE LOWER('%' || $1 || '%'))
+                    OR LOWER(ca.rif_comercio) LIKE LOWER('%' || $1 || '%'))
        AND ($2 = '' OR ca.categoria_comercial = $2)
      ORDER BY ${pag.orden} ${pag.dir}, ca.id_usuario
      LIMIT $3 OFFSET $4;
@@ -368,20 +371,24 @@ async function directorioComercios({ q = '', categoria = '', ...opciones }, pgRo
 // null = el administrador, que opera sobre cualquiera).
 // ----------------------------------------------------------------------------
 const SERVICIO_SORT_WHITELIST = {
-  codigo: 'sc.codigo_servicio',
+  codigo: 'sc.cod_servicio',
   nombre: 'sc.nombre_servicio',
   tipologia: 'sc.tipologia_servicio',
-  precio: 'sc.precio_referencial_bs',
+  precio: 'sc.precio_servicio',
   descuento: 'sc.descuento_pct_con_pase',
   comercio: 'ca.razon_social'
 };
 
 async function listarServicios({ q = '', tipologia = '', id_comercio = '', ...opciones }, pgRole) {
-  const pag = paginado(opciones, SERVICIO_SORT_WHITELIST, 'sc.codigo_servicio');
+  const pag = paginado(opciones, SERVICIO_SORT_WHITELIST, 'sc.cod_servicio');
   const sql = `
-    SELECT sc.codigo_servicio, sc.nombre_servicio, sc.tipologia_servicio, sc.descripcion_servicio,
-           sc.precio_referencial_bs, sc.descuento_pct_con_pase, sc.id_usuario_comercio, ca.razon_social,
-           ca.nombre_par || ' (' || ca.nombre_mun || ', ' || ca.cod_estado || ')' AS ubicacion,
+    SELECT sc.cod_servicio, sc.nombre_servicio, sc.tipologia_servicio, sc.descripcion_servicio,
+           sc.precio_servicio, sc.descuento_pct_con_pase, sc.id_usuario_comercio, ca.razon_social,
+           -- disponible_en: rutas en las que está disponible el servicio
+           (SELECT STRING_AGG(r.nombre_ruta, ', ' ORDER BY r.nombre_ruta)
+              FROM SERVICIO_DISPONIBLE_EN_RUTA d
+              JOIN RUTA r ON r.id_ruta = d.id_ruta
+             WHERE d.cod_servicio = sc.cod_servicio) AS rutas,
            COUNT(*) OVER() AS total_registros
       FROM SERVICIO_COMERCIAL sc
       JOIN COMERCIO_ALIADO ca ON ca.id_usuario = sc.id_usuario_comercio
@@ -392,7 +399,7 @@ async function listarServicios({ q = '', tipologia = '', id_comercio = '', ...op
                     OR LOWER(ca.razon_social) LIKE LOWER('%' || $1 || '%'))
        AND ($2 = '' OR sc.tipologia_servicio = $2)
        AND ($3::BIGINT IS NULL OR sc.id_usuario_comercio = $3)
-     ORDER BY ${pag.orden} ${pag.dir}, sc.codigo_servicio
+     ORDER BY ${pag.orden} ${pag.dir}, sc.cod_servicio
      LIMIT $4 OFFSET $5;
   `;
   const { rows } = await queryWithRole(
@@ -407,11 +414,11 @@ async function crearServicio(p, id_comercio, pgRole) {
     const { rows } = await client.query(
       `INSERT INTO SERVICIO_COMERCIAL
            (id_usuario_comercio, nombre_servicio, tipologia_servicio, descripcion_servicio,
-            precio_referencial_bs, descuento_pct_con_pase)
+            precio_servicio, descuento_pct_con_pase)
        VALUES ($1, $2, $3, $4, $5, COALESCE($6::NUMERIC, 0))
-       RETURNING codigo_servicio`,
+       RETURNING cod_servicio`,
       [Number(id_comercio), p.nombre_servicio, p.tipologia_servicio, valor(p.descripcion_servicio),
-       p.precio_referencial_bs, valor(p.descuento_pct_con_pase)]
+       p.precio_servicio, valor(p.descuento_pct_con_pase)]
     );
     return rows[0];
   }, pgRole);
@@ -424,13 +431,13 @@ async function actualizarServicio(codigo, p, id_comercio, pgRole) {
           SET nombre_servicio = COALESCE($3, nombre_servicio),
               tipologia_servicio = COALESCE($4, tipologia_servicio),
               descripcion_servicio = COALESCE($5, descripcion_servicio),
-              precio_referencial_bs = COALESCE($6, precio_referencial_bs),
+              precio_servicio = COALESCE($6, precio_servicio),
               descuento_pct_con_pase = COALESCE($7, descuento_pct_con_pase)
-        WHERE codigo_servicio = UPPER($1)
+        WHERE cod_servicio = UPPER($1)
           AND ($2::BIGINT IS NULL OR id_usuario_comercio = $2)
-       RETURNING codigo_servicio`,
+       RETURNING cod_servicio`,
       [codigo, id_comercio, valor(p.nombre_servicio), valor(p.tipologia_servicio), valor(p.descripcion_servicio),
-       valor(p.precio_referencial_bs), valor(p.descuento_pct_con_pase)]
+       valor(p.precio_servicio), valor(p.descuento_pct_con_pase)]
     );
     return rows[0] || null;
   }, pgRole);
@@ -440,7 +447,7 @@ async function eliminarServicio(codigo, id_comercio, pgRole) {
   return withTransaction(async (client) => {
     const { rowCount } = await client.query(
       `DELETE FROM SERVICIO_COMERCIAL
-        WHERE codigo_servicio = UPPER($1)
+        WHERE cod_servicio = UPPER($1)
           AND ($2::BIGINT IS NULL OR id_usuario_comercio = $2)`,
       [codigo, id_comercio]
     );
@@ -448,7 +455,7 @@ async function eliminarServicio(codigo, id_comercio, pgRole) {
   }, pgRole);
 }
 
-// CC-09: servicios de una tipología a lo largo de una ruta.
+// CC-09: servicios de una tipología disponibles a lo largo de una ruta.
 async function serviciosEnRuta(id_ruta, { tipologia = '', desde = 1 }, pgRole) {
   const { rows } = await queryWithRole(
     'SELECT * FROM fn_servicios_en_ruta($1, $2, $3)',
@@ -462,8 +469,7 @@ async function serviciosEnRuta(id_ruta, { tipologia = '', desde = 1 }, pgRole) {
 // CRUD-06: Credenciales de acceso (pases digitales).
 // ----------------------------------------------------------------------------
 const PASE_SORT_WHITELIST = {
-  codigo: 'c.codigo_verificacion',
-  emision: 'c.fecha_emision',
+  codigo: 'c.cod_verificacion',
   visita: 'c.fecha_hora_visita',
   estado: 'c.estado_credencial',
   monto: 'c.monto_abonado',
@@ -475,23 +481,22 @@ const PASE_SORT_WHITELIST = {
 async function listarCredenciales({ q = '', estado = '', ...opciones }, id_visitante, pgRole) {
   const pag = paginado(opciones, PASE_SORT_WHITELIST, 'c.fecha_hora_visita');
   const sql = `
-    SELECT c.codigo_verificacion, c.id_usuario,
-           CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Servicio' END AS tipo_reserva,
-           COALESCE(h.nombre, sc.nombre_servicio) AS reserva,
-           COALESCE(ca.razon_social, g.nombre_completo) AS validador,
-           c.fecha_emision, c.fecha_hora_visita, c.nro_beneficiarios, c.monto_abonado,
+    SELECT c.cod_verificacion, c.id_usuario,
+           CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Comercio' END AS tipo_reserva,
+           COALESCE(h.nombre, 'Servicios de ' || ca.razon_social) AS reserva,
+           COALESCE(ca.razon_social, 'Guía ' || g.nro_rtn) AS validador,
+           c.fecha_hora_visita, c.cant_beneficiarios, c.monto_abonado,
            c.estado_credencial, c.fecha_hora_canje,
            COUNT(*) OVER() AS total_registros
       FROM CREDENCIAL_ACCESO c
-      LEFT JOIN HITO h                ON h.id_hito = c.id_hito
-      LEFT JOIN SERVICIO_COMERCIAL sc ON sc.codigo_servicio = c.codigo_servicio
-      LEFT JOIN COMERCIO_ALIADO ca    ON ca.id_usuario = c.id_usuario_comercio
-      LEFT JOIN GUIA g                ON g.id_usuario = c.id_usuario_guia
+      LEFT JOIN HITO h             ON h.id_hito = c.id_hito
+      LEFT JOIN COMERCIO_ALIADO ca ON ca.id_usuario = c.id_usuario_comercio
+      LEFT JOIN GUIA g             ON g.id_usuario = c.id_usuario_guia
      WHERE ($1::BIGINT IS NULL OR c.id_usuario = $1)
        AND ($2 = '' OR c.estado_credencial = $2)
-       AND ($3 = '' OR LOWER(c.codigo_verificacion) LIKE LOWER('%' || $3 || '%')
-                    OR LOWER(COALESCE(h.nombre, sc.nombre_servicio)) LIKE LOWER('%' || $3 || '%'))
-     ORDER BY ${pag.orden} ${pag.dir}, c.codigo_verificacion
+       AND ($3 = '' OR LOWER(c.cod_verificacion) LIKE LOWER('%' || $3 || '%')
+                    OR LOWER(COALESCE(h.nombre, ca.razon_social)) LIKE LOWER('%' || $3 || '%'))
+     ORDER BY ${pag.orden} ${pag.dir}, c.cod_verificacion
      LIMIT $4 OFFSET $5;
   `;
   const { rows } = await queryWithRole(
@@ -516,17 +521,17 @@ async function listarHitosConPase(pgRole) {
   return rows;
 }
 
-// El visitante compra un pase a su nombre. Reserva un hito (id_hito) o un
-// servicio (codigo_servicio); el procedimiento valida las reglas y devuelve
-// el código de verificación.
+// El visitante compra un pase a su nombre. Ampara un hito (id_hito) y lo valida
+// un guía o un comercio; sin hito, es un pase para los servicios del comercio
+// que lo valida. El procedimiento valida las reglas y devuelve el código.
 async function emitirCredencial(id_visitante, p, pgRole) {
   return withTransaction(async (client) => {
     const { rows } = await client.query(
-      'CALL sp_emitir_credencial($1, $2, $3, $4, $5, $6, $7, $8, NULL)',
-      [Number(id_visitante), p.fecha_hora_visita, p.monto_abonado, Number(p.nro_beneficiarios) || 1,
-       valor(p.id_hito), valor(p.codigo_servicio), valor(p.id_comercio_validador), valor(p.id_guia_validador)]
+      'CALL sp_emitir_credencial($1, $2, $3, $4, $5, $6, $7, NULL)',
+      [Number(id_visitante), p.fecha_hora_visita, p.monto_abonado, Number(p.cant_beneficiarios) || 1,
+       valor(p.id_hito), valor(p.id_comercio_validador), valor(p.id_guia_validador)]
     );
-    return { codigo_verificacion: rows[0].p_codigo };
+    return { cod_verificacion: rows[0].p_codigo };
   }, pgRole);
 }
 
@@ -535,14 +540,14 @@ async function emitirCredencial(id_visitante, p, pgRole) {
 async function cancelarCredencial(codigo, id_visitante, pgRole) {
   return withTransaction(async (client) => {
     const { rows } = await client.query(
-      'SELECT id_usuario FROM CREDENCIAL_ACCESO WHERE codigo_verificacion = UPPER(TRIM($1))',
+      'SELECT id_usuario FROM CREDENCIAL_ACCESO WHERE cod_verificacion = UPPER(TRIM($1))',
       [codigo]
     );
     if (!rows.length || (id_visitante !== null && Number(rows[0].id_usuario) !== Number(id_visitante))) {
       return null;
     }
     await client.query('CALL sp_cancelar_credencial($1)', [codigo]);
-    return { codigo_verificacion: String(codigo).trim().toUpperCase(), estado_credencial: 'Cancelada' };
+    return { cod_verificacion: String(codigo).trim().toUpperCase(), estado_credencial: 'Cancelada' };
   }, pgRole);
 }
 
@@ -550,7 +555,7 @@ async function cancelarCredencial(codigo, id_visitante, pgRole) {
 async function canjearCredencial(codigo, id_validador, pgRole) {
   return withTransaction(async (client) => {
     await client.query('CALL sp_canjear_credencial($1, $2)', [codigo, Number(id_validador)]);
-    return { codigo_verificacion: String(codigo).trim().toUpperCase(), estado_credencial: 'Canjeada' };
+    return { cod_verificacion: String(codigo).trim().toUpperCase(), estado_credencial: 'Canjeada' };
   }, pgRole);
 }
 

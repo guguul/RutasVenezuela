@@ -14,11 +14,11 @@ Este documento describe solo el trabajo del Módulo C y de la seguridad. Los mó
 
 | Capa | Archivo | Contenido |
 |---|---|---|
-| Modelo conceptual | `database/entrega_2/ere/modelo_ere_modulo_c_corregido.drawio` (también `.png` y `.pdf`) | ERE corregido del Módulo C |
-| Tablas | `database/entrega_2/sql/03_ddl_tablas_modulo_c_javier.sql` | 9 tablas con sus claves, claves alternas, claves foráneas y CHECK |
+| Modelo conceptual | `database/entrega_1/modelo_ere_modulo_c.png` (también `.pdf` y `.xml`) | ERE del Módulo C de la Entrega 1 |
+| Tablas | `database/entrega_2/sql/03_ddl_tablas_modulo_c_javier.sql` | 11 tablas con sus claves, claves alternas, claves foráneas y CHECK |
 | Rutinas | `database/entrega_2/sql/06_triggers_plpgsql_modulo_c_javier.sql` | 10 procedimientos, 4 funciones y los triggers de las reglas RL-C |
 | Seguridad | `database/entrega_2/sql/08_seguridad_rbac_e_indices.sql` (secciones 1, 2, 3 y 3.G) | Roles, cuentas, privilegios de sistema y de objeto, índices del Módulo C |
-| Datos | `database/entrega_2/sql/09_datos_prueba_venezuela.sql` | Actores, servicios y pases de prueba |
+| Datos | `database/entrega_2/sql/09_datos_prueba_venezuela.sql` | Actores, servicios, rutas de servicios y guías, y pases de prueba |
 | Consultas y reportes | `database/entrega_2/sql/10_consultas_complejas_y_reportes.sql` | CC-05, CC-06, CC-09, REP-02 y REP-05 |
 | Pruebas | `database/entrega_2/sql/11_pruebas_triggers_y_crud_en_vivo.sql` | Casos que violan y que cumplen cada regla |
 | Modelo (MVC) | `src/models/moduloC.javier.model.js` | Consultas parametrizadas, siempre con el rol de PostgreSQL del usuario |
@@ -26,38 +26,39 @@ Este documento describe solo el trabajo del Módulo C y de la seguridad. Los mó
 | Rutas (MVC) | `src/routes/moduloC.routes.js` | Endpoints `/api/modulo-c/...` |
 | Vista (MVC) | `public/js/views/moduloC.javier.view.js` | Pestaña «Módulo C — Javier Bonilla» |
 
-## 2. Modelo Entidad-Relación Extendido corregido
+## 2. Modelo Entidad-Relación Extendido
 
-![ERE corregido del Módulo C](../../database/entrega_2/ere/modelo_ere_modulo_c_corregido.png)
+Las tablas traducen el ERE del Módulo C de la Entrega 1, sin cambiarlo.
 
-### 2.1. Correcciones respecto al ERE de la Entrega 1
+![ERE del Módulo C (Entrega 1)](../../database/entrega_1/modelo_ere_modulo_c.png)
 
-El diagrama de la Entrega 1 (`database/entrega_1/modelo_ere_modulo_c.xml`) no coincidía con lo que pide el enunciado para los pases ni con las tablas de la Entrega 2. Se corrigió así:
-
-1. **USUARIO:** `correo` pasa a llamarse `email` y se agrega `tipo_usuario`, el atributo que define la especialización disjunta y total en VISITANTE, GUIA, COMERCIO_ALIADO e INSTITUCION.
-2. **VISITANTE:** `documento` es un atributo compuesto `{tipo_doc, num_doc}` y es clave; `nombre_completo` es derivado (`nombres || ' ' || apellidos`).
-3. **GUIA:** `nro_rtn` es clave; se agrega `nombre_completo`; `idiomas_dominados` y `especialidades_tematicas` son multivaluados (en el modelo relacional son las tablas `GUIA_IDIOMA` y `GUIA_ESPECIALIDAD`).
-4. **COMERCIO_ALIADO:** nueva interrelación **SE_LOCALIZA_EN** con PARROQUIA (Módulo A), con participación (1,1). Ubicar al comercio permite saber qué servicios hay a lo largo de una ruta (CC-09).
-5. **SERVICIO:** la clave es `codigo_servicio` (formato `SRV-0001`), el precio es `precio_referencial_bs` y se agrega `descuento_pct_con_pase` (lo usa la CC-07 del Módulo D). En **OFRECE** un comercio participa con (0,n): puede registrarse antes de publicar servicios.
-6. **CREDENCIAL_ACCESO (pase digital):** la clave es `codigo_verificacion` (formato `RV-XXXXXXXX`), `cant_beneficiarios` pasa a `nro_beneficiarios` y se agrega `fecha_emision`.
-7. **Reserva del pase:** `ampara_hito` pasa a llamarse **ACCEDE_A** y se agrega **CUBRE** (pase de un servicio). Cada pase reserva un hito o un servicio, nunca los dos (RL-C09).
-8. **Validador del pase:** la interrelación `valida_canje`, que unía al pase con el guía y con el comercio a la vez, se separa en **VALIDA** (guía) y **COMPRUEBA** (comercio), ambas (0,1) del lado del pase. Cada pase tiene exactamente un validador (RL-C09).
-9. **Se retiran `disponible_en` (SERVICIO–RUTA) y `acompana` (GUIA–RUTA).** Los servicios de una ruta se obtienen con SE_LOCALIZA_EN y la secuencia de la ruta, así que guardarlos aparte duplicaría datos. El guía curador de una ruta fija ya es el atributo `guia_curador` de RUTA_FIJA (Módulo B), y ningún requisito del Módulo C usa `acompana`.
-
-### 2.2. Del ERE a las tablas
+### 2.1. Del ERE a las tablas
 
 | Elemento del ERE | Tabla o columna | Cómo se tradujo |
 |---|---|---|
 | USUARIO y sus 4 subclases (d, total) | `USUARIO`, `VISITANTE`, `GUIA`, `COMERCIO_ALIADO`, `INSTITUCION` | Opción 7A de Navathe: una tabla por clase; la subclase usa `id_usuario` como clave primaria y foránea |
-| `idiomas_dominados`, `especialidades_tematicas` | `GUIA_IDIOMA`, `GUIA_ESPECIALIDAD` | Paso 6: tabla propia con clave `(id_usuario, valor)` |
-| `nombre_completo` de VISITANTE | Columna generada | `GENERATED ALWAYS AS (...) STORED`: une nombres y apellidos |
-| OFRECE (1:N) | `SERVICIO_COMERCIAL.id_usuario_comercio` | Clave foránea NOT NULL |
-| SE_LOCALIZA_EN (1:N) | `COMERCIO_ALIADO.(cod_estado, nombre_mun, nombre_par)` | Clave foránea compuesta NOT NULL hacia PARROQUIA |
-| ADQUIERE (1:N) | `CREDENCIAL_ACCESO.id_usuario` | Clave foránea NOT NULL hacia VISITANTE |
-| ACCEDE_A y CUBRE (1:N) | `id_hito`, `codigo_servicio` | Claves foráneas opcionales; un CHECK exige exactamente una |
-| VALIDA y COMPRUEBA (1:N) | `id_usuario_guia`, `id_usuario_comercio` | Claves foráneas opcionales; un CHECK exige exactamente una |
+| `{idiomas_dominados}`, `{especialidades_tematicas}` de GUIA | `GUIA_IDIOMA`, `GUIA_ESPECIALIDAD` | Paso 6: tabla propia con clave `(id_usuario, valor)` |
+| SERVICIO | `SERVICIO_COMERCIAL` | Paso 1: clave `cod_servicio` |
+| `ofrece` (SERVICIO 1,1 — COMERCIO 1,n) | `SERVICIO_COMERCIAL.id_usuario_comercio` | Paso 4: clave foránea NOT NULL hacia el comercio |
+| `disponible_en` (SERVICIO 0,n — RUTA 0,n) | `SERVICIO_DISPONIBLE_EN_RUTA (cod_servicio, id_ruta)` | Paso 5: tabla propia; la clave primaria son las dos claves foráneas |
+| `acompana` (GUIA 0,n — RUTA 0,n) | `GUIA_ACOMPANA_RUTA (id_usuario_guia, id_ruta)` | Paso 5: tabla propia; la clave primaria son las dos claves foráneas |
+| CREDENCIAL_ACCESO | `CREDENCIAL_ACCESO` | Paso 1: clave `cod_verificacion` |
+| `adquiere` (VISITANTE 0,n — CREDENCIAL 1,1) | `CREDENCIAL_ACCESO.id_usuario` | Paso 4: clave foránea NOT NULL hacia VISITANTE |
+| `ampara_hito` (CREDENCIAL 0,1 — HITO 0,n) | `CREDENCIAL_ACCESO.id_hito` | Paso 4: clave foránea opcional hacia HITO (Módulo A) |
+| `valida_canje`, ternaria (CREDENCIAL 0,1 — GUIA 0,n — COMERCIO 0,n) | `CREDENCIAL_ACCESO.id_usuario_guia`, `CREDENCIAL_ACCESO.id_usuario_comercio` | Como la credencial participa a lo sumo una vez, las claves del guía y del comercio quedan en su tabla; un CHECK exige exactamente una de las dos |
 
-Todas las tablas del módulo están en BCNF: en cada una, los únicos determinantes son la clave primaria y las claves alternas (`email`, `(tipo_doc, num_doc)`, `nro_rtn`, `rif_comercio`, `razon_social`, `rif_institucion`, `denominacion_oficial` y `(id_usuario_comercio, nombre_servicio)`).
+### 2.2. Columnas y reglas que no están dibujadas en el ERE
+
+- **`USUARIO.tipo_usuario`:** guarda la subclase del actor. Lo pide la regla RL-C05 de la Entrega 1 (especialización disjunta y total) y lo usan los triggers de esa regla.
+- **`SERVICIO_COMERCIAL.descuento_pct_con_pase`:** viene del modelo relacional de la Entrega 1 y lo consulta el Módulo D (CC-07). La tabla conserva el nombre `SERVICIO_COMERCIAL` del mismo documento.
+- **Pase sin hito:** el enunciado dice que un pase reserva un hito o un servicio. En el ERE, el pase se relaciona con el hito (`ampara_hito`) y con quien lo valida (`valida_canje`), no con el servicio. Por eso un pase sin hito es un pase para los servicios del comercio que lo valida: el CHECK `chk_credencial_hito_o_comercio` exige que tenga hito o comercio validador.
+- **RL-C03 (la visita es posterior a la emisión):** el ERE no tiene fecha de emisión, así que la regla se revisa al emitir el pase, en `sp_emitir_credencial`.
+- **`valida_canje`:** en la Entrega 2 se fijó que cada pase tiene un solo validador, un guía o un comercio (RL-C09). Por eso basta guardar una de las dos claves en el pase, y el CHECK `chk_credencial_validador` impide que estén las dos o ninguna.
+- **`ofrece` (1,n) del lado del comercio:** una clave foránea no puede obligar a que cada comercio tenga al menos un servicio. Todos los comercios de los datos de prueba tienen servicios; un comercio nuevo publica el suyo después de registrarse.
+
+### 2.3. Normalización
+
+Todas las tablas del módulo están en BCNF: en cada una, los únicos determinantes son la clave primaria y las claves alternas (`correo`, `(tipo_doc, num_doc)`, `nro_rtn`, `rif_comercio`, `razon_social`, `rif_institucion`, `denominacion_oficial` y `(id_usuario_comercio, nombre_servicio)`). Las tablas de los pasos 5 y 6 solo tienen su clave.
 
 ## 3. Reglas de negocio del Módulo C
 
@@ -65,13 +66,13 @@ Todas las tablas del módulo están en BCNF: en cada una, los únicos determinan
 |---|---|---|
 | RL-C01 | Un pase nace «Emitida» y pasa una sola vez a «Canjeada», «Cancelada» o «Vencida». Sus datos no se modifican después de emitido. Solo se cancela antes de la visita. | Trigger `trg_rlc01_transicion_credencial`; `sp_cancelar_credencial`; CHECK `chk_credencial_estado` y `chk_credencial_canje` |
 | RL-C02 | Todo guía tiene RTN (`RTN-00000`) y licencia, años de trayectoria ≥ 0 y tarifa > 0. | NOT NULL y CHECK `chk_guia_rtn`, `chk_guia_trayectoria`, `chk_guia_tarifa` |
-| RL-C03 | La visita no es anterior a la emisión del pase. | CHECK `chk_credencial_visita` |
+| RL-C03 | La visita es posterior al momento en que se emite el pase. | `sp_emitir_credencial` (error `P0001`) |
 | RL-C04 | Todo comercio tiene aforo > 0, permiso sanitario y horario válido (apertura < cierre). | NOT NULL y CHECK `chk_comercio_aforo`, `chk_comercio_horario` |
 | RL-C05 | Cada usuario pertenece a exactamente una subclase, la que indica `tipo_usuario` (disjunta y total). | Triggers `trg_rlc05_disyuncion_*` y triggers de restricción diferidos `trg_rlc05_totalidad_*` |
 | RL-C06 | La contraseña tiene al menos 8 caracteres con letras y números, y se guarda como hash bcrypt. Para cambiarla hay que dar la actual. | `fn_hash_clave` (pgcrypto), `sp_cambiar_clave` |
 | RL-C07 | Todo guía domina al menos un idioma. | Triggers de restricción diferidos `trg_rlc07_guia_idioma_alta` y `trg_rlc07_guia_idioma_baja` |
 | RL-C08 | El pase se canjea el día de la visita, dentro del horario del hito o del comercio, y solo lo canjea su validador. | CHECK `chk_credencial_canje_fecha`; trigger `trg_rlc08_canje_en_horario`; `sp_canjear_credencial` |
-| RL-C09 | El pase reserva exactamente un hito o un servicio y tiene exactamente un validador (guía o comercio). Si cubre un servicio, lo valida el comercio que lo ofrece. | CHECK `chk_credencial_reserva`, `chk_credencial_validador`, `chk_credencial_servicio_comercio`; clave foránea compuesta `fk_credencial_servicio` |
+| RL-C09 | El pase tiene exactamente un validador (guía o comercio). Si no reserva un hito, es para los servicios del comercio que lo valida. | CHECK `chk_credencial_validador` y `chk_credencial_hito_o_comercio` |
 | RL-C10 | Solo se emite un pase a un visitante activo, para un hito que exige pase y está operativo, con un validador activo. | Trigger `trg_rlc10_emision_credencial` |
 
 ## 4. Rutinas PL/pgSQL
@@ -86,7 +87,7 @@ Todas las tablas del módulo están en BCNF: en cada una, los únicos determinan
 | `sp_registrar_institucion` | Alta de USUARIO e INSTITUCION. | `rol_admin_bd` |
 | `sp_cambiar_clave` | Cambia la contraseña verificando la actual (RL-C06). SECURITY DEFINER. | Los cuatro actores |
 | `sp_cambiar_estado_cuenta` | Activa, suspende o da de baja una cuenta. | `rol_admin_bd` |
-| `sp_emitir_credencial` | Emite un pase y genera su código `RV-` aleatorio. SECURITY DEFINER. | `rol_visitante` |
+| `sp_emitir_credencial` | Emite un pase, revisa RL-C03 y genera su código `RV-` aleatorio. SECURITY DEFINER. | `rol_visitante` |
 | `sp_cancelar_credencial` | Cancela un pase «Emitida» antes de la visita (RL-C01). SECURITY DEFINER. | `rol_visitante` |
 | `sp_canjear_credencial` | Canjea un pase; solo su validador (RL-C08). SECURITY DEFINER. | `rol_guia`, `rol_comercio` |
 | `sp_vencer_credenciales` | Pasa a «Vencida» los pases no canjeados cuya visita ya pasó. | `rol_admin_bd` |
@@ -98,7 +99,7 @@ Todas las tablas del módulo están en BCNF: en cada una, los únicos determinan
 | `fn_hash_clave(clave)` | Hash bcrypt de una contraseña que cumple RL-C06 |
 | `fn_autenticar_actor(tipo, identificador, identificador2, clave)` | El actor y su rol de PostgreSQL si los datos son correctos y la cuenta está activa (inicio de sesión) |
 | `fn_verificar_credencial(codigo)` | CC-06: datos del pase y si está vigente |
-| `fn_servicios_en_ruta(id_ruta, tipologia, desde_secuencia)` | CC-09: servicios a lo largo de una ruta con los minutos estimados de llegada |
+| `fn_servicios_en_ruta(id_ruta, tipologia, desde_secuencia)` | CC-09: servicios disponibles en una ruta (`disponible_en`) con los minutos que faltan para terminarla |
 
 ## 5. Seguridad Total
 
@@ -133,12 +134,13 @@ S = SELECT, I = INSERT, U = UPDATE, D = DELETE; entre paréntesis, solo esas col
 | COMERCIO_ALIADO | S | S (sin cuenta bancaria) | S (sin cuenta bancaria) | S (sin cuenta bancaria) |
 | INSTITUCION | S | — | — | — |
 | SERVICIO_COMERCIAL | S | S | S, I y U (columnas), D | S |
+| SERVICIO_DISPONIBLE_EN_RUTA y GUIA_ACOMPANA_RUTA | S | S | S | S |
 | CREDENCIAL_ACCESO | S | — | — | S |
 
 - Nadie lee `clave_hash`: la contraseña se comprueba con `fn_autenticar_actor`.
-- Del guía no se publican `nro_rtn` ni `cod_licencia` (con ellos inicia sesión) y del comercio no se publica la cuenta bancaria.
+- Del guía no se publica `cod_licencia` (junto con el RTN, sirve para iniciar sesión); el RTN sí es público porque identifica al guía en los directorios. Del comercio no se publica la cuenta bancaria.
 - Nadie escribe directo en USUARIO ni en CREDENCIAL_ACCESO: se hace con los procedimientos de la sección 4.1, que validan las reglas.
-- El comercio no elige el código del servicio (lo da la secuencia `seq_codigo_servicio`) ni puede pasar un servicio a otro comercio (no tiene UPDATE sobre `id_usuario_comercio`).
+- El comercio no elige el código del servicio (lo da la secuencia `seq_cod_servicio`) ni puede pasar un servicio a otro comercio (no tiene UPDATE sobre `id_usuario_comercio`).
 - Vistas: `vw_rep02_*` las leen `rol_admin_bd` y `rol_institucion`; `vw_rep05_*` además `rol_comercio`.
 
 ### 5.4. Cómo aplica la aplicación web estos permisos
@@ -154,10 +156,10 @@ S = SELECT, I = INSERT, U = UPDATE, D = DELETE; entre paréntesis, solo esas col
 
 | Código | Qué responde | Objeto |
 |---|---|---|
-| CC-05 | Directorio de guías activos con sus idiomas y su ranking (`DENSE_RANK`: más años de trayectoria y, a igualdad, menor tarifa), con búsqueda por nombre o zona, filtro por idioma y tarifa máxima, orden y paginado | Consulta en `directorioGuias` (modelo) y en el script 10 |
+| CC-05 | Directorio de guías activos con sus idiomas, las rutas que acompañan y su ranking (`DENSE_RANK`: más años de trayectoria y, a igualdad, menor tarifa), con búsqueda por RTN o zona, filtro por idioma y tarifa máxima, orden y paginado | Consulta en `directorioGuias` (modelo) y en el script 10 |
 | CC-06 | Verificación de un pase por su código: autenticidad, datos y vigencia | `fn_verificar_credencial` |
-| CC-09 | Servicios de una tipología a lo largo de una ruta, con minutos desde el inicio y desde la posición actual | `fn_servicios_en_ruta` |
-| REP-02 | Pases emitidos, vigentes, canjeados, cancelados y vencidos por hito o servicio, con personas atendidas, monto facturado y tasa de redención; subtotales y total con `GROUP BY ROLLUP` | `vw_rep02_redencion_credenciales` y detalle `vw_rep02_detalle_credenciales` |
+| CC-09 | Servicios de una tipología disponibles en una ruta, con los minutos que faltan para terminarla desde el inicio y desde la escala en la que va el visitante | `fn_servicios_en_ruta` |
+| REP-02 | Pases emitidos, vigentes, canjeados, cancelados y vencidos por hito o por comercio, con personas atendidas, monto facturado y tasa de redención; subtotales y total con `GROUP BY ROLLUP` | `vw_rep02_redencion_credenciales` y detalle `vw_rep02_detalle_credenciales` |
 | REP-05 | Por comercio: datos de operación, servicios, tipologías, tarifa promedio y experiencias activas | `vw_rep05_monitoreo_comercios_y_servicios` |
 
 Los reportes se descargan en CSV (`?format=csv`) y se imprimen o guardan como PDF desde el navegador; la hoja de estilos de impresión oculta los menús y botones.
@@ -185,9 +187,9 @@ Las listas aceptan `page`, `limit`, `sortBy`, `sortDir` y `q`. `sortBy` se compa
 ### 7.2. Pantallas de la pestaña «Módulo C — Javier Bonilla»
 
 1. **Inicio de Sesión y Mi Cuenta:** inicio de sesión por tipo de actor (cédula o pasaporte, RTN y licencia, o RIF), registro de visitantes, datos de la cuenta y cambio de contraseña.
-2. **CRUD-05: Actores y Directorios (CC-05):** directorio de guías con ranking, directorio de comercios y padrón de actores con ficha, edición, suspensión, baja y altas.
-3. **Servicios Comerciales y CC-09:** catálogo; el comercio publica, edita y elimina sus servicios; consulta de servicios a lo largo de una ruta.
-4. **CRUD-06: Pases Digitales (CC-06):** el visitante compra pases para un hito o un servicio y cancela los suyos; guías y comercios verifican y canjean; administración e institución ven todos los pases.
+2. **CRUD-05: Actores y Directorios (CC-05):** directorio de guías con ranking y rutas que acompañan, directorio de comercios y padrón de actores con ficha, edición, suspensión, baja y altas.
+3. **Servicios Comerciales y CC-09:** catálogo con las rutas en las que está disponible cada servicio; el comercio publica, edita y elimina sus servicios; consulta de servicios a lo largo de una ruta.
+4. **CRUD-06: Pases Digitales (CC-06):** el visitante compra pases para un hito o para los servicios de un comercio y cancela los suyos; guías y comercios verifican y canjean; administración e institución ven todos los pases.
 5. **Reportes REP-02 y REP-05:** tablas con subtotales, descarga CSV e impresión a PDF.
 
 ## 8. Cómo probarlo
@@ -204,16 +206,16 @@ Se abre `http://localhost:3000` y la pestaña del Módulo C. Cuentas de prueba (
 | Actor | Identificador |
 |---|---|
 | Visitante (Valeria Rojas) | Cédula `29451022` |
-| Guía (Carlos Mendoza) | RTN `RTN-00412`, licencia `MPPTT-GUIA-8821` |
+| Guía | RTN `RTN-00412`, licencia `MPPTT-GUIA-8821` |
 | Comercio (Chocolatería Cacao del Centro) | RIF `J-40912834-1` |
 | Institución (IPC) | RIF `G-20004512-9` |
 
 Pruebas sugeridas:
 
-- **RL-C10:** como visitante, comprar un pase para un hito; luego intentar uno con fecha pasada (rechazo `23514`, RL-C03).
+- **RL-C10:** como visitante, comprar un pase para un hito; luego intentar uno con fecha pasada (rechazo `P0001`, RL-C03).
 - **RL-C08:** como comercio, canjear un pase de otro validador (rechazo `P0001`).
 - **RBAC:** sin sesión, cambiar «Rol Activo RBAC» a `rol_visitante` y abrir REP-02 (403); con `rol_comercio`, REP-05 responde 200.
 
 ## 9. Autoría
 
-El Módulo C y la Seguridad Total, descritos en este documento, son trabajo de **Javier Bonilla**: el ERE corregido, los scripts 03 y 06, las secciones de seguridad del script 08, los datos del Módulo C en el script 09, CC-05, CC-06, CC-09, REP-02 y REP-05 en el script 10 y los archivos `moduloC` del modelo, el controlador, las rutas y la vista. La conexión compartida (`src/config/db.js`) y el marco de la interfaz web son de Gabriel.
+El Módulo C y la Seguridad Total, descritos en este documento, son trabajo de **Javier Bonilla**: la traducción al relacional del ERE del Módulo C, los scripts 03 y 06, las secciones de seguridad del script 08, los datos del Módulo C en el script 09, CC-05, CC-06, CC-09, REP-02 y REP-05 en el script 10 y los archivos `moduloC` del modelo, el controlador, las rutas y la vista. La conexión compartida (`src/config/db.js`) y el marco de la interfaz web son de Gabriel.

@@ -227,9 +227,11 @@ TO rol_visitante;
 --   COMERCIO_ALIADO      S             S (sin cta.)  S (sin cta.)       S (sin cta.)
 --   INSTITUCION          S             -             -                  -
 --   SERVICIO_COMERCIAL   S             S             S, I/U (cols), D   S
+--   SERVICIO_DISPONIBLE_EN_RUTA / GUIA_ACOMPANA_RUTA
+--                        S             S             S                  S
 --   CREDENCIAL_ACCESO    S             -             -                  S
 -- * clave_hash no la lee nadie: se verifica con fn_autenticar_actor.
--- * Del guía no se publican nro_rtn ni cod_licencia (su identificador de
+-- * Del guía no se publica cod_licencia (con el RTN forma su identificador de
 --   acceso); del comercio no se publica la cuenta bancaria.
 -- * (id_usuario, tipo_usuario) de USUARIO lo necesita el trigger del Módulo D
 --   que valida quién reporta una incidencia (visitante, guía, institución), y
@@ -239,25 +241,28 @@ TO rol_visitante;
 -- * Nadie escribe directo en USUARIO ni en CREDENCIAL_ACCESO: se hace con
 --   procedimientos SECURITY DEFINER que validan las reglas.
 -- ----------------------------------------------------------------------------
-GRANT SELECT (id_usuario, email, fecha_registro, estado_cuenta, tipo_usuario) ON USUARIO TO rol_institucion;
+GRANT SELECT (id_usuario, correo, fecha_registro, estado_cuenta, tipo_usuario) ON USUARIO TO rol_institucion;
 GRANT SELECT (id_usuario, tipo_usuario, estado_cuenta) ON USUARIO TO rol_guia, rol_comercio, rol_visitante;
 
 GRANT SELECT ON VISITANTE, GUIA, COMERCIO_ALIADO, INSTITUCION TO rol_institucion;
-GRANT SELECT (id_usuario, nombre_completo, acreditacion_oficial, anos_trayectoria, tarifa_horaria, zona_asignada)
+GRANT SELECT (id_usuario, nro_rtn, acreditacion_oficial, anos_trayectoria, tarifa_horaria, zona_asignada)
     ON GUIA TO rol_guia, rol_comercio, rol_visitante;
 GRANT SELECT ON GUIA_IDIOMA, GUIA_ESPECIALIDAD TO rol_institucion, rol_guia, rol_comercio, rol_visitante;
 GRANT SELECT (id_usuario, rif_comercio, razon_social, categoria_comercial, aforo_max, num_permiso_sanitario,
-              hora_apertura, hora_cierre, cod_estado, nombre_mun, nombre_par)
+              hora_apertura, hora_cierre)
     ON COMERCIO_ALIADO TO rol_guia, rol_comercio, rol_visitante;
 
 GRANT SELECT ON SERVICIO_COMERCIAL TO rol_institucion, rol_guia, rol_comercio, rol_visitante;
 GRANT INSERT (id_usuario_comercio, nombre_servicio, tipologia_servicio, descripcion_servicio,
-              precio_referencial_bs, descuento_pct_con_pase)
+              precio_servicio, descuento_pct_con_pase)
     ON SERVICIO_COMERCIAL TO rol_comercio;
-GRANT UPDATE (nombre_servicio, tipologia_servicio, descripcion_servicio, precio_referencial_bs, descuento_pct_con_pase)
+GRANT UPDATE (nombre_servicio, tipologia_servicio, descripcion_servicio, precio_servicio, descuento_pct_con_pase)
     ON SERVICIO_COMERCIAL TO rol_comercio;
 GRANT DELETE ON SERVICIO_COMERCIAL TO rol_comercio;
-GRANT USAGE ON SEQUENCE seq_codigo_servicio TO rol_comercio;
+GRANT USAGE ON SEQUENCE seq_cod_servicio TO rol_comercio;
+
+GRANT SELECT ON SERVICIO_DISPONIBLE_EN_RUTA, GUIA_ACOMPANA_RUTA
+    TO rol_institucion, rol_guia, rol_comercio, rol_visitante;
 
 GRANT SELECT ON CREDENCIAL_ACCESO TO rol_institucion, rol_visitante;
 
@@ -289,8 +294,9 @@ CREATE INDEX idx_guia_zona_tarifa ON GUIA (zona_asignada, tarifa_horaria);
 CREATE INDEX idx_credencial_visitante ON CREDENCIAL_ACCESO (id_usuario, estado_credencial);
 CREATE INDEX idx_credencial_visita ON CREDENCIAL_ACCESO (estado_credencial, fecha_hora_visita);
 -- Los servicios de un comercio ya usan el índice de uq_servicio_nombre_por_comercio.
-CREATE INDEX idx_servicio_tipologia ON SERVICIO_COMERCIAL (tipologia_servicio, precio_referencial_bs);
-CREATE INDEX idx_comercio_parroquia ON COMERCIO_ALIADO (cod_estado, nombre_mun, nombre_par);
+CREATE INDEX idx_servicio_tipologia ON SERVICIO_COMERCIAL (tipologia_servicio, precio_servicio);
+-- Servicios disponibles en una ruta (CC-09); la clave primaria empieza por cod_servicio.
+CREATE INDEX idx_disponible_ruta ON SERVICIO_DISPONIBLE_EN_RUTA (id_ruta);
 
 -- Módulo D (Marian Reverol)
 CREATE INDEX idx_exp_vigencia_ruta ON EXPERIENCIA_PROMOCIONAL (id_ruta, fecha_activacion, fecha_vencimiento);

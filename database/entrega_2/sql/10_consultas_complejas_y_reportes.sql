@@ -38,8 +38,8 @@ GROUP BY p.cod_terminal, p.nombre_parada, p.modalidad, p.estado_operativo,
 ORDER BY rutas_que_transbordan DESC, hitos_cercanos_500m DESC;
 
 -- REP-02 (Javier Bonilla — Módulo C): Facturación, emisión y tasa de redención
--- de pases digitales por hito o servicio reservado, con subtotal por tipo de
--- reserva y total general (GROUP BY ROLLUP). Rol interesado: institución
+-- de pases digitales por hito amparado o por comercio (pases de sus servicios),
+-- con subtotal por tipo de reserva y total general (GROUP BY ROLLUP). Rol interesado: institución
 -- (operaciones y taquillas), para saber cuánto se vende y cuánto se usa.
 --   * vigentes: pases "Emitida" cuya visita es hoy o después.
 --   * personas_atendidas: beneficiarios de los pases canjeados.
@@ -48,16 +48,15 @@ ORDER BY rutas_que_transbordan DESC, hitos_cercanos_500m DESC;
 --     cuya visita ya pasó, qué porcentaje se usó. NULL si todavía no hay.
 CREATE OR REPLACE VIEW vw_rep02_redencion_credenciales AS
 WITH pase AS (
-    SELECT CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Servicio' END AS tipo_reserva,
-           COALESCE(h.nombre, sc.nombre_servicio || ' — ' || ofer.razon_social) AS reserva,
+    SELECT CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Comercio' END AS tipo_reserva,
+           COALESCE(h.nombre, 'Servicios de ' || ca.razon_social) AS reserva,
            c.estado_credencial,
            c.fecha_hora_visita,
-           c.nro_beneficiarios,
+           c.cant_beneficiarios,
            c.monto_abonado
       FROM CREDENCIAL_ACCESO c
-      LEFT JOIN HITO h                ON h.id_hito = c.id_hito
-      LEFT JOIN SERVICIO_COMERCIAL sc ON sc.codigo_servicio = c.codigo_servicio
-      LEFT JOIN COMERCIO_ALIADO ofer  ON ofer.id_usuario = sc.id_usuario_comercio
+      LEFT JOIN HITO h             ON h.id_hito = c.id_hito
+      LEFT JOIN COMERCIO_ALIADO ca ON ca.id_usuario = c.id_usuario_comercio
 )
 SELECT
     CASE WHEN GROUPING(p.tipo_reserva) = 1 THEN 'TOTAL' ELSE p.tipo_reserva END AS tipo_reserva,
@@ -71,7 +70,7 @@ SELECT
     SUM(CASE WHEN p.estado_credencial = 'Canjeada'  THEN 1 ELSE 0 END) AS canjeadas,
     SUM(CASE WHEN p.estado_credencial = 'Cancelada' THEN 1 ELSE 0 END) AS canceladas,
     SUM(CASE WHEN p.estado_credencial = 'Vencida'   THEN 1 ELSE 0 END) AS vencidas,
-    SUM(CASE WHEN p.estado_credencial = 'Canjeada'   THEN p.nro_beneficiarios ELSE 0 END) AS personas_atendidas,
+    SUM(CASE WHEN p.estado_credencial = 'Canjeada'   THEN p.cant_beneficiarios ELSE 0 END) AS personas_atendidas,
     SUM(CASE WHEN p.estado_credencial <> 'Cancelada' THEN p.monto_abonado     ELSE 0 END) AS monto_facturado_bs,
     ROUND(100.0 * SUM(CASE WHEN p.estado_credencial = 'Canjeada' THEN 1 ELSE 0 END)
           / NULLIF(SUM(CASE WHEN p.estado_credencial IN ('Canjeada', 'Vencida') THEN 1 ELSE 0 END), 0), 2) AS tasa_redencion_pct
@@ -79,25 +78,24 @@ FROM pase p
 GROUP BY ROLLUP (p.tipo_reserva, p.reserva)
 ORDER BY GROUPING(p.tipo_reserva), p.tipo_reserva, GROUPING(p.reserva), monto_facturado_bs DESC, p.reserva;
 
--- Detalle de REP-02: un renglón por pase (código, reserva, titular, validador,
+-- Detalle de REP-02: un renglón por pase (código, hito o comercio, titular, validador,
 -- visita, beneficiarios, monto, estado y hora de canje), como en el mockup.
 CREATE OR REPLACE VIEW vw_rep02_detalle_credenciales AS
-SELECT c.codigo_verificacion,
-       CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Servicio' END AS tipo_reserva,
-       COALESCE(h.nombre, sc.nombre_servicio)                              AS reserva,
-       v.nombre_completo || ' (' || v.tipo_doc || ' ' || v.num_doc || ')' AS visitante_titular,
-       COALESCE(ca.razon_social, g.nombre_completo)                        AS validador,
+SELECT c.cod_verificacion,
+       CASE WHEN c.id_hito IS NOT NULL THEN 'Hito' ELSE 'Comercio' END AS tipo_reserva,
+       COALESCE(h.nombre, 'Servicios de ' || ca.razon_social)                               AS reserva,
+       v.nombres || ' ' || v.apellidos || ' (' || v.tipo_doc || ' ' || v.num_doc || ')' AS visitante_titular,
+       COALESCE(ca.razon_social, 'Guía ' || g.nro_rtn)                                     AS validador,
        c.fecha_hora_visita,
-       c.nro_beneficiarios,
+       c.cant_beneficiarios,
        c.monto_abonado,
        c.estado_credencial,
        c.fecha_hora_canje
   FROM CREDENCIAL_ACCESO c
-  JOIN VISITANTE v                ON v.id_usuario = c.id_usuario
-  LEFT JOIN HITO h                ON h.id_hito = c.id_hito
-  LEFT JOIN SERVICIO_COMERCIAL sc ON sc.codigo_servicio = c.codigo_servicio
-  LEFT JOIN COMERCIO_ALIADO ca    ON ca.id_usuario = c.id_usuario_comercio
-  LEFT JOIN GUIA g                ON g.id_usuario = c.id_usuario_guia
+  JOIN VISITANTE v             ON v.id_usuario = c.id_usuario
+  LEFT JOIN HITO h             ON h.id_hito = c.id_hito
+  LEFT JOIN COMERCIO_ALIADO ca ON ca.id_usuario = c.id_usuario_comercio
+  LEFT JOIN GUIA g             ON g.id_usuario = c.id_usuario_guia
  ORDER BY c.fecha_hora_visita DESC;
 
 GRANT SELECT ON vw_rep02_detalle_credenciales TO rol_admin_bd, rol_institucion;
@@ -164,10 +162,10 @@ SELECT
     ca.aforo_max,
     ca.num_permiso_sanitario,
     TO_CHAR(ca.hora_apertura, 'HH24:MI') || ' - ' || TO_CHAR(ca.hora_cierre, 'HH24:MI') AS horario_atencion,
-    COUNT(DISTINCT sc.codigo_servicio) AS total_servicios_ofertados,
+    COUNT(DISTINCT sc.cod_servicio) AS total_servicios_ofertados,
     COALESCE(STRING_AGG(DISTINCT sc.tipologia_servicio, ', ' ORDER BY sc.tipologia_servicio),
              'Sin servicios') AS tipologias_ofertadas,
-    COALESCE(ROUND(AVG(sc.precio_referencial_bs), 2), 0.00) AS tarifa_promedio_bs,
+    COALESCE(ROUND(AVG(sc.precio_servicio), 2), 0.00) AS tarifa_promedio_bs,
     COUNT(DISTINCT CASE WHEN CURRENT_DATE BETWEEN ep.fecha_activacion AND ep.fecha_vencimiento
                         THEN ep.codigo_promocional END) AS experiencias_promocionales_activas
 FROM COMERCIO_ALIADO ca
@@ -253,27 +251,32 @@ WHERE sr.id_ruta = 1
   )
 ORDER BY sr.num_secuencia ASC;
 
--- CC-05 (Javier Bonilla — Módulo C): Directorio de guías activos con idiomas y ranking
+-- CC-05 (Javier Bonilla — Módulo C): Directorio de guías activos con idiomas, rutas que
+-- acompañan (acompana) y ranking
 SELECT
     g.id_usuario,
-    g.nombre_completo,
     g.nro_rtn,
     g.cod_licencia,
     g.zona_asignada,
     g.anos_trayectoria,
     g.tarifa_horaria,
     STRING_AGG(DISTINCT gi.idioma, ', ' ORDER BY gi.idioma) AS idiomas,
-    u.email,
+    (SELECT STRING_AGG(r.nombre_ruta, ', ' ORDER BY r.nombre_ruta)
+       FROM GUIA_ACOMPANA_RUTA ga
+       JOIN RUTA r ON r.id_ruta = ga.id_ruta
+      WHERE ga.id_usuario_guia = g.id_usuario) AS rutas_acompana,
+    u.correo,
     DENSE_RANK() OVER (ORDER BY g.anos_trayectoria DESC, g.tarifa_horaria ASC) AS ranking_guia
 FROM GUIA g
 JOIN USUARIO u ON u.id_usuario = g.id_usuario
 LEFT JOIN GUIA_IDIOMA gi ON gi.id_usuario = g.id_usuario
 WHERE u.estado_cuenta = 'Activa'
-GROUP BY g.id_usuario, u.email
-ORDER BY ranking_guia, g.nombre_completo;
+GROUP BY g.id_usuario, u.correo
+ORDER BY ranking_guia, g.nro_rtn;
 
--- CC-09 (Javier Bonilla — Módulo C): Servicios de una tipología a lo largo de una ruta, con
--- el tiempo estimado de llegada desde el inicio y desde la posición actual (fn_servicios_en_ruta)
+-- CC-09 (Javier Bonilla — Módulo C): Servicios de una tipología disponibles a lo largo de una
+-- ruta (disponible_en), con los minutos que faltan para terminarla desde el inicio y desde la
+-- escala en la que va el visitante (fn_servicios_en_ruta)
 SELECT * FROM fn_servicios_en_ruta(1, 'Gastronomia');
 SELECT * FROM fn_servicios_en_ruta(2, NULL, 2);
 
@@ -287,9 +290,9 @@ SELECT
     ep.titulo_exp,
     ca.razon_social,
     sc.nombre_servicio,
-    sc.precio_referencial_bs,
+    sc.precio_servicio,
     sc.descuento_pct_con_pase,
-    ROUND(sc.precio_referencial_bs * (1 - sc.descuento_pct_con_pase / 100.0), 2) AS precio_final_pase_bs
+    ROUND(sc.precio_servicio * (1 - sc.descuento_pct_con_pase / 100.0), 2) AS precio_final_pase_bs
 FROM EXPERIENCIA_PROMOCIONAL ep
 JOIN COMERCIO_ALIADO ca ON ca.id_usuario = ep.id_usuario_comercio
 JOIN SERVICIO_COMERCIAL sc ON sc.id_usuario_comercio = ca.id_usuario

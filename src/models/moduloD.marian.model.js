@@ -46,7 +46,7 @@ async function listarIncidencias({
     : `
     SELECT i.*, COALESCE(v.nombre_via, h.nombre) AS elemento_afectado,
            CASE WHEN i.id_via IS NOT NULL THEN 'Vía' ELSE 'Hito' END AS tipo_afectado,
-           u.email AS email_reportante, u.tipo_usuario AS rol_reportante,
+           u.correo AS email_reportante, u.tipo_usuario AS rol_reportante,
            COUNT(pr.num_prorroga) AS total_prorrogas,
            COUNT(*) OVER() AS total_registros
       FROM INCIDENCIA i
@@ -57,7 +57,7 @@ async function listarIncidencias({
      WHERE ($1 = '' OR LOWER(i.num_reporte) LIKE LOWER('%' || $1 || '%') OR LOWER(i.narrativa) LIKE LOWER('%' || $1 || '%'))
        AND ($2 = '' OR i.estado_incidencia = $2)
        AND ($3 = '' OR i.nivel_severidad = $3)
-     GROUP BY i.num_reporte, v.nombre_via, h.nombre, u.email, u.tipo_usuario
+     GROUP BY i.num_reporte, v.nombre_via, h.nombre, u.correo, u.tipo_usuario
      ORDER BY ${columnaOrden} ${direccion}
      LIMIT $4 OFFSET $5;
   `;
@@ -180,8 +180,8 @@ async function eliminarExperiencia(titulo, fechaAct, pgRole = 'rol_comercio') {
 async function listarExperienciasCC07(pgRole = null) {
   const consulta = `
     SELECT ep.codigo_promocional, ep.titulo_exp, ep.fecha_activacion, ca.razon_social,
-           sc.nombre_servicio, sc.precio_referencial_bs, sc.descuento_pct_con_pase,
-           ROUND(sc.precio_referencial_bs * (1 - sc.descuento_pct_con_pase / 100.0), 2) AS precio_final_pase_bs
+           sc.nombre_servicio, sc.precio_servicio AS precio_referencial_bs, sc.descuento_pct_con_pase,
+           ROUND(sc.precio_servicio * (1 - sc.descuento_pct_con_pase / 100.0), 2) AS precio_final_pase_bs
       FROM EXPERIENCIA_PROMOCIONAL ep
       JOIN COMERCIO_ALIADO ca ON ca.id_usuario = ep.id_usuario_comercio
       JOIN SERVICIO_COMERCIAL sc ON sc.id_usuario_comercio = ca.id_usuario
@@ -205,7 +205,7 @@ async function listarEvaluaciones(pgRole = null) {
      ORDER BY ev.codigo_resena DESC;
   `
     : `
-    SELECT ev.*, v.nombre_completo AS visitante,
+    SELECT ev.*, v.nombres || ' ' || v.apellidos AS visitante,
            COALESCE('Ruta: ' || r.nombre_ruta, 'Hito: ' || h.nombre) AS destino
       FROM EVALUACION ev
       JOIN VISITANTE v ON v.id_usuario = ev.id_usuario_visitante

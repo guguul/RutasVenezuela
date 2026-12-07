@@ -202,7 +202,7 @@ INSERT INTO SECUENCIA_RUTA (id_ruta, num_secuencia, desnivel_acum, tiempo_escala
 -- como hash bcrypt (pgcrypto). Los ids 1..11 se mantienen porque el Módulo D
 -- los referencia (incidencias, experiencias y evaluaciones).
 
-INSERT INTO USUARIO (id_usuario, email, clave_hash, fecha_registro, estado_cuenta, tipo_usuario) VALUES
+INSERT INTO USUARIO (id_usuario, correo, clave_hash, fecha_registro, estado_cuenta, tipo_usuario) VALUES
 (1,  'valeria.rojas@ucab.edu.ve',          crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-10', 'Activa',     'Visitante'),
 (2,  'mateo.silva@correo.es',              crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-12', 'Activa',     'Visitante'),
 (3,  'andrea.molina@viajeros.ve',          crypt('RutasVzla#2026', gen_salt('bf', 8)), '2026-10-18', 'Activa',     'Visitante'),
@@ -240,13 +240,13 @@ INSERT INTO VISITANTE (id_usuario, tipo_doc, num_doc, nombres, apellidos, pais_o
 (15, 'Pasaporte', 'C4F8H2K91', 'Hannah',            'Müller',           'Alemania',  'Alemán',   '+49 151 23456789', 'B-',  'Ninguna'),
 (16, 'Cedula',    '24567890',  'Ana Isabel',        'González Briceño', 'Venezuela', 'Español',  '+58 416 7012345',  'A+',  'Movilidad reducida');
 
-INSERT INTO GUIA (id_usuario, nombre_completo, nro_rtn, cod_licencia, acreditacion_oficial, anos_trayectoria, tarifa_horaria, zona_asignada) VALUES
-(4,  'Carlos Mendoza',      'RTN-00412', 'MPPTT-GUIA-8821', 'INATUR — Guía Nacional Certificado',     8,  60.00, 'Casco Histórico de Caracas y Chacao'),
-(5,  'Rosa Guanipa',        'RTN-01890', 'MPPTT-GUIA-9104', 'INATUR — Guía Regional de Falcón',       5,  55.00, 'Coro y Parque Nacional Médanos de Coro'),
-(6,  'Miguel Andrade',      'RTN-02215', 'MPPTT-GUIA-9450', 'INPARQUES — Baquiano Certificado',      11,  70.00, 'Mérida y Sistema Teleférico Mukumbarí'),
-(17, 'Pedro Lander',        'RTN-48912', 'MPPTT-GUIA-4891', 'INATUR — Licencia Vigente 2026',        12,  60.00, 'Distrito Capital: Casco Histórico y El Ávila'),
-(18, 'Elena Marcano Silva', 'RTN-31055', 'MPPTT-GUIA-3105', 'INPARQUES — Baquiano Certificado',       8,  75.00, 'Parque Nacional Sierra Nevada (Mérida)'),
-(19, 'Jesús Blanco',        'RTN-27740', 'MPPTT-GUIA-2774', 'INPARQUES — Guía de Parque Nacional',   15,  90.00, 'Canaima y Gran Sabana (Bolívar)');
+INSERT INTO GUIA (id_usuario, nro_rtn, cod_licencia, acreditacion_oficial, anos_trayectoria, tarifa_horaria, zona_asignada) VALUES
+(4,  'RTN-00412', 'MPPTT-GUIA-8821', 'INATUR — Guía Nacional Certificado',     8,  60.00, 'Casco Histórico de Caracas y Chacao'),
+(5,  'RTN-01890', 'MPPTT-GUIA-9104', 'INATUR — Guía Regional de Falcón',       5,  55.00, 'Coro y Parque Nacional Médanos de Coro'),
+(6,  'RTN-02215', 'MPPTT-GUIA-9450', 'INPARQUES — Baquiano Certificado',      11,  70.00, 'Mérida y Sistema Teleférico Mukumbarí'),
+(17, 'RTN-48912', 'MPPTT-GUIA-4891', 'INATUR — Licencia Vigente 2026',        12,  60.00, 'Distrito Capital: Casco Histórico y El Ávila'),
+(18, 'RTN-31055', 'MPPTT-GUIA-3105', 'INPARQUES — Baquiano Certificado',       8,  75.00, 'Parque Nacional Sierra Nevada (Mérida)'),
+(19, 'RTN-27740', 'MPPTT-GUIA-2774', 'INPARQUES — Guía de Parque Nacional',   15,  90.00, 'Canaima y Gran Sabana (Bolívar)');
 
 INSERT INTO GUIA_IDIOMA (id_usuario, idioma) VALUES
 (4, 'Español'), (4, 'Inglés'),
@@ -264,15 +264,13 @@ INSERT INTO GUIA_ESPECIALIDAD (id_usuario, especialidad) VALUES
 (18, 'Ecoturismo andino'), (18, 'Observación de aves'),
 (19, 'Expediciones a tepuyes'), (19, 'Fotografía de naturaleza');
 
--- Cada comercio queda en la parroquia de alguno de los hitos de las rutas
--- (SE_LOCALIZA_EN), para que la consulta CC-09 encuentre sus servicios.
-INSERT INTO COMERCIO_ALIADO (id_usuario, rif_comercio, razon_social, categoria_comercial, aforo_max, num_permiso_sanitario, hora_apertura, hora_cierre, cuenta_bancaria, cod_estado, nombre_mun, nombre_par) VALUES
-(7,  'J-40912834-1', 'Chocolatería Artesanal Cacao del Centro C.A.', 'Gastronomia',         45, 'MSDS-CCS-2026-441', '08:30', '19:00', '01020111220000123456', 'DC', 'Libertador', 'Catedral'),
-(8,  'J-31554902-7', 'Posada y Operadora Médanos Dorados S.R.L.',    'Hospedaje',           60, 'MSDS-FAL-2026-119', '07:00', '22:00', '01340222110000654321', 'FA', 'Miranda',    'Santa Ana'),
-(9,  'J-50112233-4', 'Taller y Galería Chacao Creativo C.A.',        'Artesania',           30, 'MSDS-MIR-2026-308', '10:00', '18:00', '01050333440000998877', 'MI', 'Chacao',     'Chacao'),
-(20, 'J-40819283-1', 'Café El Techo de la Ballena C.A.',             'Gastronomia',         45, 'MSDS-CCS-2025-089', '08:00', '20:00', '01910044550000112233', 'DC', 'Libertador', 'Altagracia'),
-(21, 'J-41255678-3', 'Bicis Ávila Alquiler de Equipos C.A.',         'Alquiler de equipos', 25, 'MSDS-CCS-2026-512', '07:00', '18:00', NULL,                   'MI', 'Chacao',     'Chacao'),
-(22, 'J-42001234-5', 'Servicios Sanitarios Mukumbarí C.A.',          'Sanitario',           80, 'MSDS-MER-2026-077', '06:00', '21:00', '01020555660000445566', 'ME', 'Libertador', 'Milla');
+INSERT INTO COMERCIO_ALIADO (id_usuario, rif_comercio, razon_social, categoria_comercial, aforo_max, num_permiso_sanitario, hora_apertura, hora_cierre, cuenta_bancaria) VALUES
+(7,  'J-40912834-1', 'Chocolatería Artesanal Cacao del Centro C.A.', 'Gastronomia',         45, 'MSDS-CCS-2026-441', '08:30', '19:00', '01020111220000123456'),
+(8,  'J-31554902-7', 'Posada y Operadora Médanos Dorados S.R.L.',    'Hospedaje',           60, 'MSDS-FAL-2026-119', '07:00', '22:00', '01340222110000654321'),
+(9,  'J-50112233-4', 'Taller y Galería Chacao Creativo C.A.',        'Artesania',           30, 'MSDS-MIR-2026-308', '10:00', '18:00', '01050333440000998877'),
+(20, 'J-40819283-1', 'Café El Techo de la Ballena C.A.',             'Gastronomia',         45, 'MSDS-CCS-2025-089', '08:00', '20:00', '01910044550000112233'),
+(21, 'J-41255678-3', 'Bicis Ávila Alquiler de Equipos C.A.',         'Alquiler de equipos', 25, 'MSDS-CCS-2026-512', '07:00', '18:00', NULL),
+(22, 'J-42001234-5', 'Servicios Sanitarios Mukumbarí C.A.',          'Sanitario',           80, 'MSDS-MER-2026-077', '06:00', '21:00', '01020555660000445566');
 
 INSERT INTO INSTITUCION (id_usuario, rif_institucion, denominacion_oficial, nivel_competencia, funcionario_enlace, decreto_adscripcion) VALUES
 (10, 'G-20004512-9', 'Instituto del Patrimonio Cultural (IPC)',              'Nacional',  'Arq. Carlos Briceño',   'G.O. N° 35.299 — Ley de Protección del Patrimonio Cultural'),
@@ -281,8 +279,8 @@ INSERT INTO INSTITUCION (id_usuario, rif_institucion, denominacion_oficial, nive
 (24, 'G-20009876-0', 'Corporación Merideña de Turismo (CORMETUR)',           'Estadal',   'Lic. Andrés Peña',      'Decreto Estadal N° 045-2024');
 
 
--- Servicios (entidad SERVICIO): cada uno lo ofrece un único comercio (OFRECE).
-INSERT INTO SERVICIO_COMERCIAL (codigo_servicio, id_usuario_comercio, nombre_servicio, tipologia_servicio, descripcion_servicio, precio_referencial_bs, descuento_pct_con_pase) VALUES
+-- Servicios (entidad SERVICIO): cada uno lo ofrece un único comercio (ofrece).
+INSERT INTO SERVICIO_COMERCIAL (cod_servicio, id_usuario_comercio, nombre_servicio, tipologia_servicio, descripcion_servicio, precio_servicio, descuento_pct_con_pase) VALUES
 ('SRV-0001', 7,  'Degustación de Cacao Criollo de Chuao',         'Gastronomia',             'Cata guiada de 4 tabletas artesanales y bebida caliente.',        320.00, 15.00),
 ('SRV-0002', 7,  'Almuerzo Ejecutivo Mantuanos',                   'Gastronomia',             'Pabellón criollo gourmet con bebida natural.',                    550.00, 10.00),
 ('SRV-0003', 7,  'Taller de Bombones con Cacao Venezolano',        'Gastronomia',             'Elaboración de 6 bombones rellenos con frutas locales.',          380.00, 10.00),
@@ -300,28 +298,39 @@ INSERT INTO SERVICIO_COMERCIAL (codigo_servicio, id_usuario_comercio, nombre_ser
 ('SRV-0015', 22, 'Baño Accesible PMR en Estación Loma Redonda',    'Sanitario',               'Baño adaptado para personas con movilidad reducida.',              40.00,  0.00),
 ('SRV-0016', 22, 'Puesto de Hidratación y Primeros Auxilios',      'Sanitario',               'Agua, sales de rehidratación y atención básica por la altura.',   120.00, 10.00);
 
-SELECT setval('seq_codigo_servicio', 16, true);
+SELECT setval('seq_cod_servicio', 16, true);
 
--- Credenciales de acceso (pases digitales). Cada pase reserva un hito de pago
--- o un servicio y lo valida un guía o un comercio; si es un servicio, lo valida
--- el comercio que lo ofrece. Los visitantes 1, 2 y 3 tienen pases porque el
--- Módulo D (RL-D05) solo certifica reseñas de quien tiene credencial.
--- monto_abonado de un servicio = precio con el descuento por pase.
-INSERT INTO CREDENCIAL_ACCESO (codigo_verificacion, id_usuario, fecha_emision, fecha_hora_visita, monto_abonado, nro_beneficiarios, estado_credencial, fecha_hora_canje, id_hito, codigo_servicio, id_usuario_comercio, id_usuario_guia) VALUES
-('RV-3F9A1C07', 1,  '2026-11-04 19:20:00', '2026-11-11 09:00:00', 1200.00, 2, 'Canjeada',  '2026-11-11 09:05:00', 8,    NULL,       NULL, 6),
-('RV-8B2D4E19', 2,  '2026-11-09 10:00:00', '2026-11-14 15:00:00',  510.00, 1, 'Canjeada',  '2026-11-14 15:10:00', NULL, 'SRV-0006', 8,    NULL),
-('RV-C47E0A52', 3,  '2026-11-15 08:45:00', '2026-11-20 18:00:00',  150.00, 1, 'Canjeada',  '2026-11-20 17:55:00', 5,    NULL,       NULL, 4),
-('RV-1D6F8B33', 1,  '2026-11-18 21:10:00', '2026-11-22 11:00:00',  272.00, 1, 'Vencida',   NULL,                  NULL, 'SRV-0001', 7,    NULL),
-('RV-5E0C2D88', 12, '2026-11-20 12:00:00', '2026-11-28 10:00:00',  400.00, 2, 'Cancelada', NULL,                  10,   NULL,       7,    NULL),
-('RV-9A7B3E41', 13, '2026-11-26 17:30:00', '2026-11-29 08:00:00',  212.50, 1, 'Canjeada',  '2026-11-29 08:10:00', NULL, 'SRV-0011', 21,   NULL),
-('RV-2C8E6F05', 14, '2026-11-24 09:15:00', '2026-11-25 10:00:00',   40.00, 1, 'Canjeada',  '2026-11-25 10:20:00', NULL, 'SRV-0015', 22,   NULL),
-('RV-6D1A9F27', 2,  '2026-11-30 14:00:00', '2026-12-09 08:30:00', 1200.00, 2, 'Emitida',   NULL,                  8,    NULL,       NULL, 18),
-('RV-4B5C7D90', 15, '2026-12-01 10:30:00', '2026-12-07 14:00:00', 1305.00, 2, 'Emitida',   NULL,                  NULL, 'SRV-0005', 8,    NULL),
-('RV-E3F0B6A4', 3,  '2026-12-02 18:40:00', '2026-12-07 09:00:00',  162.00, 1, 'Emitida',   NULL,                  NULL, 'SRV-0009', 20,   NULL),
-('RV-7C2E9D15', 12, '2026-12-03 11:25:00', '2026-12-11 19:00:00',  300.00, 2, 'Emitida',   NULL,                  5,    NULL,       9,    NULL),
-('RV-0A9F4C63', 13, '2026-12-03 16:05:00', '2026-12-12 10:00:00',  200.00, 1, 'Emitida',   NULL,                  10,   NULL,       7,    NULL),
-('RV-B8D2E7F1', 1,  '2026-12-04 07:50:00', '2026-12-13 07:30:00',  270.00, 1, 'Emitida',   NULL,                  NULL, 'SRV-0013', 21,   NULL),
-('RV-D5A3C9E8', 14, '2026-12-04 20:15:00', '2026-12-06 12:30:00',  495.00, 1, 'Emitida',   NULL,                  NULL, 'SRV-0002', 7,    NULL);
+-- disponible_en: servicios disponibles a lo largo de cada ruta (CC-09).
+INSERT INTO SERVICIO_DISPONIBLE_EN_RUTA (cod_servicio, id_ruta) VALUES
+('SRV-0001', 1), ('SRV-0002', 1), ('SRV-0003', 1), ('SRV-0009', 1), ('SRV-0010', 1),
+('SRV-0007', 2), ('SRV-0008', 2), ('SRV-0011', 2), ('SRV-0012', 2), ('SRV-0013', 2),
+('SRV-0004', 3), ('SRV-0005', 3), ('SRV-0006', 3),
+('SRV-0014', 4), ('SRV-0015', 4), ('SRV-0016', 4);
+
+-- acompana: guías que acompañan cada ruta.
+INSERT INTO GUIA_ACOMPANA_RUTA (id_usuario_guia, id_ruta) VALUES
+(4, 1), (17, 1), (4, 2), (5, 3), (6, 4), (18, 4);
+
+-- Credenciales de acceso (pases digitales). Cada pase ampara un hito de pago
+-- (ampara_hito) o, sin hito, cubre los servicios del comercio que lo valida;
+-- lo valida un guía o un comercio (valida_canje). Los visitantes 1, 2 y 3
+-- tienen pases porque el Módulo D (RL-D05) solo certifica reseñas de quien
+-- tiene credencial. monto_abonado de un servicio = precio con el descuento por pase.
+INSERT INTO CREDENCIAL_ACCESO (cod_verificacion, id_usuario, fecha_hora_visita, monto_abonado, cant_beneficiarios, estado_credencial, fecha_hora_canje, id_hito, id_usuario_comercio, id_usuario_guia) VALUES
+('RV-3F9A1C07', 1,  '2026-11-11 09:00:00', 1200.00, 2, 'Canjeada', '2026-11-11 09:05:00', 8,    NULL, 6),
+('RV-8B2D4E19', 2,  '2026-11-14 15:00:00',  510.00, 1, 'Canjeada', '2026-11-14 15:10:00', NULL, 8,    NULL),
+('RV-C47E0A52', 3,  '2026-11-20 18:00:00',  150.00, 1, 'Canjeada', '2026-11-20 17:55:00', 5,    NULL, 4),
+('RV-1D6F8B33', 1,  '2026-11-22 11:00:00',  272.00, 1, 'Vencida',  NULL,                  NULL, 7,    NULL),
+('RV-5E0C2D88', 12, '2026-11-28 10:00:00',  400.00, 2, 'Cancelada', NULL,                  10,   7,    NULL),
+('RV-9A7B3E41', 13, '2026-11-29 08:00:00',  212.50, 1, 'Canjeada', '2026-11-29 08:10:00', NULL, 21,   NULL),
+('RV-2C8E6F05', 14, '2026-11-25 10:00:00',   40.00, 1, 'Canjeada', '2026-11-25 10:20:00', NULL, 22,   NULL),
+('RV-6D1A9F27', 2,  '2026-12-09 08:30:00', 1200.00, 2, 'Emitida',  NULL,                  8,    NULL, 18),
+('RV-4B5C7D90', 15, '2026-12-07 14:00:00', 1305.00, 2, 'Emitida',  NULL,                  NULL, 8,    NULL),
+('RV-E3F0B6A4', 3,  '2026-12-07 09:00:00',  162.00, 1, 'Emitida',  NULL,                  NULL, 20,   NULL),
+('RV-7C2E9D15', 12, '2026-12-11 19:00:00',  300.00, 2, 'Emitida',  NULL,                  5,    9,    NULL),
+('RV-0A9F4C63', 13, '2026-12-12 10:00:00',  200.00, 1, 'Emitida',  NULL,                  10,   7,    NULL),
+('RV-B8D2E7F1', 1,  '2026-12-13 07:30:00',  270.00, 1, 'Emitida',  NULL,                  NULL, 21,   NULL),
+('RV-D5A3C9E8', 14, '2026-12-06 12:30:00',  495.00, 1, 'Emitida',  NULL,                  NULL, 7,    NULL);
 
 -- ============================================================================
 -- BLOQUE 4: MÓDULO D — EXPERIENCIAS, INCIDENCIAS, PRÓRROGAS Y RESEÑAS (Marian)

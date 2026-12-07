@@ -258,7 +258,7 @@ const ModuloCView = {
           La contraseña debe tener al menos 8 caracteres con letras y números (RL-C06).
         </p>
         <form id="cFormRegistro" class="grid-form">
-          ${this.campo('Correo electrónico', '<input name="email" type="email" placeholder="ejemplo@correo.ve" required />')}
+          ${this.campo('Correo electrónico', '<input name="correo" type="email" placeholder="ejemplo@correo.ve" required />')}
           ${this.campo('Contraseña (mín. 8 caract., letras y números)', '<input name="clave" type="password" placeholder="RL-C06" minlength="8" required />')}
           ${this.campo('Tipo de documento', `
             <select name="tipo_doc">
@@ -375,7 +375,7 @@ const ModuloCView = {
             <tr><th style="cursor:default;">ID de usuario</th><td>${this.esc(a.id_usuario)}</td></tr>
             <tr><th style="cursor:default;">Tipo de actor</th><td>${this.esc(a.tipo_usuario)}</td></tr>
             <tr><th style="cursor:default;">Nombre</th><td>${this.esc(a.nombre_mostrar)}</td></tr>
-            <tr><th style="cursor:default;">Correo</th><td>${this.esc(a.email)}</td></tr>
+            <tr><th style="cursor:default;">Correo</th><td>${this.esc(a.correo)}</td></tr>
             <tr><th style="cursor:default;">Rol de PostgreSQL</th><td><strong>${this.esc(a.rol_bd)}</strong></td></tr>
           </tbody>
         </table>
@@ -441,7 +441,7 @@ const ModuloCView = {
       <div class="card">
         <h2>CC-05: Directorio de Guías (ranking por trayectoria y tarifa)</h2>
         <div class="toolbar">
-          ${this.campo('Buscar nombre o zona', `<input id="cGuiaQ" placeholder="Nombre o zona..." value="${this.esc(g.q)}" />`)}
+          ${this.campo('Buscar RTN o zona', `<input id="cGuiaQ" placeholder="RTN o zona..." value="${this.esc(g.q)}" />`)}
           ${this.campo('Idioma', `<input id="cGuiaIdioma" placeholder="Ej. Inglés" value="${this.esc(g.idioma)}" />`)}
           ${this.campo('Tarifa máxima (Bs/h)', `<input id="cGuiaTarifa" type="number" min="0" step="0.01" placeholder="Ej. 80.00" value="${this.esc(g.tarifa_max)}" />`)}
           <div class="field-actions"><button id="cGuiaBuscar" class="btn-primary">Buscar</button></div>
@@ -452,7 +452,7 @@ const ModuloCView = {
       <div class="card">
         <h2>Directorio de Comercios Aliados</h2>
         <div class="toolbar">
-          ${this.campo('Buscar comercio o parroquia', `<input id="cComercioQ" placeholder="Nombre o parroquia..." value="${this.esc(c.q)}" />`)}
+          ${this.campo('Buscar comercio o RIF', `<input id="cComercioQ" placeholder="Razón social o RIF..." value="${this.esc(c.q)}" />`)}
           ${this.campo('Categoría comercial', `
             <select id="cComercioCategoria">
               <option value="">Todas las categorías</option>
@@ -543,16 +543,17 @@ const ModuloCView = {
       estado: this.estadoGuias,
       wrapId: 'cGuiasTabla',
       recargar: () => this.cargarGuias(),
-      columnas: [['ranking', 'Ranking'], ['nombre', 'Guía'], ['zona', 'Zona asignada'], ['anos', 'Años'],
-        ['tarifa', 'Tarifa por hora'], [null, 'Idiomas']],
+      columnas: [['ranking', 'Ranking'], ['rtn', 'Guía (RTN)'], ['zona', 'Zona asignada'], ['anos', 'Años'],
+        ['tarifa', 'Tarifa por hora'], [null, 'Idiomas'], [null, 'Rutas que acompaña']],
       fila: (r) => `
         <tr>
           <td><strong>#${this.esc(r.ranking_guia)}</strong></td>
-          <td><strong>${this.esc(r.nombre_completo)}</strong><br><small>${this.esc(r.acreditacion_oficial)}</small></td>
+          <td><strong>${this.esc(r.nro_rtn)}</strong><br><small>${this.esc(r.acreditacion_oficial)}</small></td>
           <td>${this.esc(r.zona_asignada)}</td>
           <td>${this.esc(r.anos_trayectoria)}</td>
           <td>${this.bs(r.tarifa_horaria)}</td>
           <td>${this.esc(r.idiomas || '-')}</td>
+          <td>${this.esc(r.rutas_acompana || '-')}</td>
         </tr>`
     });
   },
@@ -563,13 +564,12 @@ const ModuloCView = {
       estado: this.estadoComercios,
       wrapId: 'cComerciosTabla',
       recargar: () => this.cargarComercios(),
-      columnas: [['nombre', 'Comercio'], ['categoria', 'Categoría'], [null, 'Ubicación'], [null, 'Horario'],
+      columnas: [['nombre', 'Comercio'], ['categoria', 'Categoría'], [null, 'Horario'],
         ['aforo', 'Aforo'], ['servicios', 'Servicios']],
       fila: (r) => `
         <tr>
           <td><strong>${this.esc(r.razon_social)}</strong><br><small>${this.esc(r.rif_comercio)}</small></td>
           <td>${this.esc(r.categoria_comercial)}</td>
-          <td>${this.esc(r.ubicacion)}</td>
           <td>${this.esc(r.horario_atencion)}</td>
           <td>${this.esc(r.aforo_max)}</td>
           <td>
@@ -586,7 +586,7 @@ const ModuloCView = {
       estado: this.estadoActores,
       wrapId: 'cActoresTabla',
       recargar: () => this.cargarActores(),
-      columnas: [['id_usuario', 'ID'], ['nombre', 'Actor'], ['tipo_usuario', 'Subclase 7A'], ['email', 'Correo'],
+      columnas: [['id_usuario', 'ID'], ['nombre', 'Actor'], ['tipo_usuario', 'Subclase 7A'], ['correo', 'Correo'],
         ['estado_cuenta', 'Estado'], ['fecha_registro', 'Registro'], [null, 'Acciones CRUD-05']],
       fila: (r) => {
         const id = Number(r.id_usuario);
@@ -598,7 +598,7 @@ const ModuloCView = {
             <td>${id}</td>
             <td><strong>${this.esc(r.nombre)}</strong><br><small>${this.esc(r.identificador)}</small></td>
             <td>${this.esc(r.tipo_usuario)}</td>
-            <td>${this.esc(r.email)}</td>
+            <td>${this.esc(r.correo)}</td>
             <td>${this.esc(r.estado_cuenta)}</td>
             <td>${this.esc(String(r.fecha_registro).slice(0, 10))}</td>
             <td>
@@ -620,7 +620,7 @@ const ModuloCView = {
       const { data } = await this.api(`/api/modulo-c/usuarios/${id}`);
       const perfil = data.perfil || {};
       const filas = [
-        ['Correo', data.email], ['Tipo de actor', data.tipo_usuario], ['Estado de la cuenta', data.estado_cuenta],
+        ['Correo', data.correo], ['Tipo de actor', data.tipo_usuario], ['Estado de la cuenta', data.estado_cuenta],
         ['Fecha de registro', String(data.fecha_registro).slice(0, 10)],
         ...Object.entries(perfil).filter(([k]) => k !== 'id_usuario').map(([k, v]) => [k.replace(/_/g, ' '), v])
       ];
@@ -637,7 +637,7 @@ const ModuloCView = {
         <h3 style="color:var(--primary);">Modificar Datos (PUT /usuarios/${Number(data.id_usuario)})</h3>
         <p style="color:var(--muted);margin-top:0;">Los identificadores (documento, RTN, RIF) no se modifican.</p>
         <form id="cFormEditarActor" class="grid-form">
-          ${this.campo('Correo', `<input name="email" type="email" value="${this.esc(data.email)}" required />`)}
+          ${this.campo('Correo', `<input name="correo" type="email" value="${this.esc(data.correo)}" required />`)}
           ${this.camposEdicion(data.tipo_usuario, perfil)}
           <button type="submit" class="btn-primary">Guardar Cambios</button>
         </form>
@@ -722,12 +722,11 @@ const ModuloCView = {
       btn.className = btn.dataset.alta === this.tipoAlta ? 'btn-primary' : 'btn-outline';
     });
     const comunes = `
-      ${this.campo('Correo electrónico', '<input name="email" type="email" placeholder="correo@rutas.ve" required />')}
+      ${this.campo('Correo electrónico', '<input name="correo" type="email" placeholder="correo@rutas.ve" required />')}
       ${this.campo('Contraseña inicial (RL-C06)', '<input name="clave" type="password" placeholder="Mín. 8 caract., letras y números" minlength="8" required />')}`;
     const campos = {
       Guia: `
         ${comunes}
-        ${this.campo('Nombre completo del guía', '<input name="nombre_completo" placeholder="Nombre y apellido" required />')}
         ${this.campo('Número RTN (formato RTN-00000)', '<input name="nro_rtn" placeholder="RTN-00000" required />')}
         ${this.campo('Código de licencia', '<input name="cod_licencia" placeholder="MPPTT-GUIA-0000" required />')}
         ${this.campo('Acreditación oficial', '<input name="acreditacion_oficial" placeholder="INATUR / INPARQUES" required />')}
@@ -745,9 +744,6 @@ const ModuloCView = {
         ${this.campo('N° Permiso sanitario', '<input name="num_permiso_sanitario" placeholder="MSDS-CCS-2026-001" required />')}
         ${this.campo('Hora de apertura', '<input name="hora_apertura" type="time" value="08:00" required />')}
         ${this.campo('Hora de cierre', '<input name="hora_cierre" type="time" value="18:00" required />')}
-        ${this.campo('Código de Estado (ej. DC)', '<input name="cod_estado" value="DC" required />')}
-        ${this.campo('Municipio', '<input name="nombre_mun" value="Libertador" required />')}
-        ${this.campo('Parroquia', '<input name="nombre_par" value="Catedral" required />')}
         ${this.campo('Cuenta bancaria (20 dígitos, opcional)', '<input name="cuenta_bancaria" placeholder="0102..." />')}`,
       Institucion: `
         ${comunes}
@@ -820,7 +816,7 @@ const ModuloCView = {
               <option value="">Todas las tipologías</option>
               ${this.opciones(this.TIPOLOGIAS)}
             </select>`)}
-          ${this.campo('Desde escala N°', '<input name="desde" type="number" min="1" value="1" />')}
+          ${this.campo('Escala en la que va el visitante (N°)', '<input name="desde" type="number" min="1" value="1" />')}
           <div class="field-actions"><button type="submit" class="btn-primary">Consultar CC-09</button></div>
         </form>
         <div id="cCC09Tabla"></div>
@@ -872,19 +868,20 @@ const ModuloCView = {
       wrapId: 'cServiciosTabla',
       recargar: () => this.cargarServicios(),
       columnas: [['codigo', 'Código'], ['nombre', 'Servicio'], ['tipologia', 'Tipología'], ['comercio', 'Comercio'],
-        ['precio', 'Precio'], ['descuento', 'Descuento con pase'], [null, 'Acciones']],
+        [null, 'Disponible en rutas'], ['precio', 'Precio'], ['descuento', 'Descuento con pase'], [null, 'Acciones']],
       fila: (r) => `
         <tr>
-          <td>${this.esc(r.codigo_servicio)}</td>
+          <td>${this.esc(r.cod_servicio)}</td>
           <td><strong>${this.esc(r.nombre_servicio)}</strong><br><small>${this.esc(r.descripcion_servicio || '')}</small></td>
           <td>${this.esc(r.tipologia_servicio)}</td>
-          <td>${this.esc(r.razon_social)}<br><small>${this.esc(r.ubicacion)}</small></td>
-          <td>${this.bs(r.precio_referencial_bs)}</td>
+          <td>${this.esc(r.razon_social)}</td>
+          <td>${this.esc(r.rutas || '-')}</td>
+          <td>${this.bs(r.precio_servicio)}</td>
           <td>${Number(r.descuento_pct_con_pase).toFixed(2)} %</td>
           <td>
             ${this.puedeGestionar(r) ? `
-              <button class="btn-outline" style="padding:3px 7px;font-size:0.75rem;" onclick="ModuloCView.editarServicio('${this.esc(r.codigo_servicio)}')">Editar</button>
-              <button class="btn-secondary" style="padding:3px 7px;font-size:0.75rem;" onclick="ModuloCView.eliminarServicio('${this.esc(r.codigo_servicio)}')">Eliminar</button>
+              <button class="btn-outline" style="padding:3px 7px;font-size:0.75rem;" onclick="ModuloCView.editarServicio('${this.esc(r.cod_servicio)}')">Editar</button>
+              <button class="btn-secondary" style="padding:3px 7px;font-size:0.75rem;" onclick="ModuloCView.eliminarServicio('${this.esc(r.cod_servicio)}')">Eliminar</button>
             ` : '-'}
           </td>
         </tr>`
@@ -897,7 +894,7 @@ const ModuloCView = {
     const sv = this.servicioEnEdicion || {};
     const editando = Boolean(this.servicioEnEdicion);
     card.innerHTML = `
-      <h2>${editando ? `Modificar Servicio ${this.esc(sv.codigo_servicio)}` : 'Publicar Servicio'} (SERVICIO_COMERCIAL)</h2>
+      <h2>${editando ? `Modificar Servicio ${this.esc(sv.cod_servicio)}` : 'Publicar Servicio'} (SERVICIO_COMERCIAL)</h2>
       <p style="color:var(--muted);margin-top:0;">
         Lo publica el comercio de la sesión a su nombre; el administrador sin sesión indica el ID del comercio.
         El precio debe ser mayor que 0 y el descuento con pase va de 0 a 100 %.
@@ -907,7 +904,7 @@ const ModuloCView = {
         ${this.campo('Nombre del servicio', `<input name="nombre_servicio" placeholder="Nombre del servicio" value="${this.esc(sv.nombre_servicio)}" required />`)}
         ${this.campo('Tipología', `<select name="tipologia_servicio">${this.opciones(this.TIPOLOGIAS, sv.tipologia_servicio)}</select>`)}
         ${this.campo('Descripción (opcional)', `<input name="descripcion_servicio" placeholder="Detalles del servicio" value="${this.esc(sv.descripcion_servicio)}" />`)}
-        ${this.campo('Precio referencial (Bs)', `<input name="precio_referencial_bs" type="number" step="0.01" placeholder="0.00" value="${this.esc(sv.precio_referencial_bs)}" required />`)}
+        ${this.campo('Precio referencial (Bs)', `<input name="precio_servicio" type="number" step="0.01" placeholder="0.00" value="${this.esc(sv.precio_servicio)}" required />`)}
         ${this.campo('Descuento con pase (%)', `<input name="descuento_pct_con_pase" type="number" step="0.01" placeholder="0..100" value="${this.esc(sv.descuento_pct_con_pase)}" />`)}
         <div class="field-actions">
           <button type="submit" class="btn-primary">${editando ? 'Guardar Cambios' : 'Publicar Servicio'}</button>
@@ -928,11 +925,11 @@ const ModuloCView = {
       const datos = Object.fromEntries(new FormData(e.target).entries());
       try {
         if (editando) {
-          await this.api(`/api/modulo-c/servicios/${encodeURIComponent(sv.codigo_servicio)}`, { method: 'PUT', body: JSON.stringify(datos) });
-          ApiClient.showAlert(`Servicio ${sv.codigo_servicio} actualizado.`);
+          await this.api(`/api/modulo-c/servicios/${encodeURIComponent(sv.cod_servicio)}`, { method: 'PUT', body: JSON.stringify(datos) });
+          ApiClient.showAlert(`Servicio ${sv.cod_servicio} actualizado.`);
         } else {
           const res = await this.api('/api/modulo-c/servicios', { method: 'POST', body: JSON.stringify(datos) });
-          ApiClient.showAlert(`Servicio publicado con el código ${res.codigo_servicio}.`);
+          ApiClient.showAlert(`Servicio publicado con el código ${res.cod_servicio}.`);
         }
         this.servicioEnEdicion = null;
         this.renderFormServicio();
@@ -944,7 +941,7 @@ const ModuloCView = {
   },
 
   editarServicio(codigo) {
-    this.servicioEnEdicion = this.serviciosCargados.find((r) => r.codigo_servicio === codigo) || null;
+    this.servicioEnEdicion = this.serviciosCargados.find((r) => r.cod_servicio === codigo) || null;
     this.renderFormServicio();
     document.getElementById('cCardServicio').scrollIntoView({ behavior: 'smooth' });
   },
@@ -954,7 +951,7 @@ const ModuloCView = {
     try {
       await this.api(`/api/modulo-c/servicios/${encodeURIComponent(codigo)}`, { method: 'DELETE' });
       ApiClient.showAlert(`Servicio ${codigo} eliminado.`);
-      if (this.servicioEnEdicion && this.servicioEnEdicion.codigo_servicio === codigo) {
+      if (this.servicioEnEdicion && this.servicioEnEdicion.cod_servicio === codigo) {
         this.servicioEnEdicion = null;
         this.renderFormServicio();
       }
@@ -964,8 +961,9 @@ const ModuloCView = {
     }
   },
 
-  // CC-09: servicios de una tipología en las escalas de una ruta, con los
-  // minutos desde el inicio y desde la escala en la que va el visitante.
+  // CC-09: servicios de una tipología disponibles en una ruta (disponible_en),
+  // con los minutos que faltan para terminarla desde el inicio y desde la
+  // escala en la que va el visitante.
   async consultarCC09({ id_ruta, tipologia, desde }) {
     const wrap = document.getElementById('cCC09Tabla');
     try {
@@ -976,28 +974,24 @@ const ModuloCView = {
         <table>
           <thead>
             <tr>
-              <th style="cursor:default;">Escala</th><th style="cursor:default;">Hito cercano</th>
               <th style="cursor:default;">Servicio</th><th style="cursor:default;">Comercio</th>
-              <th style="cursor:default;">Parroquia</th><th style="cursor:default;">Min. desde el inicio</th>
-              <th style="cursor:default;">Min. desde su posición</th><th style="cursor:default;">Horario</th>
-              <th style="cursor:default;">Precio</th>
+              <th style="cursor:default;">Horario</th><th style="cursor:default;">Precio</th>
+              <th style="cursor:default;">Min. de ruta desde el inicio</th>
+              <th style="cursor:default;">Min. de ruta desde su escala</th>
             </tr>
           </thead>
           <tbody>
             ${rows.map((r) => `
               <tr>
-                <td>${this.esc(r.num_secuencia)}</td>
-                <td>${this.esc(r.hito_cercano || '-')}</td>
-                <td><strong>${this.esc(r.nombre_servicio)}</strong><br><small>${this.esc(r.codigo_servicio)} · ${this.esc(r.tipologia_servicio)}</small></td>
+                <td><strong>${this.esc(r.nombre_servicio)}</strong><br><small>${this.esc(r.cod_servicio)} · ${this.esc(r.tipologia_servicio)}</small></td>
                 <td>${this.esc(r.razon_social)}</td>
-                <td>${this.esc(r.parroquia)}</td>
+                <td>${this.esc(r.horario_atencion)}</td>
+                <td>${this.bs(r.precio_servicio)}</td>
                 <td>${this.esc(r.minutos_desde_inicio)}</td>
                 <td>${this.esc(r.minutos_desde_posicion)}</td>
-                <td>${this.esc(r.horario_atencion)}</td>
-                <td>${this.bs(r.precio_referencial_bs)}</td>
               </tr>`).join('')}
           </tbody>
-        </table>` : '<p>No hay servicios de esa tipología en las escalas de la ruta.</p>';
+        </table>` : '<p>No hay servicios de esa tipología disponibles en la ruta.</p>';
     } catch (err) {
       wrap.innerHTML = `<p style="color:var(--err);">${this.esc(err.message)}</p>`;
     }
@@ -1032,12 +1026,12 @@ const ModuloCView = {
         <div class="card">
           <h2>Comprar Pase (sp_emitir_credencial)</h2>
           <p style="color:var(--muted);margin-top:0;">
-            El pase sale a su nombre. Reserve un hito que exige pase o un servicio de un comercio aliado;
-            el servicio lo valida el comercio que lo ofrece.
+            El pase sale a su nombre. Reserve un hito que exige pase (lo valida un guía o un comercio)
+            o compre un pase para los servicios de un comercio aliado (lo valida ese comercio).
           </p>
           <div class="toolbar">
             <button type="button" data-reserva="Hito">Reservar Hito</button>
-            <button type="button" data-reserva="Servicio">Reservar Servicio</button>
+            <button type="button" data-reserva="Comercio">Pase para un Comercio</button>
           </div>
           <form id="cFormCompra" class="grid-form"></form>
         </div>` : ''}
@@ -1105,14 +1099,14 @@ const ModuloCView = {
       columnas: [['codigo', 'Código'], ['reserva', 'Reserva'], [null, 'Validador'], ['visita', 'Visita'],
         [null, 'Personas'], ['monto', 'Monto'], ['estado', 'Estado'], [null, 'Canje'], [null, 'Acciones']],
       fila: (r) => {
-        const codigo = this.esc(r.codigo_verificacion);
+        const codigo = this.esc(r.cod_verificacion);
         return `
           <tr>
             <td><strong>${codigo}</strong>${esVisitante ? '' : `<br><small>Visitante #${Number(r.id_usuario)}</small>`}</td>
             <td>${this.esc(r.reserva)}<br><small>${this.esc(r.tipo_reserva)}</small></td>
             <td>${this.esc(r.validador)}</td>
             <td>${this.fecha(r.fecha_hora_visita)}</td>
-            <td>${this.esc(r.nro_beneficiarios)}</td>
+            <td>${this.esc(r.cant_beneficiarios)}</td>
             <td>${this.bs(r.monto_abonado)}</td>
             <td>${this.esc(r.estado_credencial)}</td>
             <td>${this.fecha(r.fecha_hora_canje)}</td>
@@ -1133,9 +1127,9 @@ const ModuloCView = {
     try {
       const { data } = await this.api(`/api/modulo-c/credenciales/${encodeURIComponent(String(codigo).trim())}/verificar`);
       const filas = [
-        ['Código', data.codigo_verificacion], ['Visitante', data.visitante], ['Documento', data.documento],
+        ['Código', data.cod_verificacion], ['Visitante', data.visitante], ['Documento', data.documento],
         ['Reserva', `${data.tipo_reserva}: ${data.reserva}`], ['Validador', data.validador],
-        ['Visita', this.fecha(data.fecha_hora_visita)], ['Beneficiarios', data.nro_beneficiarios],
+        ['Visita', this.fecha(data.fecha_hora_visita)], ['Beneficiarios', data.cant_beneficiarios],
         ['Monto abonado', this.bs(data.monto_abonado)], ['Estado', data.estado_credencial]
       ];
       wrap.innerHTML = `
@@ -1167,7 +1161,7 @@ const ModuloCView = {
     }
     try {
       const res = await this.api(`/api/modulo-c/credenciales/${encodeURIComponent(String(codigo).trim())}/canjear`, { method: 'POST' });
-      ApiClient.showAlert(`Pase ${res.codigo_verificacion} canjeado.`);
+      ApiClient.showAlert(`Pase ${res.cod_verificacion} canjeado.`);
       this.verificarPase(codigo);
     } catch (err) {
       ApiClient.showAlert(err.message, true);
@@ -1195,7 +1189,7 @@ const ModuloCView = {
     }
   },
 
-  // Formulario de compra: hito (con su validador) o servicio (lo valida su comercio).
+  // Formulario de compra: hito (con su validador) o comercio (lo valida ese comercio).
   async renderFormCompra() {
     this.workspace().querySelectorAll('[data-reserva]').forEach((btn) => {
       btn.className = btn.dataset.reserva === this.tipoReserva ? 'btn-primary' : 'btn-outline';
@@ -1204,14 +1198,14 @@ const ModuloCView = {
     form.innerHTML = '<p>Cargando opciones...</p>';
     const comunes = `
       ${this.campo('Fecha y hora de la visita', '<input name="fecha_hora_visita" type="datetime-local" required />')}
-      ${this.campo('Beneficiarios', '<input name="nro_beneficiarios" type="number" min="1" value="1" required />')}
+      ${this.campo('Beneficiarios', '<input name="cant_beneficiarios" type="number" min="1" value="1" required />')}
       ${this.campo('Monto abonado (Bs)', '<input name="monto_abonado" type="number" min="0" step="0.01" required />')}`;
 
     try {
       if (this.tipoReserva === 'Hito') {
         const [hitos, guias, comercios] = await Promise.all([
           this.api('/api/modulo-c/hitos/con-pase'),
-          this.api('/api/modulo-c/guias/directorio?limit=50&sortBy=nombre'),
+          this.api('/api/modulo-c/guias/directorio?limit=50&sortBy=rtn'),
           this.api('/api/modulo-c/comercios/directorio?limit=50&sortBy=nombre')
         ]);
         form.innerHTML = `
@@ -1220,7 +1214,7 @@ const ModuloCView = {
           </select>`)}
           ${this.campo('Quién valida el pase', `<select name="validador" required>
             <optgroup label="Guías">
-              ${guias.data.map((g) => `<option value="guia:${Number(g.id_usuario)}">${this.esc(g.nombre_completo)}</option>`).join('')}
+              ${guias.data.map((g) => `<option value="guia:${Number(g.id_usuario)}">Guía ${this.esc(g.nro_rtn)} — ${this.esc(g.zona_asignada)}</option>`).join('')}
             </optgroup>
             <optgroup label="Comercios aliados">
               ${comercios.data.map((c) => `<option value="comercio:${Number(c.id_usuario)}">${this.esc(c.razon_social)}</option>`).join('')}
@@ -1230,24 +1224,14 @@ const ModuloCView = {
           <button type="submit" class="btn-primary">Comprar Pase</button>
         `;
       } else {
-        const servicios = await this.api('/api/modulo-c/servicios?limit=50&sortBy=nombre');
+        const comercios = await this.api('/api/modulo-c/comercios/directorio?limit=50&sortBy=nombre');
         form.innerHTML = `
-          ${this.campo('Servicio', `<select name="codigo_servicio" required>
-            ${servicios.data.map((s) => `<option value="${this.esc(s.codigo_servicio)}">${this.esc(s.nombre_servicio)} — ${this.esc(s.razon_social)} (${this.bs(s.precio_referencial_bs)})</option>`).join('')}
+          ${this.campo('Comercio aliado (valida el pase)', `<select name="id_comercio_validador" required>
+            ${comercios.data.map((c) => `<option value="${Number(c.id_usuario)}">${this.esc(c.razon_social)} — ${this.esc(c.categoria_comercial)}</option>`).join('')}
           </select>`)}
           ${comunes}
           <button type="submit" class="btn-primary">Comprar Pase</button>
         `;
-        // Monto sugerido: precio por persona con el descuento que da el pase.
-        const sugerirMonto = () => {
-          const s = servicios.data.find((x) => x.codigo_servicio === form.codigo_servicio.value);
-          if (!s) return;
-          const personas = Number(form.nro_beneficiarios.value) || 1;
-          form.monto_abonado.value = (s.precio_referencial_bs * personas * (1 - s.descuento_pct_con_pase / 100)).toFixed(2);
-        };
-        form.codigo_servicio.onchange = sugerirMonto;
-        form.nro_beneficiarios.oninput = sugerirMonto;
-        sugerirMonto();
       }
     } catch (err) {
       form.innerHTML = `<p style="color:var(--err);">${this.esc(err.message)}</p>`;
@@ -1264,9 +1248,9 @@ const ModuloCView = {
       }
       try {
         const res = await this.api('/api/modulo-c/credenciales', { method: 'POST', body: JSON.stringify(datos) });
-        ApiClient.showAlert(`Pase comprado. Su código de verificación es ${res.codigo_verificacion}.`);
+        ApiClient.showAlert(`Pase comprado. Su código de verificación es ${res.cod_verificacion}.`);
         this.cargarPases();
-        this.verificarDesdeTabla(res.codigo_verificacion);
+        this.verificarDesdeTabla(res.cod_verificacion);
       } catch (err) {
         ApiClient.showAlert(err.message, true);
       }
@@ -1278,7 +1262,7 @@ const ModuloCView = {
   // ==========================================================================
   REPORTES: {
     rep02: {
-      titulo: 'REP-02: Redención de Pases por Hito y Servicio',
+      titulo: 'REP-02: Redención de Pases por Hito y Comercio',
       descripcion: 'Pases emitidos, vigentes, canjeados, cancelados y vencidos por reserva, con personas atendidas, monto facturado y tasa de redención; subtotal por tipo de reserva y total general (ROLLUP). Vista vw_rep02_redencion_credenciales.',
       url: '/api/modulo-c/reportes/rep02',
       archivo: 'REP02_redencion_pases.csv'
@@ -1302,9 +1286,9 @@ const ModuloCView = {
   ETIQUETAS: {
     monto_facturado_bs: 'Monto facturado (Bs)',
     tasa_redencion_pct: 'Tasa de redención (%)',
-    codigo_verificacion: 'Código',
+    cod_verificacion: 'Código',
     fecha_hora_visita: 'Visita',
-    nro_beneficiarios: 'Personas',
+    cant_beneficiarios: 'Personas',
     monto_abonado: 'Monto (Bs)',
     estado_credencial: 'Estado',
     fecha_hora_canje: 'Canje',

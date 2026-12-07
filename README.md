@@ -21,9 +21,9 @@ Repositorio oficial del proyecto **RutasVenezuela** (*Cátedra de Sistemas de Ba
   * **BD (`02`, `05`, `09`, `10`, `11`):** `19 tablas` (`ESTADO`, `MUNICIPIO`, `PARROQUIA`, `HITO`, `CATEGORIA_HITO`, `HITO_CLASIFICADO_CATEGORIA`, `HITO_HORARIOS_VISITA`, `EVENTO_CULTURAL`, `RECURSO_3D`, `PUNTO_ANCLAJE_RA`, `RUTA`, `RUTA_FIJA`, `RUTA_DINAMICA`, `VIA`, `VIA_CONECTA_VIA`, `VIA_MODOS_PERMITIDOS`, `PARADA_TRANSPORTE`, `HITO_PARADA_INMEDIATA`, `SECUENCIA_RUTA`), `RE-01`..`RE-15`, `16 triggers` (`11` trigger functions, incl. `DEFERRABLE`), `3 SPs`, `2 funciones de negocio`, `CC-01`..`CC-04` y `REP-01` (`vw_rep01_matriz_intermodalidad`).
   * **MVC:** [moduloAB.gabriel.model.js](src/models/moduloAB.gabriel.model.js) → [moduloAB.gabriel.controller.js](src/controllers/moduloAB.gabriel.controller.js) → [moduloAB.routes.js](src/routes/moduloAB.routes.js) → [moduloAB.gabriel.view.js](public/js/views/moduloAB.gabriel.view.js) + [mockups_live_db.js](mockups_entrega_1/mockups_live_db.js) + [mapVenezuela.js](public/js/views/mapVenezuela.js) + [arViewer.js](public/js/views/arViewer.js).
 * **Javier Bonilla** *(Módulo C y Seguridad Total RBAC)*:
-  * **BD (`03`, `06`, `08`, `09`, `10`, `11`):** `9 tablas` (`USUARIO`, `VISITANTE`, `GUIA`, `COMERCIO_ALIADO`, `INSTITUCION`, `GUIA_IDIOMA`, `GUIA_ESPECIALIDAD`, `SERVICIO_COMERCIAL`, `CREDENCIAL_ACCESO`), `RL-C01`..`RL-C10`, `14 triggers`, `10 SPs`, `4 funciones de negocio` (incl. `pgcrypto` bcrypt), **Seguridad Total** (`6 roles NOLOGIN`, `5 cuentas LOGIN`, privilegios por tabla/columna/rutina), `CC-05`, `CC-06`, `CC-09`, `REP-02` (`vw_rep02_redencion_credenciales` + `vw_rep02_detalle_credenciales`) y `REP-05` (`vw_rep05_monitoreo_comercios_y_servicios`).
+  * **BD (`03`, `06`, `08`, `09`, `10`, `11`):** `11 tablas` (`USUARIO`, `VISITANTE`, `GUIA`, `COMERCIO_ALIADO`, `INSTITUCION`, `GUIA_IDIOMA`, `GUIA_ESPECIALIDAD`, `SERVICIO_COMERCIAL`, `SERVICIO_DISPONIBLE_EN_RUTA`, `GUIA_ACOMPANA_RUTA`, `CREDENCIAL_ACCESO`), `RL-C01`..`RL-C10`, `14 triggers`, `10 SPs`, `4 funciones de negocio` (incl. `pgcrypto` bcrypt), **Seguridad Total** (`6 roles NOLOGIN`, `5 cuentas LOGIN`, privilegios por tabla/columna/rutina), `CC-05`, `CC-06`, `CC-09`, `REP-02` (`vw_rep02_redencion_credenciales` + `vw_rep02_detalle_credenciales`) y `REP-05` (`vw_rep05_monitoreo_comercios_y_servicios`).
   * **MVC:** [moduloC.javier.model.js](src/models/moduloC.javier.model.js) → [moduloC.javier.controller.js](src/controllers/moduloC.javier.controller.js) → [moduloC.routes.js](src/routes/moduloC.routes.js) → [moduloC.javier.view.js](public/js/views/moduloC.javier.view.js).
-  * **ERE y Documentación del Módulo C:** [modelo_ere_modulo_c_corregido.drawio](database/entrega_2/ere/modelo_ere_modulo_c_corregido.drawio) y [Documentacion_Tecnica_Modulo_C_Javier_Bonilla.md](docs/entrega_2/Documentacion_Tecnica_Modulo_C_Javier_Bonilla.md).
+  * **ERE y Documentación del Módulo C:** ERE de la Entrega 1 [modelo_ere_modulo_c.png](database/entrega_1/modelo_ere_modulo_c.png) (también `.pdf` y `.xml`) y [Documentacion_Tecnica_Modulo_C_Javier_Bonilla.md](docs/entrega_2/Documentacion_Tecnica_Modulo_C_Javier_Bonilla.md).
 * **Marian Reverol** *(Módulo D)*:
   * **BD (`04`, `07`, `09`, `10`, `11`):** `4 tablas` (`EXPERIENCIA_PROMOCIONAL` con PK compuesta `{titulo_exp, fecha_activacion}`, `INCIDENCIA` XOR, entidad débil `PRORROGA`, `EVALUACION`), `RL-D01`..`RL-D05`, `3 triggers`, `2 SPs`, `1 función de negocio`, `CC-07`, `CC-08`, `REP-03` (`vw_rep03_rendimiento_experiencias`) y `REP-04` (`vw_rep04_semaforo_incidencias`).
   * **MVC:** [moduloD.marian.model.js](src/models/moduloD.marian.model.js) → [moduloD.marian.controller.js](src/controllers/moduloD.marian.controller.js) → [moduloD.routes.js](src/routes/moduloD.routes.js) → [moduloD.marian.view.js](public/js/views/moduloD.marian.view.js).
@@ -37,7 +37,7 @@ RutasVenezuela/
 ├── database/
 │   ├── entrega_1/               # ERE XML/Draw.io/PDF/PNG base y corregidos
 │   └── entrega_2/
-│       ├── ere/                 # ERE corregidos en PDF/Draw.io (Módulos A/B, C y D)
+│       ├── ere/                 # ERE corregidos en PDF (Módulos A/B y D)
 │       └── sql/                 # Scripts maestros 00 a 11 (DROP, DDL, PL/pgSQL, RBAC, Datos, Vistas, Pruebas)
 ├── docs/
 │   ├── entrega_1/               # Documentación consolidada Entrega 1
@@ -101,10 +101,10 @@ psql -U postgres -d rutas_venezuela -f 00_master_rutas_venezuela.sql
 ```
 El script maestro **`00_master_rutas_venezuela.sql`** ejecuta en orden estricto (`ON_ERROR_STOP on`, codificación `UTF8`):
 1. `01_drop_schema.sql`: Limpieza idempotente de tablas, secuencias, vistas, funciones, procedimientos y roles.
-2. `02_ddl_tablas_modulo_ab_gabriel.sql`, `03_ddl_tablas_modulo_c_javier.sql`, `04_ddl_tablas_modulo_d_marian.sql`: Creación de las **32 tablas**, claves primarias simples/compuestas, foráneas, `UNIQUE` y `CHECK`.
+2. `02_ddl_tablas_modulo_ab_gabriel.sql`, `03_ddl_tablas_modulo_c_javier.sql`, `04_ddl_tablas_modulo_d_marian.sql`: Creación de las **34 tablas**, claves primarias simples/compuestas, foráneas, `UNIQUE` y `CHECK`.
 3. `05_triggers_plpgsql_modulo_ab_gabriel.sql`, `06_triggers_plpgsql_modulo_c_javier.sql`, `07_triggers_plpgsql_modulo_d_marian.sql`: Instalación de **24 funciones**, **15 Stored Procedures** y **33 Triggers PL/pgSQL** (incluyendo `CONSTRAINT TRIGGER DEFERRABLE`).
 4. `08_seguridad_rbac_e_indices.sql`: Revocación a `PUBLIC`, **6 roles de negocio** (`rol_admin_bd`, `rol_institucion`, `rol_guia`, `rol_comercio`, `rol_visitante`, `rol_anonimo`), **5 cuentas `LOGIN`**, privilegios granulares por tabla/columna/rutina y **16 índices B+**.
-5. `09_datos_prueba_venezuela.sql`: Carga de datos realistas venezolanos en **las 32 tablas** (ninguna entidad queda vacía).
+5. `09_datos_prueba_venezuela.sql`: Carga de datos realistas venezolanos en **las 34 tablas** (ninguna entidad queda vacía).
 6. `10_consultas_complejas_y_reportes.sql`: Creación de las **6 vistas SQL de reportes** (`REP-01` a `REP-05` + detalle) y ejecución de **CC-01** a **CC-09**.
 7. `11_pruebas_triggers_y_crud_en_vivo.sql`: Batería automatizada que provoca rechazos controlados (`P0001`, `23505`, `23514`, `42501`) y flujos exitosos de extremo a extremo.
 

@@ -10,7 +10,7 @@ window.RbacBanner = {
     rol_admin_bd: {
       titulo: 'rol_admin_bd — Administrador Integral del Núcleo OLTP',
       login: 'usr_admin_rv (supervisión completa)',
-      puede: 'ALL PRIVILEGES en las 32 tablas, secuencias, procedimientos y vistas REP-01 a REP-05.',
+      puede: 'ALL PRIVILEGES en las 34 tablas, secuencias, procedimientos y vistas REP-01 a REP-05.',
       bloquea: 'Solo las reglas de negocio e integridad (Triggers RE-01..15, RL-C01..10, RL-D01..05).'
     },
     rol_institucion: {
@@ -23,7 +23,7 @@ window.RbacBanner = {
       titulo: 'rol_guia — Guía / Baquiano Certificado',
       login: 'usr_guia_carlos',
       puede: 'Crear/curar Rutas Fijas y Dinámicas + Secuencias XOR; reportar Incidencias (solo en "Reportada"); canjear Credenciales asignadas; consultar Guías CC-05, Hitos, RA, CC-09, REP-01, REP-03 y REP-04.',
-      bloquea: '403 al crear/alterar Hitos/Vías/RA, leer PRORROGA/VISITANTE/INSTITUCION/USUARIO.email o consultar REP-02 y REP-05.'
+      bloquea: '403 al crear/alterar Hitos/Vías/RA, leer PRORROGA/VISITANTE/INSTITUCION/USUARIO.correo o consultar REP-02 y REP-05.'
     },
     rol_comercio: {
       titulo: 'rol_comercio — Comercio Aliado',
@@ -35,7 +35,7 @@ window.RbacBanner = {
       titulo: 'rol_visitante — Turista / Visitante del Portal',
       login: 'usr_visitante_portal',
       puede: 'Explorar Mapa/Hitos/RA/Servicios; crear Rutas Dinámicas; emitir/cancelar Pases (CRUD-06); reportar Incidencias; publicar Evaluaciones (sujetas a RL-D05); consultar REP-01, REP-03 y REP-04.',
-      bloquea: '403 al leer PRORROGA, VISITANTE, INSTITUCION o email privado de usuarios, crear Rutas Fijas/Hitos/RA/Experiencias o consultar REP-02 y REP-05.'
+      bloquea: '403 al leer PRORROGA, VISITANTE, INSTITUCION o correo privado de usuarios, crear Rutas Fijas/Hitos/RA/Experiencias o consultar REP-02 y REP-05.'
     },
     rol_anonimo: {
       titulo: 'rol_anonimo — Usuario Público antes de Iniciar Sesión',

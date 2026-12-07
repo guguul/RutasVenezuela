@@ -366,7 +366,7 @@ window.ModuloABView = {
           <strong>Eventos Culturales:</strong><ul style="margin:3px 0 8px 18px;padding:0;">${eventosHtml}</ul>
           <strong>Paradas Inmediatas (&le; 500 m):</strong><ul style="margin:3px 0 8px 18px;padding:0;">${paradasHtml}</ul>
           <strong>Anclajes RA 3D:</strong><ul style="margin:3px 0 8px 18px;padding:0;">${anclajesHtml}</ul>
-          ${(d.servicios_parroquia || []).length ? `<strong>Servicios Comerciales en ${this.esc(d.nombre_par)}:</strong><ul style="margin:3px 0 8px 18px;padding:0;">${d.servicios_parroquia.map((s) => `<li>${this.esc(s.nombre_servicio)} (${this.esc(s.razon_social)}) — Bs ${s.precio_referencial_bs}</li>`).join('')}</ul>` : ''}
+          ${(d.servicios_parroquia || []).length ? `<strong>Servicios Comerciales en las rutas de este hito:</strong><ul style="margin:3px 0 8px 18px;padding:0;">${d.servicios_parroquia.map((s) => `<li>${this.esc(s.nombre_servicio)} (${this.esc(s.razon_social)}) — Bs ${s.precio_referencial_bs}</li>`).join('')}</ul>` : ''}
         </div>
         ${firstAnchor ? `<button type="button" class="btn-outline" style="margin-top:6px;" onclick="ModuloABView.abrirEnVisorRA(${firstAnchor.latitud_anc}, ${firstAnchor.longitud_anc}, 1.70)">Consultar Distancia 3D en CC-03</button>` : ''}
       `;

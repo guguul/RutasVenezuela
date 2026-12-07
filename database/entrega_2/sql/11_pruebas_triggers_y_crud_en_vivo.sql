@@ -84,9 +84,9 @@ DECLARE
 BEGIN
     -- Caso Negativo RL-C05: Intentar insertar a usuario id=1 ('Visitante') dentro de GUIA (disyunción 7A)
     BEGIN
-        INSERT INTO GUIA (id_usuario, nombre_completo, nro_rtn, cod_licencia, acreditacion_oficial,
+        INSERT INTO GUIA (id_usuario, nro_rtn, cod_licencia, acreditacion_oficial,
                           anos_trayectoria, tarifa_horaria, zona_asignada)
-        VALUES (1, 'Guía de Prueba', 'RTN-99999', 'LIC-TEST', 'INATUR', 2, 50.00, 'Caracas');
+        VALUES (1, 'RTN-99999', 'LIC-TEST', 'INATUR', 2, 50.00, 'Caracas');
         RAISE EXCEPTION 'ERROR: RL-C05 no se disparó como se esperaba.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C05] Disyunción 7A verificada: %', SQLERRM;
@@ -96,7 +96,7 @@ BEGIN
     BEGIN
         UPDATE CREDENCIAL_ACCESO
            SET estado_credencial = 'Emitida', fecha_hora_canje = NULL
-         WHERE codigo_verificacion = 'RV-3F9A1C07';
+         WHERE cod_verificacion = 'RV-3F9A1C07';
         RAISE EXCEPTION 'ERROR: RL-C01 no se disparó como se esperaba.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C01] Pase canjeado no vuelve a emitirse: %', SQLERRM;
@@ -113,7 +113,7 @@ BEGIN
 
     -- Caso Negativo RL-C05 (totalidad): un USUARIO sin subclase no puede confirmarse
     BEGIN
-        INSERT INTO USUARIO (email, clave_hash, tipo_usuario)
+        INSERT INTO USUARIO (correo, clave_hash, tipo_usuario)
         VALUES ('sin.subclase@prueba.ve', fn_hash_clave('ClavePrueba1'), 'Visitante');
         SET CONSTRAINTS ALL IMMEDIATE;  -- fuerza ahora la verificación diferida del COMMIT
         RAISE EXCEPTION 'ERROR: la totalidad RL-C05 no se disparó como se esperaba.' USING ERRCODE = 'assert_failure';
@@ -123,7 +123,7 @@ BEGIN
 
     -- Caso Negativo RL-C07: guía registrado sin ningún idioma
     BEGIN
-        CALL sp_registrar_guia('sin.idioma@prueba.ve', 'ClavePrueba1', 'Guía Sin Idioma', 'RTN-77777',
+        CALL sp_registrar_guia('sin.idioma@prueba.ve', 'ClavePrueba1', 'RTN-77777',
              'MPPTT-GUIA-7777', 'INATUR', 1::SMALLINT, 30.00, 'Caracas', ARRAY[]::TEXT[], ARRAY[]::TEXT[], v_id);
         SET CONSTRAINTS ALL IMMEDIATE;
         RAISE EXCEPTION 'ERROR: RL-C07 no se disparó como se esperaba.' USING ERRCODE = 'assert_failure';
@@ -170,17 +170,17 @@ DO $$
 DECLARE
     v_codigo VARCHAR(8);
 BEGIN
-    INSERT INTO SERVICIO_COMERCIAL (id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_referencial_bs)
+    INSERT INTO SERVICIO_COMERCIAL (id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_servicio)
     VALUES (20, 'Servicio de prueba', 'Gastronomia', 100.00)
-    RETURNING codigo_servicio INTO v_codigo;
+    RETURNING cod_servicio INTO v_codigo;
     IF v_codigo !~ '^SRV-[0-9]{4}$' THEN
         RAISE EXCEPTION 'ERROR: el código de servicio generado (%) no respeta el formato.', v_codigo;
     END IF;
     RAISE NOTICE '[OK Javier SRV] Código de servicio generado automáticamente: %', v_codigo;
-    DELETE FROM SERVICIO_COMERCIAL WHERE codigo_servicio = v_codigo;
+    DELETE FROM SERVICIO_COMERCIAL WHERE cod_servicio = v_codigo;
 
     BEGIN
-        INSERT INTO SERVICIO_COMERCIAL (id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_referencial_bs)
+        INSERT INTO SERVICIO_COMERCIAL (id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_servicio)
         VALUES (20, 'Servicio con tipología inválida', 'Spa', 100.00);
         RAISE EXCEPTION 'ERROR: se aceptó una tipología fuera de la lista.';
     EXCEPTION WHEN check_violation THEN
@@ -188,7 +188,7 @@ BEGIN
     END;
 
     BEGIN
-        INSERT INTO SERVICIO_COMERCIAL (id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_referencial_bs)
+        INSERT INTO SERVICIO_COMERCIAL (id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_servicio)
         VALUES (20, 'Café de Altura y Golfeado', 'Gastronomia', 150.00);
         RAISE EXCEPTION 'ERROR: el comercio repitió el nombre de uno de sus servicios.';
     EXCEPTION WHEN unique_violation THEN
@@ -197,39 +197,43 @@ BEGIN
 END
 $$;
 
--- Pruebas de CC-09: servicios de una tipología a lo largo de una ruta
--- Ruta 1: el café está en Altagracia (escala 1, minuto 0) y la chocolatería en
--- Catedral (escala 3, minuto 40 = 30 + 10 de las escalas anteriores).
+-- Pruebas de CC-09: servicios de una tipología disponibles a lo largo de una ruta
+-- Ruta 1: 5 servicios de Gastronomia (disponible_en). Escalas de 30, 10, 40 y
+-- 10 minutos: se llega a la última escala (la 4) a los 30 + 10 + 40 = 80 min;
+-- desde la escala 2 faltan 80 - 30 = 50 min.
 DO $$
 DECLARE
     v_cnt     INTEGER;
     v_minutos INTEGER;
 BEGIN
-    SELECT COUNT(*) INTO v_cnt FROM fn_servicios_en_ruta(1, 'Gastronomia');
-    IF v_cnt <> 5 THEN
-        RAISE EXCEPTION 'ERROR: CC-09 debía hallar 5 servicios de Gastronomia en la ruta 1 y halló %.', v_cnt
+    SELECT COUNT(*), MIN(minutos_desde_inicio) INTO v_cnt, v_minutos
+      FROM fn_servicios_en_ruta(1, 'Gastronomia');
+    IF v_cnt <> 5 OR v_minutos IS DISTINCT FROM 80 THEN
+        RAISE EXCEPTION 'ERROR: CC-09 debía hallar 5 servicios a 80 min en la ruta 1 y halló % a % min.', v_cnt, v_minutos
             USING ERRCODE = 'assert_failure';
     END IF;
-    SELECT minutos_desde_inicio INTO v_minutos FROM fn_servicios_en_ruta(1, 'Gastronomia') WHERE codigo_servicio = 'SRV-0001';
-    IF v_minutos IS DISTINCT FROM 40 THEN
-        RAISE EXCEPTION 'ERROR: CC-09 calculó % minutos hasta la chocolatería (se esperaban 40).', v_minutos
-            USING ERRCODE = 'assert_failure';
-    END IF;
-    RAISE NOTICE '[OK Javier CC-09] 5 servicios de Gastronomia en la ruta 1; la chocolatería queda a % min del inicio', v_minutos;
+    RAISE NOTICE '[OK Javier CC-09] 5 servicios de Gastronomia en la ruta 1; se recorre en % min desde el inicio', v_minutos;
 
-    SELECT COUNT(*), MIN(minutos_desde_posicion) INTO v_cnt, v_minutos
+    SELECT MIN(minutos_desde_posicion) INTO v_minutos
       FROM fn_servicios_en_ruta(1, 'Gastronomia', 2);
-    IF v_cnt <> 3 OR v_minutos IS DISTINCT FROM 10 THEN
-        RAISE EXCEPTION 'ERROR: desde la escala 2 se esperaban 3 servicios a 10 min y hubo % a % min.', v_cnt, v_minutos
+    IF v_minutos IS DISTINCT FROM 50 THEN
+        RAISE EXCEPTION 'ERROR: desde la escala 2 se esperaban 50 min y hubo %.', v_minutos
             USING ERRCODE = 'assert_failure';
     END IF;
-    RAISE NOTICE '[OK Javier CC-09] Desde la escala 2 quedan % servicios por delante, el primero a % min', v_cnt, v_minutos;
+    RAISE NOTICE '[OK Javier CC-09] Desde la escala 2 faltan % min para terminar la ruta', v_minutos;
 
     BEGIN
         PERFORM * FROM fn_servicios_en_ruta(999, 'Gastronomia');
         RAISE EXCEPTION 'ERROR: CC-09 aceptó una ruta inexistente.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier CC-09] Ruta inexistente rechazada: %', SQLERRM;
+    END;
+
+    BEGIN
+        PERFORM * FROM fn_servicios_en_ruta(1, 'Gastronomia', 9);
+        RAISE EXCEPTION 'ERROR: CC-09 aceptó una posición fuera de la ruta.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier CC-09] Posición fuera de la ruta rechazada: %', SQLERRM;
     END;
 END
 $$;
@@ -245,15 +249,15 @@ DECLARE
     v_estado   VARCHAR(10);
     v_manana   TIMESTAMP := (CURRENT_DATE + 1) + TIME '09:00';
 BEGIN
-    -- Pase a un servicio sin indicar validador: lo valida el comercio que lo ofrece
-    CALL sp_emitir_credencial(3, v_manana, 162.00, 1, NULL, 'SRV-0009', NULL, NULL, v_codigo);
+    -- Pase sin hito para los servicios del comercio 20, que es quien lo valida
+    CALL sp_emitir_credencial(3, v_manana, 162.00, 1, NULL, 20, NULL, v_codigo);
     SELECT c.id_usuario_comercio INTO v_comercio
-      FROM CREDENCIAL_ACCESO c WHERE c.codigo_verificacion = v_codigo;
+      FROM CREDENCIAL_ACCESO c WHERE c.cod_verificacion = v_codigo;
     IF v_codigo !~ '^RV-[0-9A-F]{8}$' OR v_comercio IS DISTINCT FROM 20 THEN
         RAISE EXCEPTION 'ERROR: pase % mal emitido (validador %).', v_codigo, v_comercio
             USING ERRCODE = 'assert_failure';
     END IF;
-    RAISE NOTICE '[OK Javier PASE] Pase % emitido; lo valida el comercio % que ofrece el servicio', v_codigo, v_comercio;
+    RAISE NOTICE '[OK Javier PASE] Pase % emitido; lo valida el comercio %', v_codigo, v_comercio;
 
     -- CC-06: el pase es auténtico y está vigente (el código se acepta en minúsculas);
     -- un código que nunca se emitió no devuelve filas
@@ -268,7 +272,7 @@ BEGIN
     -- RL-C01: se cancela antes de la visita y no se cancela dos veces
     CALL sp_cancelar_credencial(v_codigo);
     SELECT c.estado_credencial INTO v_estado
-      FROM CREDENCIAL_ACCESO c WHERE c.codigo_verificacion = v_codigo;
+      FROM CREDENCIAL_ACCESO c WHERE c.cod_verificacion = v_codigo;
     IF v_estado IS DISTINCT FROM 'Cancelada' THEN
         RAISE EXCEPTION 'ERROR: el pase % quedó "%" en vez de "Cancelada".', v_codigo, v_estado
             USING ERRCODE = 'assert_failure';
@@ -282,39 +286,31 @@ BEGIN
 
     -- RL-C01: lo comprado en un pase no se modifica
     BEGIN
-        UPDATE CREDENCIAL_ACCESO SET monto_abonado = 0 WHERE codigo_verificacion = 'RV-6D1A9F27';
+        UPDATE CREDENCIAL_ACCESO SET monto_abonado = 0 WHERE cod_verificacion = 'RV-6D1A9F27';
         RAISE EXCEPTION 'ERROR: se modificó el monto de un pase emitido.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C01] Datos del pase inmutables: %', SQLERRM;
     END;
 
-    -- RL-C09: reserva un hito o un servicio, no ambos
-    BEGIN
-        CALL sp_emitir_credencial(3, v_manana, 150.00, 1, 5, 'SRV-0009', NULL, NULL, v_otro);
-        RAISE EXCEPTION 'ERROR: se emitió un pase con hito y servicio a la vez.' USING ERRCODE = 'assert_failure';
-    EXCEPTION WHEN check_violation THEN
-        RAISE NOTICE '[OK Javier RL-C09] Pase con hito y servicio a la vez rechazado';
-    END;
-
     -- RL-C09: lo valida un comercio o un guía, no ambos
     BEGIN
-        CALL sp_emitir_credencial(3, v_manana, 150.00, 1, 5, NULL, 9, 4, v_otro);
+        CALL sp_emitir_credencial(3, v_manana, 150.00, 1, 5, 9, 4, v_otro);
         RAISE EXCEPTION 'ERROR: se emitió un pase con dos validadores.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN check_violation THEN
         RAISE NOTICE '[OK Javier RL-C09] Pase con comercio y guía como validadores rechazado';
     END;
 
-    -- RL-C09: un servicio solo lo valida el comercio que lo ofrece
+    -- RL-C09: un pase sin hito es para los servicios de un comercio; un guía no lo valida
     BEGIN
-        CALL sp_emitir_credencial(3, v_manana, 162.00, 1, NULL, 'SRV-0009', 7, NULL, v_otro);
-        RAISE EXCEPTION 'ERROR: otro comercio quedó como validador del servicio.' USING ERRCODE = 'assert_failure';
-    EXCEPTION WHEN foreign_key_violation THEN
-        RAISE NOTICE '[OK Javier RL-C09] Servicio validado por un comercio que no lo ofrece rechazado';
+        CALL sp_emitir_credencial(3, v_manana, 150.00, 1, NULL, NULL, 4, v_otro);
+        RAISE EXCEPTION 'ERROR: se emitió un pase sin hito validado por un guía.' USING ERRCODE = 'assert_failure';
+    EXCEPTION WHEN check_violation THEN
+        RAISE NOTICE '[OK Javier RL-C09] Pase sin hito ni comercio rechazado';
     END;
 
     -- RL-C10: visitante suspendido (id 16)
     BEGIN
-        CALL sp_emitir_credencial(16, v_manana, 150.00, 1, 5, NULL, NULL, 4, v_otro);
+        CALL sp_emitir_credencial(16, v_manana, 150.00, 1, 5, NULL, 4, v_otro);
         RAISE EXCEPTION 'ERROR: se emitió un pase a un visitante suspendido.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C10] %', SQLERRM;
@@ -322,7 +318,7 @@ BEGIN
 
     -- RL-C10: hito de libre acceso (id 1, Panteón Nacional)
     BEGIN
-        CALL sp_emitir_credencial(3, v_manana, 0.00, 1, 1, NULL, NULL, 4, v_otro);
+        CALL sp_emitir_credencial(3, v_manana, 0.00, 1, 1, NULL, 4, v_otro);
         RAISE EXCEPTION 'ERROR: se emitió un pase para un hito de libre acceso.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C10] %', SQLERRM;
@@ -330,38 +326,37 @@ BEGIN
 
     -- RL-C10: hito de pago pero clausurado (id 11, Quinta de Anauco)
     BEGIN
-        CALL sp_emitir_credencial(3, v_manana, 150.00, 1, 11, NULL, NULL, 4, v_otro);
+        CALL sp_emitir_credencial(3, v_manana, 150.00, 1, 11, NULL, 4, v_otro);
         RAISE EXCEPTION 'ERROR: se emitió un pase para un hito clausurado.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C10] %', SQLERRM;
     END;
 
-    -- RL-C03: la visita no puede ser anterior a la emisión
+    -- RL-C03: la visita tiene que ser posterior a la emisión
     BEGIN
-        CALL sp_emitir_credencial(3, LOCALTIMESTAMP - INTERVAL '1 day', 162.00, 1, NULL, 'SRV-0009', NULL, NULL, v_otro);
+        CALL sp_emitir_credencial(3, LOCALTIMESTAMP - INTERVAL '1 day', 162.00, 1, NULL, 20, NULL, v_otro);
         RAISE EXCEPTION 'ERROR: se emitió un pase con la visita en el pasado.' USING ERRCODE = 'assert_failure';
-    EXCEPTION WHEN check_violation THEN
-        RAISE NOTICE '[OK Javier RL-C03] Pase con visita anterior a la emisión rechazado';
+    EXCEPTION WHEN SQLSTATE 'P0001' THEN
+        RAISE NOTICE '[OK Javier RL-C03] %', SQLERRM;
     END;
 
-    DELETE FROM CREDENCIAL_ACCESO WHERE codigo_verificacion = v_codigo;
+    DELETE FROM CREDENCIAL_ACCESO WHERE cod_verificacion = v_codigo;
 END
 $$;
 
 -- Pruebas de canje (RL-C08). Se usan dos pases con visita ya pasada para que
 -- el resultado no dependa de la hora en que se corre el script:
 --   * RV-TESTC08A: hito 5 (atiende los viernes de 10:00 a 20:00), viernes 27/11, guía 4.
---   * RV-TESTC08B: servicio SRV-0009 del comercio 20 (de 08:00 a 20:00), 26/11.
+--   * RV-TESTC08B: pase sin hito del comercio 20 (de 08:00 a 20:00), 26/11.
 DO $$
 DECLARE
     v_estado VARCHAR(10);
     v_canje  TIMESTAMP;
 BEGIN
-    INSERT INTO CREDENCIAL_ACCESO (codigo_verificacion, id_usuario, fecha_emision, fecha_hora_visita,
-                                   monto_abonado, nro_beneficiarios, id_hito, codigo_servicio,
-                                   id_usuario_comercio, id_usuario_guia)
-    VALUES ('RV-TESTC08A', 3, '2026-11-25 10:00', '2026-11-27 18:00', 150.00, 1, 5,    NULL,       NULL, 4),
-           ('RV-TESTC08B', 3, '2026-11-25 10:00', '2026-11-26 09:00', 162.00, 1, NULL, 'SRV-0009', 20,   NULL);
+    INSERT INTO CREDENCIAL_ACCESO (cod_verificacion, id_usuario, fecha_hora_visita, monto_abonado,
+                                   cant_beneficiarios, id_hito, id_usuario_comercio, id_usuario_guia)
+    VALUES ('RV-TESTC08A', 3, '2026-11-27 18:00', 150.00, 1, 5,    NULL, 4),
+           ('RV-TESTC08B', 3, '2026-11-26 09:00', 162.00, 1, NULL, 20,   NULL);
 
     -- Solo lo canjea su validador asignado (el guía 4, no el comercio 9)
     BEGIN
@@ -398,7 +393,7 @@ BEGIN
     -- Canje válido: guía 4, viernes 27/11 a las 18:05
     CALL sp_canjear_credencial('rv-testc08a', 4, '2026-11-27 18:05');
     SELECT c.estado_credencial, c.fecha_hora_canje INTO v_estado, v_canje
-      FROM CREDENCIAL_ACCESO c WHERE c.codigo_verificacion = 'RV-TESTC08A';
+      FROM CREDENCIAL_ACCESO c WHERE c.cod_verificacion = 'RV-TESTC08A';
     IF v_estado IS DISTINCT FROM 'Canjeada' OR v_canje IS DISTINCT FROM '2026-11-27 18:05'::TIMESTAMP THEN
         RAISE EXCEPTION 'ERROR: el canje válido dejó el pase "%" con hora %.', v_estado, v_canje
             USING ERRCODE = 'assert_failure';
@@ -418,13 +413,13 @@ BEGIN
     BEGIN
         UPDATE CREDENCIAL_ACCESO
            SET estado_credencial = 'Canjeada', fecha_hora_canje = '2026-11-26 07:30'
-         WHERE codigo_verificacion = 'RV-TESTC08B';
-        RAISE EXCEPTION 'ERROR: se canjeó el servicio antes de que abriera el comercio.' USING ERRCODE = 'assert_failure';
+         WHERE cod_verificacion = 'RV-TESTC08B';
+        RAISE EXCEPTION 'ERROR: se canjeó el pase antes de que abriera el comercio.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN SQLSTATE 'P0001' THEN
         RAISE NOTICE '[OK Javier RL-C08] %', SQLERRM;
     END;
 
-    DELETE FROM CREDENCIAL_ACCESO WHERE codigo_verificacion IN ('RV-TESTC08A', 'RV-TESTC08B');
+    DELETE FROM CREDENCIAL_ACCESO WHERE cod_verificacion IN ('RV-TESTC08A', 'RV-TESTC08B');
 END
 $$;
 
@@ -444,15 +439,14 @@ DECLARE
     v_tasa     NUMERIC;
     v_tasa_esp NUMERIC;
 BEGIN
-    INSERT INTO CREDENCIAL_ACCESO (codigo_verificacion, id_usuario, fecha_emision, fecha_hora_visita,
-                                   monto_abonado, nro_beneficiarios, id_hito, codigo_servicio,
-                                   id_usuario_comercio, id_usuario_guia)
-    VALUES ('RV-TESTVEN1', 2, '2026-11-01 10:00', '2026-11-06 12:00', 150.00, 1, 5, NULL, NULL, 4),
-           ('RV-TESTVEN2', 2, CURRENT_DATE::TIMESTAMP, CURRENT_DATE + TIME '23:59', 162.00, 1, NULL, 'SRV-0009', 20, NULL);
+    INSERT INTO CREDENCIAL_ACCESO (cod_verificacion, id_usuario, fecha_hora_visita, monto_abonado,
+                                   cant_beneficiarios, id_hito, id_usuario_comercio, id_usuario_guia)
+    VALUES ('RV-TESTVEN1', 2, '2026-11-06 12:00', 150.00, 1, 5, NULL, 4),
+           ('RV-TESTVEN2', 2, CURRENT_DATE + TIME '23:59', 162.00, 1, NULL, 20, NULL);
 
     CALL sp_vencer_credenciales(v_vencidas);
-    SELECT c.estado_credencial INTO v_estado1 FROM CREDENCIAL_ACCESO c WHERE c.codigo_verificacion = 'RV-TESTVEN1';
-    SELECT c.estado_credencial INTO v_estado2 FROM CREDENCIAL_ACCESO c WHERE c.codigo_verificacion = 'RV-TESTVEN2';
+    SELECT c.estado_credencial INTO v_estado1 FROM CREDENCIAL_ACCESO c WHERE c.cod_verificacion = 'RV-TESTVEN1';
+    SELECT c.estado_credencial INTO v_estado2 FROM CREDENCIAL_ACCESO c WHERE c.cod_verificacion = 'RV-TESTVEN2';
     IF v_estado1 IS DISTINCT FROM 'Vencida' OR v_estado2 IS DISTINCT FROM 'Emitida' OR v_vencidas < 1 THEN
         RAISE EXCEPTION 'ERROR: vencimiento incorrecto (pase pasado "%", pase de hoy "%", vencidos %).',
             v_estado1, v_estado2, v_vencidas USING ERRCODE = 'assert_failure';
@@ -503,7 +497,7 @@ BEGIN;
     );
     -- Pase para 2 personas al hito 10 dentro de 3 días, validado por el comercio 7
     CALL sp_emitir_credencial(
-        1, (CURRENT_DATE + 3) + TIME '10:00', 400.00, 2, 10, NULL, 7, NULL, NULL
+        1, (CURRENT_DATE + 3) + TIME '10:00', 400.00, 2, 10, 7, NULL, NULL
     );
 ROLLBACK;
 
@@ -588,7 +582,7 @@ DECLARE
 BEGIN
     -- Columnas: la institución lee USUARIO pero no clave_hash
     SET LOCAL ROLE rol_institucion;
-    SELECT u.email INTO v_txt FROM USUARIO u WHERE u.id_usuario = 1;
+    SELECT u.correo INTO v_txt FROM USUARIO u WHERE u.id_usuario = 1;
     BEGIN
         SELECT u.clave_hash INTO v_txt FROM USUARIO u WHERE u.id_usuario = 1;
         RAISE EXCEPTION 'ERROR: la institución leyó clave_hash.' USING ERRCODE = 'assert_failure';
@@ -601,7 +595,7 @@ BEGIN
     -- Columnas: el visitante ve la ficha pública del guía y del comercio,
     -- pero no la licencia del guía ni la cuenta bancaria del comercio
     SET LOCAL ROLE rol_visitante;
-    SELECT g.nombre_completo INTO v_txt FROM GUIA g WHERE g.id_usuario = 4;
+    SELECT g.nro_rtn INTO v_txt FROM GUIA g WHERE g.id_usuario = 4;
     BEGIN
         SELECT g.cod_licencia INTO v_txt FROM GUIA g WHERE g.id_usuario = 4;
         RAISE EXCEPTION 'ERROR: el visitante leyó la licencia del guía.' USING ERRCODE = 'assert_failure';
@@ -620,23 +614,23 @@ BEGIN
     -- Columnas: el comercio crea servicios y cambia precios, pero no elige el
     -- código ni pasa el servicio a otro comercio
     SET LOCAL ROLE rol_comercio;
-    UPDATE SERVICIO_COMERCIAL SET precio_referencial_bs = 330.00 WHERE codigo_servicio = 'SRV-0001';
+    UPDATE SERVICIO_COMERCIAL SET precio_servicio = 330.00 WHERE cod_servicio = 'SRV-0001';
     BEGIN
-        UPDATE SERVICIO_COMERCIAL SET id_usuario_comercio = 8 WHERE codigo_servicio = 'SRV-0001';
+        UPDATE SERVICIO_COMERCIAL SET id_usuario_comercio = 8 WHERE cod_servicio = 'SRV-0001';
         RAISE EXCEPTION 'ERROR: el comercio pasó su servicio a otro comercio.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN insufficient_privilege THEN
         NULL;
     END;
     BEGIN
-        INSERT INTO SERVICIO_COMERCIAL (codigo_servicio, id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_referencial_bs)
+        INSERT INTO SERVICIO_COMERCIAL (cod_servicio, id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_servicio)
         VALUES ('SRV-9999', 7, 'Código elegido a mano', 'Gastronomia', 100.00);
         RAISE EXCEPTION 'ERROR: el comercio eligió el código del servicio.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN insufficient_privilege THEN
         NULL;
     END;
-    INSERT INTO SERVICIO_COMERCIAL (id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_referencial_bs)
+    INSERT INTO SERVICIO_COMERCIAL (id_usuario_comercio, nombre_servicio, tipologia_servicio, precio_servicio)
     VALUES (7, 'Servicio creado por el comercio', 'Gastronomia', 100.00)
-    RETURNING codigo_servicio INTO v_srv;
+    RETURNING cod_servicio INTO v_srv;
     RESET ROLE;
     RAISE NOTICE '[OK Javier PRIV] El comercio crea % y cambia precios, pero no elige el código ni cambia el dueño', v_srv;
 
@@ -644,12 +638,12 @@ BEGIN
     -- compra con sp_emitir_credencial
     SET LOCAL ROLE rol_visitante;
     BEGIN
-        UPDATE CREDENCIAL_ACCESO SET estado_credencial = 'Cancelada' WHERE codigo_verificacion = 'RV-6D1A9F27';
+        UPDATE CREDENCIAL_ACCESO SET estado_credencial = 'Cancelada' WHERE cod_verificacion = 'RV-6D1A9F27';
         RAISE EXCEPTION 'ERROR: el visitante modificó un pase sin procedimiento.' USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN insufficient_privilege THEN
         NULL;
     END;
-    CALL sp_emitir_credencial(3, (CURRENT_DATE + 1) + TIME '09:00', 162.00, 1, NULL, 'SRV-0009', NULL, NULL, v_cod);
+    CALL sp_emitir_credencial(3, (CURRENT_DATE + 1) + TIME '09:00', 162.00, 1, NULL, 20, NULL, v_cod);
     BEGIN
         CALL sp_canjear_credencial(v_cod, 20);
         RAISE EXCEPTION 'ERROR: el visitante pudo canjear un pase.' USING ERRCODE = 'assert_failure';
